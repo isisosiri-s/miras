@@ -72,13 +72,22 @@ html[data-anim="1"] .drawer,html[data-anim="1"] .dscrim,html[data-anim="1"] .dra
 .fltrow{padding:8px 10px;border-radius:10px;background:var(--surface);border:1px solid var(--border)}.fltrow b{display:block;font-size:.85rem}.fltrow span{font-size:.8rem;color:var(--muted);word-break:break-word}
 /* ---- landscape phone: one row: burger, search, tiles, recent, pinned ---- */
 @media (max-width:899px) and (orientation:landscape) and (max-height:660px){
-  .toolbar{flex-direction:row;align-items:center;padding:4px 10px;gap:6px}
-  .trow{display:contents}
-  .tbmenu{order:0}.search{order:1;flex:1 1 0;min-width:90px}.tiles{order:2;flex:2.4 1 0;min-width:0;flex-direction:row;gap:6px}.tbRec,#tbRec{order:3}#tbPin{order:4}
-  .tiles .trw{flex:1;gap:6px}.ftile{height:40px;flex-direction:row;gap:6px}.ftile .tn{font-size:.95rem}.ftile .tl{font-size:min(.68rem,1.35vw)}
-  .tiles.two{flex-direction:column;gap:4px}.tiles.two .ftile,.tiles .r2 .ftile{height:30px}
-  .tbmenu,.tbbtn{width:40px;height:40px}
-  .search input{height:40px}.search svg{top:11px}
+  html.land .toolbar{flex-direction:row;align-items:center;padding:4px 10px;gap:6px}
+  html.land .trow{display:contents}
+  html.land .tbmenu{order:0}
+  html.land .search{order:1;flex:1 1 0;min-width:90px}
+  html.land .tiles{order:2;flex:2.4 1 0;min-width:0;flex-direction:row;gap:6px}
+  html.land .tbRec, html.land #tbRec{order:3}
+  html.land #tbPin{order:4}
+  html.land .tiles .trw{flex:1;gap:6px}
+  html.land .ftile{height:40px;flex-direction:row;gap:6px}
+  html.land .ftile .tn{font-size:.95rem}
+  html.land .ftile .tl{font-size:min(.68rem,1.35vw)}
+  html.land .tiles.two{flex-direction:column;gap:4px}
+  html.land .tiles.two .ftile, html.land .tiles .r2 .ftile{height:30px}
+  html.land .tbmenu, html.land .tbbtn{width:40px;height:40px}
+  html.land .search input{height:40px}
+  html.land .search svg{top:11px}
 }
 /* ---- accessibility: touch zones ---- */
 .ftile,.ditem,.tbbtn,.tbmenu{touch-action:manipulation}
@@ -225,3 +234,75 @@ html.notr *,html.notr *::before,html.notr *::after{transition:none!important}
 
 /* half-height card: rounded corners come from the card's own background, not from clipping (overflow+radius forced a mask pass per frame on weak GPUs while swiping) */
 @media (max-width:899px){#cardhost[data-sheet=half]{overflow:visible}#cardhost[data-sheet=half] .cardhead{border-radius:18px 18px 0 0}}
+
+/* ---- kind tabs (Manuscripts | Lithographs | Books) ---- */
+.vtabs{flex:none;padding:2px 12px 6px;display:flex;flex-direction:column;gap:6px;background:var(--bg)}
+.vtabs.hidden{display:none}
+.vtrow{display:flex;gap:6px;background:var(--chip);border-radius:12px;padding:3px}
+.vtab{flex:1 1 0;min-width:0;height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:.84rem;font-weight:600;color:var(--muted);padding:0 6px;background:transparent}
+.vtab .vl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.vtab .vn{font-size:.72rem;font-weight:700;opacity:.8;font-variant-numeric:tabular-nums;flex:none}
+.vtab.on{background:var(--chipon);color:var(--chipon-text)}
+.vhint{align-self:flex-start;font-size:.82rem;color:var(--text);background:var(--surface);border:1px solid var(--outline);border-radius:999px;padding:6px 12px}
+.cardty{display:flex;align-items:center;gap:10px;flex:1 1 100%;margin-bottom:2px}
+.cardty .bd{font-size:.72rem;padding:4px 10px;border-radius:7px;background:var(--chip);font-weight:700}
+.cardty .bd.l{background:#E8D9F0;color:#2B2118}.cardty .bd.b{background:#D8E8F0;color:#2B2118}.cardty .bd.o{background:#EFE3C2;color:#2B2118}
+@media (max-width:899px) and (orientation:landscape) and (max-height:660px){
+  html.land .vtabs{padding:0 10px 4px}
+  html.land .vtab{height:30px}}
+@media (min-width:900px){.vtabs{padding:0 14px 6px;flex-direction:row;align-items:center;gap:10px}.vtrow{width:520px;max-width:100%}.vtab{height:34px}}
+html.kbopen .vtabs .vhint{display:none}
+.cardty .sbtn{height:34px;padding:0 14px;font-size:.8rem;flex:none}
+.colstabs{margin:6px 12px 2px}
+
+/* full-name kind badges: one fixed width everywhere (reports, trash, picker) */
+.bd.rpbd,.trrow .bd{width:92px;min-width:92px;box-sizing:border-box;text-align:center;font-size:.64rem;padding:4px 2px;border-radius:7px;font-weight:700;background:var(--chip);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none}
+.bd.o,.rp-row .bd.o,.rp-pr .bd.o{background:#EFE3C2;color:#2B2118}
+.bd.l,.trrow .bd.l{background:#E8D9F0;color:#2B2118}.bd.b,.trrow .bd.b{background:#D8E8F0;color:#2B2118}
+
+/* reports: top-bar search (phone) */
+.appbar.mob .rpsb{position:absolute;right:12px;top:50%;transform:translateY(-50%)}
+.appbar.mob .rpsbox{position:absolute;left:12px;right:12px;top:50%;transform:translateY(-50%);height:44px;display:flex;align-items:center;gap:4px;background:var(--surface);border:1.5px solid var(--outline);border-radius:999px;padding:0 4px 0 16px;opacity:0;pointer-events:none;clip-path:inset(0 0 0 100%)}
+.appbar.mob .rpsbox input{flex:1;min-width:0;border:0;background:transparent;outline:0;font:inherit;color:var(--text);height:100%}
+.appbar.mob.searching .rpsbox{opacity:1;pointer-events:auto;clip-path:inset(0 0 0 0)}
+.appbar.mob.searching .rpsb,.appbar.mob.searching h2,.appbar.mob.searching #mbBack{visibility:hidden}
+html[data-anim="2"] .appbar.mob .rpsbox{transition:opacity .15s}
+html[data-anim="3"] .appbar.mob .rpsbox{transition:opacity .2s,clip-path .26s cubic-bezier(.2,.8,.2,1)}
+@media (min-width:900px){.appbar.mob .rpsb,.appbar.mob .rpsbox{display:none}}
+
+.string .mid b{font-size:1.45rem;white-space:nowrap}
+/* even segmented controls (language, font size, animations): equal widths, text may shrink a little */
+.seg button{flex:1 1 0!important;min-width:0;padding:0 4px;overflow:hidden;text-overflow:ellipsis;font-size:min(.8rem,3vw)}
+
+/* bug: .btn{flex:1} stretched buttons inside a column container (sync done screen) */
+.colbtns>.btn,div[style*="flex-direction:column"]>.btn{flex:none}
+
+/* landscape phone: the table starts at the very left edge; everything else keeps the cut-out inset */
+@media (max-width:899px) and (orientation:landscape) and (max-height:660px){
+  html.land #app{padding-left:0}
+  html.land .main>*:not(#tw):not(.fab):not(.mb){margin-left:env(safe-area-inset-left)}
+  html.land .th, html.land .tr{padding-left:var(--inl,0px)}
+}
+
+/* the burger sits at the same place on every screen: same inset and height as the list's top row */
+.appbar.mob{height:64px;padding:0 12px;box-sizing:border-box}
+/* ---- shadows follow the animation level: 1 flat, 2 light, 3 deep ---- */
+html[data-anim="1"] *,html[data-anim="1"] *::before,html[data-anim="1"] *::after{box-shadow:none!important}
+html[data-anim="3"] .fab,html[data-anim="3"] .modal,html[data-anim="3"] .drawer,html[data-anim="3"] .rp-item,html[data-anim="3"] .rp-row,html[data-anim="3"] .rp-c,html[data-anim="3"] .tile,html[data-anim="3"] .ftile,html[data-anim="3"] .group{box-shadow:0 6px 20px rgba(40,20,0,.22),0 1px 3px rgba(40,20,0,.18)}
+html[data-anim="3"] .tr.on,html[data-anim="3"] .rp-row.drag{box-shadow:0 10px 26px rgba(40,20,0,.32)}
+
+/* PC: the card footer must never be pushed out of the window */
+.actions{flex:none}.cardbody{flex:1 1 0;min-height:0}
+#cardhost.on{min-height:0;max-height:100dvh}
+
+/* the card footer carries the class "nav" which the wide-screen side menu also uses: undo its fixed 46px height (it clipped the buttons) */
+.actions.nav{height:auto;min-height:0;padding:10px 14px 14px;border-radius:0;font-size:inherit;color:inherit;background:var(--bg)}
+
+/* PC looks like the phone app: top burger on every screen (opens the drawer), round "+", no side panel */
+@media (min-width:900px){
+  .appbar.mob{display:flex}
+  .pageh h2{display:none}.pageh{justify-content:flex-end;min-height:0;padding:0 14px}
+  #rpAddW{display:none!important}
+  .shell.hascard .fab{right:calc(var(--cw,clamp(400px,50vw,720px)) + 16px)}
+  .tbmenu{display:flex}
+}

@@ -17,12 +17,17 @@ async function afterUnlock() {
   UI.firstPaint = true; // first list build waits one frame: the app frame appears (and fades in) before the heavy work
   let ls = UI.lockState; UI.lockState = null; // set by doLock (in memory only): restore the screen the person was on
   if (!ls && window.loadSavedUi) ls = window.loadSavedUi(); // app was closed completely: the last screen is kept on the device
-  if (ls) { UI.q = ls.q; UI.filter = ls.filter; UI.colf = ls.colf || {}; if (ls.rep) Object.assign(UI.rep, ls.rep); }
+  if (ls) {
+    UI.q = ls.q || ''; UI.filter = ls.filter; UI.colf = ls.colf || {}; if (ls.rep) Object.assign(UI.rep, ls.rep);
+    // every kind keeps its own place and filter; the list is built straight at the saved place (no jump from the top)
+    if (ls.tabs) for (const k in ls.tabs) { const st = tabState(k === 'null' ? '' : k); st.filter = ls.tabs[k].filter || 'all'; st.scroll = ls.tabs[k].scroll || 0; }
+    if (ls.tab != null) UI.tab = ls.tab;
+    ensureTab(); const st = tabState(UI.tab); UI.filter = ls.route === 'books' ? (ls.filter || st.filter) : st.filter; UI.pendingScroll = ls.tabs && ls.tabs[UI.tab] ? ls.tabs[UI.tab].scroll : ls.scroll;
+  }
   mountShell();
   history.replaceState({ root: 1 }, '');
   if (ls) {
     if (ls.route && ls.route !== 'books') { try { goRoute(ls.route); } catch (e) { } }
-    else if (ls.scroll) setTimeout(() => { const tw = $('#tw'); if (tw && ls.scroll) { tw.scrollTop = ls.scroll; if (typeof renderWindow === 'function') renderWindow(); } }, 350);
   }
   if (DB.draft) { const d = DB.draft; DB.draft = null; scheduleSave(); openCard(d.isNew ? null : d.uuid, d.vals, true); }
 }
@@ -34,11 +39,12 @@ function onVisibility() {
     if (DB.unlocked) { cover.classList.add('on'); cover.innerHTML = ''; }
     _hiddenAt = Date.now();
     if (DB.unlocked) {
-      if (H.autolock === 0) doLock();
+      if (H.autolock === 0 && !(UI.ext && Date.now() < (UI.extMax || 0))) doLock();
       else flushSave();
     }
   } else {
     cover.classList.remove('on');
+    if (UI.ext) setTimeout(() => { UI.ext = 0; }, 3000); // back from the picker: it may have been cancelled without any event
     if (DB.unlocked && H.autolock > 0 && _hiddenAt && Date.now() - _hiddenAt >= H.autolock * 1000) doLock();
     _hiddenAt = 0;
   }

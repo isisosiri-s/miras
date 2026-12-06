@@ -28,20 +28,16 @@ Object.assign(IC, {
       st_scanned_lbl: 'scanned', trash_restore_all: 'Restore all', sel_edit: 'Edit', card_prev: 'Previous record', card_next: 'Next record', trash_sel: 'Selected: {n}', theme_switch: 'Switch theme' },
   };
   for (const l in S) Object.assign(I18N[l], S[l]);
-  // the menu entry for the list is "All records", not "Books"
-  I18N.ru.nav_books = S.ru.nav_all; I18N.tk.nav_books = S.tk.nav_all; I18N.en.nav_books = S.en.nav_all;
 }
 
 // ---- burger menu: a drawer from the left (opens only by tapping ☰: no edge swipe, it would fight Android's back gesture) ----
 async function openMenu(warm) {
   if ($('.drawer')) return;
-  const trashN = DB.records.filter(r => r.del && !r.purged).length, total = counts().total;
-  const items = [['books', 'nav_books', 'all', fmtInt(total)], ['trash', 'nav_trash', 'trashn', trashN ? String(trashN) : ''], ['reports', 'nav_reports', 'report', ''], ['stats', 'nav_stats', 'stats', ''], ['columns', 'nav_columns', 'cols', ''], ['ie', 'nav_import', 'imp', ''], ['backup', 'nav_backup', 'backup', ''], ['sync', 'nav_sync', 'sync', ''], ['settings', 'nav_settings', 'gear', '']];
+  const items = [['books', 'nav_books', 'all'], ...(H.repOn !== false ? [['reports', 'nav_reports', 'report']] : []), ['stats', 'nav_stats', 'stats'], ['ie', 'nav_import', 'imp'], ['sync', 'nav_sync', 'sync'], ['trash', 'nav_trash', 'trashn'], ['settings', 'nav_settings', 'gear']];
   const wrap = document.createElement('div'); wrap.className = 'drawerwrap';
   wrap.innerHTML = `<div class="dscrim"></div><aside class="drawer" role="dialog" aria-label="${esc(t('menu_btn'))}">
     <div class="dhead"><img src="icon.svg" alt="" width="44" height="44"><b>Gazna</b><button class="themebtn" id="dTheme" aria-label="${esc(t('theme_switch'))}">${H.theme === 'dark' ? IC.sun : IC.moon}</button></div>
-    <div class="dlang">${['ru', 'tk', 'en'].map(l => `<button data-l="${l}" class="${H.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div>
-    <nav class="ditems">${items.map(([k, lab, ic, bd], ix) => `<button class="ditem${UI.route === k ? ' on' : ''}" data-go="${k}" style="--i:${ix}">${IC[ic]}<span>${esc(t(lab))}</span>${bd ? `<em>${esc(bd)}</em>` : ''}</button>`).join('')}
+    <nav class="ditems">${items.map(([k, lab, ic], ix) => `<button class="ditem${UI.route === k ? ' on' : ''}" data-go="${k}" style="--i:${ix}">${IC[ic]}<span>${esc(t(lab))}</span></button>`).join('')}
     ${Auth.hasPin() ? `<button class="ditem lock" data-go="__lock" style="--i:${items.length}">${IC.lock(20)}<span>${esc(t('nav_lock'))}</span></button>` : ''}</nav></aside>`;
   document.body.appendChild(wrap);
   if (warm !== 'warm' && window.Diag) Diag.mark('menu');
@@ -58,7 +54,6 @@ async function openMenu(warm) {
   $('#dTheme', wrap).onclick = async () => {
     await window.switchTheme(H.theme === 'dark' ? 'light' : 'dark'); const tb = $('#dTheme', wrap); if (tb) tb.innerHTML = H.theme === 'dark' ? IC.sun : IC.moon;
   };
-  $$('.dlang button', wrap).forEach(b => b.onclick = async () => { await shut(); setLang(b.dataset.l); });
   $$('[data-go]', wrap).forEach(b => b.onclick = async () => {
     const k = b.dataset.go; await shut();
     if (k === '__lock') doLock(); else if (k === 'books') { if (UI.route !== 'books') goRoute('books'); } else goRoute(k);
@@ -89,7 +84,14 @@ async function colFilterList() {
 // ---- remember where the person was (screen, search, filters, scroll) and put them back after the PIN, also after the app was closed completely ----
 (function () {
   const KEY = 'gazna.ui'; let last = '', lastScroll = 0;
-  const snap = () => { const tw = $('#tw'); if (tw) lastScroll = tw.scrollTop; return { ts: Date.now(), route: UI.route, q: UI.q || '', filter: UI.filter || 'all', colf: UI.colf || {}, rep: UI.rep ? Object.assign({}, UI.rep) : null, scroll: lastScroll }; };
+  // with a PIN the search text and column filters (they hold archive data) are never written in plain text
+  const snap = () => {
+    const tw = $('#tw'); if (tw && UI.route === 'books') lastScroll = tw.scrollTop;
+    const pin = Auth.hasPin(), tabs = {};
+    if (UI.tabs) for (const k in UI.tabs) tabs[k] = { filter: UI.tabs[k].filter, scroll: UI.tabs[k].scroll || 0 };
+    if (UI.route === 'books' && UI.tab != null) tabs[UI.tab] = { filter: UI.filter || 'all', scroll: lastScroll };
+    return { ts: Date.now(), route: UI.route, tab: UI.tab, tabs, q: pin ? '' : (UI.q || ''), filter: UI.filter || 'all', colf: pin ? {} : (UI.colf || {}), rep: UI.rep ? Object.assign({}, UI.rep, { sel: null, selOff: null, gq: pin ? '' : UI.rep.gq, pick: null }) : null, scroll: lastScroll };
+  };
   const save = () => { if (typeof DB === 'undefined' || !DB.unlocked) return; try { const s = JSON.stringify(snap()); if (s !== last) { last = s; localStorage.setItem(KEY, s); } } catch (_) { } };
   window.loadSavedUi = function () {
     try {
@@ -99,6 +101,7 @@ async function colFilterList() {
       if (o.filter === 'scanned' || o.filter === 'not') { if (H.scan === false || H.scanUi === false) o.filter = 'all'; }
       if ((o.filter === 'rest' || o.filter === 'notrest') && !(H.rest && H.restUi)) o.filter = 'all';
       if (typeof o.q !== 'string') o.q = ''; if (!o.colf || typeof o.colf !== 'object') o.colf = {};
+      if (!o.tabs || typeof o.tabs !== 'object') o.tabs = {};
       return o;
     } catch (_) { return null; }
   };
@@ -110,7 +113,7 @@ async function colFilterList() {
 // keyboard open on a phone held upright: the viewport gets short and looks like a landscape phone, but the screen is still upright -> mark it, the filter tiles step aside
 (() => {
   const upright = () => { try { return screen.orientation ? /portrait/.test(screen.orientation.type) : screen.height >= screen.width; } catch (e) { return true; } };
-  const upd = () => document.documentElement.classList.toggle('kbopen', upright() && window.innerWidth < 900 && window.innerHeight < 520);
+  const upd = () => { const de = document.documentElement; de.classList.toggle('kbopen', upright() && window.innerWidth < 900 && window.innerHeight < 520); de.classList.toggle('land', !upright() || window.innerWidth >= 900); }; // 'land' = the phone really lies on its side: a short window caused only by the keyboard keeps the full header
   window.addEventListener('resize', upd); window.addEventListener('orientationchange', () => setTimeout(upd, 200)); upd();
 })();
 
@@ -141,7 +144,7 @@ window.Diag = (() => {
   };
   D.set = v => {
     D.on = v; try { localStorage.setItem('gz_diag', v ? '1' : ''); } catch (e) {}
-    if (v) { if (!box) { box = document.createElement('div'); box.style.cssText = 'position:fixed;right:4px;top:calc(env(safe-area-inset-top) + 4px);z-index:9999;background:rgba(0,0,0,.78);color:#7CFF7C;font:11px/1.35 monospace;padding:3px 6px;border-radius:6px;white-space:pre;pointer-events:none'; document.body.appendChild(box); } box.style.display = ''; last = performance.now(); raf = requestAnimationFrame(loop); }
+    if (v) { if (!box) { box = document.createElement('div'); box.style.cssText = 'position:fixed;left:calc(env(safe-area-inset-left) + 4px);bottom:calc(env(safe-area-inset-bottom) + 4px);z-index:9999;background:rgba(0,0,0,.78);color:#7CFF7C;font:11px/1.35 monospace;padding:3px 6px;border-radius:6px;white-space:pre;pointer-events:none'; document.body.appendChild(box); } box.style.display = ''; last = performance.now(); raf = requestAnimationFrame(loop); }
     else { if (box) box.style.display = 'none'; cancelAnimationFrame(raf); }
   };
   let ok = false; try { ok = !!localStorage.getItem('gz_diag'); } catch (e) {}
@@ -176,67 +179,93 @@ window.Bench = (() => {
     const r = $('#srail'), rb = UI.railBench; if (!r || !rb) return; const b = r.getBoundingClientRect(), a = b.top + 24, z = b.bottom - 24;
     rb.down(down ? a : z); for (let i = 1; i <= 36; i++) { rb.move(down ? a + (z - a) * i / 36 : z - (z - a) * i / 36); await sleep(16); } rb.up(); await sleep(650);
   };
+  const KEYB = 'gz_bench';
+  const prevOf = () => { try { return JSON.parse(localStorage.getItem(KEYB) || 'null'); } catch (e) { return null; } };
+  const nextFrame = () => new Promise(r => requestAnimationFrame(r));
   const run = async () => {
-    if (Bench.busy) return; Bench.busy = true;
-    const shield = document.createElement('div'); shield.style.cssText = 'position:fixed;inset:0;z-index:9997;background:transparent';
-    const pill = document.createElement('div'); pill.style.cssText = 'position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 16px);transform:translateX(-50%);z-index:9998;background:rgba(0,0,0,.82);color:#fff;font:600 14px system-ui;padding:8px 14px;border-radius:20px;white-space:nowrap';
+    if (Bench.busy) return; Bench.busy = true; Bench.aborted = false;
+    const shield = document.createElement('div'); shield.id = 'benchShield'; shield.style.cssText = 'position:fixed;inset:0;z-index:9997;background:transparent';
+    const pill = document.createElement('div'); pill.className = 'benchpill'; pill.style.cssText = 'position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 16px);transform:translateX(-50%);z-index:9998;background:rgba(0,0,0,.82);color:#fff;font:600 14px system-ui;padding:8px 14px;border-radius:20px;white-space:nowrap';
     document.body.append(shield, pill);
-    const origTheme = H.theme, res = [], steps = [];
+    const origTheme = H.theme, origAnim = H.anim, origTab = UI.tab, res = [], steps = [];
     const S = (name, fn, tail) => steps.push([name, fn, tail]);
     const wide = isWide(); // PC / wide window: permanent sidebar, no drawer, no touch slider, no card swipe
+    const tabs = tabList();
+    const quiet = async () => { await sleep(60); };
     if (!wide) {
       S('Меню: открыть', async () => { openMenu(); await sleep(650); });
       S('Меню: закрыть', async () => { const x = $('.dscrim'); if (x) x.click(); await sleep(350); });
     }
     S('Тема: переключить', async () => { await switchTheme(origTheme === 'dark' ? 'light' : 'dark'); await sleep(300); }, 300);
     S('Тема: вернуть', async () => { await switchTheme(origTheme); await sleep(300); }, 300);
-    if (!wide) {
-      S('Ползунок: вниз', () => dragRail(true), 100);
-      S('Ползунок: вверх', () => dragRail(false), 100);
-    }
-    S('Список: быстрая прокрутка', async () => { const tw = $('#tw'); if (!tw) return; tw.scrollTop = 0; await sleep(100); for (let i = 0; i < 70; i++) { tw.scrollTop += 150; await new Promise(r => requestAnimationFrame(r)); } await sleep(250); tw.scrollTop = 0; await sleep(200); });
+    if (!wide) { S('Ползунок: вниз', () => dragRail(true), 100); S('Ползунок: вверх', () => dragRail(false), 100); }
+    S('Список: быстрая прокрутка', async () => { const tw = $('#tw'); if (!tw) return; tw.scrollTop = 0; await sleep(100); for (let i = 0; i < 70; i++) { tw.scrollTop += 150; await nextFrame(); } await sleep(250); tw.scrollTop = 0; await sleep(200); });
     S('Поиск: ввод текста', async () => { const q = $('#q'); if (!q) return; q.focus(); for (const w of ['a', 'ab', 'abd', 'abdu']) { q.value = w; q.dispatchEvent(new Event('input', { bubbles: true })); await sleep(140); } q.value = ''; q.dispatchEvent(new Event('input', { bubbles: true })); q.blur(); await sleep(300); });
-    if (wide) {
-      S('Сортировка: по Инв. №', async () => { setSort('inv', 1); await sleep(450); }, 150);
-      S('Сортировка: сброс', async () => { setSort('inv', 0); await sleep(450); }, 150);
-      S('Фильтр: «Есть скан»', async () => { UI.filter = 'scanned'; renderChips(); refreshList(); await sleep(400); UI.filter = 'all'; renderChips(); refreshList(); await sleep(400); }, 150);
-      S('Список: горизонтальная прокрутка', async () => { const tw = $('#tw'); if (!tw) return; for (let i = 0; i < 30; i++) { tw.scrollLeft += 60; await new Promise(r => requestAnimationFrame(r)); } tw.scrollLeft = 0; await sleep(200); }, 100);
-    }
-    S('Режим выбора', async () => { const l = UI.list || []; if (!l.length) return; UI.sel.clear(); UI.sel.add(l[3].uuid); UI.selMode = true; refreshList(); await sleep(350); clearSel(); await sleep(250); });
-    S('Карточка: открыть', async () => { const l = UI.list || []; if (l.length) { openCard(l[5].uuid); await sleep(700); } });
+    if (tabs.length > 1) for (const ty of tabs.concat(tabs[0])) S('Вкладка: ' + (ty === '' ? 'Без вида' : tabName(ty)), async () => { switchTab(ty, { top: true }); await sleep(380); }, 120);
+    S('Сортировка: по колонке', async () => { const c = visibleCols().find(x => x.kind !== 'id'); if (c) { setSort(c.key, 1); await sleep(450); } }, 150);
+    S('Сортировка: сброс', async () => { const c = visibleCols().find(x => x.kind !== 'id'); if (c) { setSort(c.key, 0); await sleep(450); } }, 150);
+    S('Фильтр: «Есть скан»', async () => { if (!colOn('scanned', UI.tab)) return; UI.filter = 'scanned'; renderChips(); refreshList(); await sleep(400); UI.filter = 'all'; renderChips(); refreshList(); await sleep(400); }, 150);
+    if (wide) S('Список: горизонтальная прокрутка', async () => { const tw = $('#tw'); if (!tw) return; for (let i = 0; i < 30; i++) { tw.scrollLeft += 60; await nextFrame(); } tw.scrollLeft = 0; await sleep(200); }, 100);
+    S('Режим выбора', async () => { const l = UI.list || []; if (!l.length) return; UI.sel.clear(); UI.sel.add(l[Math.min(3, l.length - 1)].uuid); UI.selMode = true; refreshList(); await sleep(350); clearSel(); await sleep(250); });
+    S('Карточка: открыть', async () => { const l = UI.list || []; if (l.length) { openCard(l[Math.min(5, l.length - 1)].uuid); await sleep(700); } });
+    S('Карточка: ввод в поле', async () => { const f = document.querySelector('#cardhost input.inp:not([readonly]),#cardhost textarea'); if (!f) return; f.focus(); for (const w of ['x', 'xy', 'xyz']) { f.value = w; f.dispatchEvent(new Event('input', { bubbles: true })); await sleep(120); } }, 200);
     if (!wide) { S('Карточка: свайп вниз', () => swipe(200, 520), 200); S('Карточка: свайп вверх', () => swipe(600, 200), 200); }
-    S('Карточка: закрыть', async () => { await closeCard(true); await sleep(400); });
-    for (const r of ['stats', 'reports', 'trash', 'columns', 'settings', 'ie', 'backup', 'sync']) S('Экран: ' + r, async () => { goRoute(r); await sleep(450); }, 150);
+    S('Карточка: закрыть без сохранения', async () => { await closeCard(true); await sleep(400); });
+    S('Новая запись: открыть и закрыть', async () => { addRecord(); await sleep(700); await closeCard(true); await sleep(400); });
+    S('Окно: диалог', async () => { const p = ask({ title: 'Проверка', text: 'Диалог', buttons: [{ label: 'OK', v: true, cls: 'b1' }] }); await sleep(450); const b = document.querySelector('.mb .btn'); if (b) b.click(); await p; await sleep(300); });
+    S('Окно: уведомление', async () => { toast('Проверка уведомления', 900); await sleep(1100); });
+    for (const r of ['stats', 'trash', 'columns', 'settings', 'ie', 'backup', 'sync']) S('Экран: ' + r, async () => { goRoute(r); await sleep(450); }, 150);
+    S('Настройки: переключатель «Отчёты»', async () => { goRoute('settings'); await sleep(450); const b = $('#sRep'); if (b) { b.click(); await sleep(400); const b2 = $('#sRep'); if (b2) b2.click(); await sleep(400); } }, 150);
+    S('Настройки: размер шрифта', async () => { const f0 = H.font; const b = $('#sFont button[data-v="l"]'); if (b) { b.click(); await sleep(500); const b2 = $('#sFont button[data-v="' + f0 + '"]'); if (b2) b2.click(); await sleep(500); } }, 200);
+    S('Настройки: анимации', async () => { const b = $('#sAnim button[data-v="1"]'), b0 = $('#sAnim button[data-v="' + origAnim + '"]'); if (b) { b.click(); await sleep(400); } const bb = $('#sAnim button[data-v="' + (origAnim || animLevel()) + '"]'); if (bb) { bb.click(); await sleep(400); } }, 150);
+    if (H.repOn !== false) {
+      S('Отчёты: папки', async () => { goRoute('reports'); await sleep(500); }, 150);
+      S('Отчёты: поиск', async () => { const b = $('#rpSB') || null; if (b) { b.click(); await sleep(450); const q = $('#rpGQm'); if (q) { for (const w of ['1', '12']) { q.value = w; q.dispatchEvent(new Event('input', { bubbles: true })); await sleep(200); } $('#rpSX').click(); await sleep(300); } } else { const q = $('#rpGQ'); if (q) { q.value = '1'; q.dispatchEvent(new Event('input', { bubbles: true })); await sleep(250); q.value = ''; q.dispatchEvent(new Event('input', { bubbles: true })); await sleep(250); } } }, 150);
+      S('Отчёты: открыть месяц', async () => { const f = DB.reports[0], m = f && f.months[0]; if (m) { UI.rep.f = f.id; UI.rep.m = m.id; renderRoute(); await sleep(500); } }, 150);
+      S('Отчёты: окно «Прочее»', async () => { const f = DB.reports[0], m = f && f.months[0]; if (!m) return; const w = $('#rpAddW') || $('#rpFab'); if (w) { w.click(); await sleep(500); const c = document.querySelector('.mb .btn.b2'); if (c) c.click(); await sleep(350); } }, 150);
+      S('Отчёты: «из списка»', async () => { const b = $('#rpArc'); if (b) { b.click(); await sleep(500); const t2 = $$('#rpTabs [data-ty]'); for (const x of t2.slice(0, 3)) { x.click(); await sleep(300); } history.back(); await sleep(400); } }, 150);
+      S('Отчёты: закрыть', async () => { UI.rep.f = null; UI.rep.m = null; UI.rep.pick = null; goRoute('reports'); await sleep(400); }, 150);
+    }
     S('Экран: список', async () => { goRoute('books'); await sleep(450); }, 150);
+    let aborted = false;
     try {
       if (UI.route !== 'books') { goRoute('books'); await sleep(600); }
       const diagWas = window.Diag && Diag.on; if (diagWas) Diag.set(false);
       for (let i = 0; i < steps.length; i++) {
+        if (Bench.aborted || !DB.unlocked) { aborted = true; break; } // the app was locked: stop at once, show nothing
         pill.textContent = `Проверка ${i + 1}/${steps.length} — не трогайте экран`;
         let r; try { r = await measure(steps[i][1], steps[i][2]); } catch (e) { r = { mx: -1, bad: 0, err: String(e && e.message || e).slice(0, 60) }; }
         res.push([steps[i][0], r]);
       }
       if (diagWas) Diag.set(true);
     } finally {
-      try { if (H.theme !== origTheme) await switchTheme(origTheme); } catch (e) {}
+      try { if (DB.unlocked) { if (H.theme !== origTheme) await switchTheme(origTheme); if (UI.tab !== origTab && tabList().includes(origTab)) switchTab(origTab, { top: true }); } } catch (e) { }
       shield.remove(); pill.remove(); Bench.busy = false;
     }
-    show(res);
+    if (!aborted && DB.unlocked) show(res);
   };
   const show = res => {
     const col = m => m < 0 ? '#999' : m <= 33 ? '#2e9e4f' : m <= 50 ? '#d19a10' : '#cc3b2e';
     const ok = res.filter(([, r]) => r.mx >= 0 && r.mx <= 33).length, mid = res.filter(([, r]) => r.mx > 33 && r.mx <= 50).length, bad = res.filter(([, r]) => r.mx > 50).length;
-    const ov = document.createElement('div'); ov.style.cssText = 'position:fixed;inset:0;z-index:9998;background:var(--bg);color:var(--text);overflow:auto;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 14px)';
+    const prev = prevOf(), pm = prev && prev.res ? prev.res : {};
+    const dl = (n, m) => { if (m < 0 || pm[n] === undefined) return ''; const d = m - pm[n]; return d === 0 ? '' : `<span style="font-weight:600;font-size:.74rem;color:${d < 0 ? '#2e9e4f' : '#cc3b2e'};margin-left:6px;white-space:nowrap">${d < 0 ? '↓' : '↑'}${Math.abs(d)}</span>`; };
     const ua = (navigator.userAgent.match(/Chrome\/(\d+)/) || [])[1] || '?';
-    ov.innerHTML = `<div style="font:700 1.15rem system-ui;margin-bottom:4px">Проверка плавности</div>
-      <div style="font:.85rem system-ui;opacity:.8;margin-bottom:10px">Версия ${esc(APP_VERSION)} · записей ${DB.records.length} · анимации ${animLevel()} · WebView ${ua} · ${window.innerWidth}×${window.innerHeight}</div>
-      <div style="font:700 1rem system-ui;margin-bottom:10px"><span style="color:#2e9e4f">● ${ok} плавно</span>  <span style="color:#d19a10">● ${mid} терпимо</span>  <span style="color:#cc3b2e">● ${bad} тормозит</span></div>
-      <table style="width:100%;border-collapse:collapse;font:.92rem system-ui">${res.map(([n, r]) => `<tr style="border-bottom:1px solid var(--border)"><td style="padding:7px 4px">${esc(n)}${r.info ? `<div style="font-size:.68rem;opacity:.65;font-weight:400">${esc(r.info)}</div>` : ''}</td><td style="padding:7px 4px;text-align:right;font-weight:700;color:${col(r.mx)}">${r.mx < 0 ? 'ошибка' : r.mx + ' мс'}</td><td style="padding:7px 4px;text-align:right;opacity:.7;width:56px">${r.bad ? '×' + r.bad : ''}</td></tr>`).join('')}</table>
-      <div style="font:.78rem system-ui;opacity:.7;margin:10px 0">Число — самый тяжёлый кадр (до 33 мс плавно, до 50 терпимо). «×N» — сколько кадров дольше 50 мс.</div>
-      <div style="display:flex;gap:10px"><button class="sbtn" id="bnClose" style="flex:1;height:46px">Закрыть</button><button class="sbtn" id="bnAgain" style="flex:1;height:46px">Ещё раз</button></div>`;
-    document.body.appendChild(ov);
-    $('#bnClose', ov).onclick = () => ov.remove();
-    $('#bnAgain', ov).onclick = () => { ov.remove(); setTimeout(run, 100); };
+    const mb = document.createElement('div'); mb.className = 'mb center benchres'; mb.style.zIndex = 9998;
+    mb.innerHTML = `<div class="modal" role="dialog" style="max-width:420px;width:100%;max-height:86vh;display:flex;flex-direction:column;padding:18px 16px 14px">
+      <h3 style="margin:0 0 4px">Проверка плавности</h3>
+      <div style="font-size:.78rem;opacity:.8;margin-bottom:8px">Версия ${esc(APP_VERSION)} · записей ${DB.records.length} · анимации ${animLevel()} · WebView ${ua} · ${window.innerWidth}×${window.innerHeight}${prev ? ` · прошлый раз ${esc(fmtDateTime(prev.ts))}` : ''}</div>
+      <div style="font-weight:700;margin-bottom:8px;font-size:.95rem"><span style="color:#2e9e4f">● ${ok}</span>  <span style="color:#d19a10">● ${mid}</span>  <span style="color:#cc3b2e">● ${bad}</span></div>
+      <div style="overflow:auto;flex:1;min-height:0"><table style="width:100%;border-collapse:collapse;font-size:.86rem">${res.map(([n, r]) => `<tr style="border-bottom:1px solid var(--border)"><td style="padding:6px 4px">${esc(n)}${r.info ? `<div style="font-size:.66rem;opacity:.65;font-weight:400">${esc(r.info)}</div>` : ''}</td><td style="padding:6px 4px;text-align:right;white-space:nowrap;font-weight:700;color:${col(r.mx)}">${r.mx < 0 ? 'ошибка' : r.mx + ' мс'}${dl(n, r.mx)}</td></tr>`).join('')}</table></div>
+      <div style="font-size:.72rem;opacity:.7;margin:8px 0">Число — самый тяжёлый кадр (до 33 мс плавно, до 50 терпимо). Стрелка — изменение к прошлой проверке.</div>
+      <div class="btns" style="margin-top:2px"><button class="btn b2" id="bnClose">Закрыть</button><button class="btn b2" id="bnCopy">Копировать результаты</button><button class="btn b1" id="bnAgain">Ещё раз</button></div></div>`;
+    document.body.appendChild(mb);
+    const save = {}; res.forEach(([n, r]) => { if (r.mx >= 0) save[n] = r.mx; });
+    const text = `Gazna ${APP_VERSION}, записей ${DB.records.length}, анимации ${animLevel()}, WebView ${ua}, ${window.innerWidth}x${window.innerHeight}\n` + res.map(([n, r]) => `${n}: ${r.mx < 0 ? 'ошибка' : r.mx + ' мс'}${pm[n] !== undefined && r.mx >= 0 ? ` (было ${pm[n]})` : ''}${r.info ? ' | ' + r.info : ''}`).join('\n');
+    try { localStorage.setItem(KEYB, JSON.stringify({ ts: Date.now(), ver: APP_VERSION, res: save })); } catch (e) { }
+    $('#bnClose', mb).onclick = () => mb.remove();
+    $('#bnCopy', mb).onclick = async () => { try { await navigator.clipboard.writeText(text); toast('Скопировано', 1200); } catch (e) { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); toast('Скопировано', 1200); } catch (_) { } ta.remove(); } };
+    $('#bnAgain', mb).onclick = () => { mb.remove(); setTimeout(run, 100); };
   };
-  return { run, busy: false };
+  const abort = () => { Bench.aborted = true; document.querySelectorAll('.benchres,#benchShield,.benchpill').forEach(e => e.remove()); };
+  return { run, busy: false, aborted: false, abort };
 })();

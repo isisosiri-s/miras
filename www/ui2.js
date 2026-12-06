@@ -10,12 +10,28 @@ const rowLink = (id, title, sub) => `<button class="setrow" id="${id}"><div clas
 const segHtml = (id, opts, cur) => `<div class="seg" id="${id}">${opts.map(([v, l]) => `<button data-v="${v}" class="${String(cur) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
 
 // ---------- trash ----------
+// a kind that still has records (the trash included) cannot be switched off
+const typeLocked = k => DB.records.some(r => !r.purged && tyOf(r) === k);
 const TR = { sel: new Set() };
+// trash holds every kind in one list: a coloured badge with the full name, inventory number (books: author) and title
+const trKindBadge = r => `<span class="bd ${repBadge(r.type)}" style="flex:none;min-width:92px;text-align:center">${esc(r.type ? t('type_' + r.type) : t('tab_none'))}</span>`;
+const trMain = r => ((hasInvType(r.type) ? (r.inv || '') : (r.author || '')) ? (hasInvType(r.type) ? (r.inv || '') : (r.author || '')) + ' · ' : '') + (r.title || t('title_untitled'));
+// a record whose place was taken meanwhile (same inventory number / same title and author in the same kind)
+function trDup(r) { const ty = tyOf(r); return (hasInvType(ty) && r.inv && findByInv(r.inv, r.uuid, ty)) || (!hasInvType(ty) && r.title && findByName(r.title, r.author, r.uuid, ty)) || null; }
+async function restoreChecked(rs) {
+  const bad = rs.filter(r => trDup(r));
+  if (bad.length) {
+    const w = bad[0], ex = trDup(w);
+    const go = await ask({ title: t('rest_dup_title', { kind: kindWord(tyOf(w)) }), text: bad.length === 1 ? t('rest_dup_text', { t: w.title || w.inv || '', id: ex.id, kind: kindWord(tyOf(ex)) }) : t('rest_dup_many', { n: bad.length }), dismiss: false, buttons: [{ label: t('rep_skip'), v: false, cls: 'b2' }, { label: t('rest_anyway'), v: true, cls: 'b1' }] });
+    if (!go) rs = rs.filter(r => !bad.includes(r));
+  }
+  restoreRecords(rs); return rs.length;
+}
 function viewTrash(main) {
   const items = DB.records.filter(r => r.del && !r.purged).sort((a, b) => b.del - a.del);
   for (const u of [...TR.sel]) if (!items.some(r => r.uuid === u)) TR.sel.delete(u);
   const n = TR.sel.size;
-  const rows = items.map(r => { const on = TR.sel.has(r.uuid); return `<div class="trrow${on ? ' sel' : ''}" data-u="${r.uuid}"><b class="cb ${on ? 'on' : ''}" data-cb="1">${on ? IC.ok(14, 'currentColor') : ''}</b><div class="nm"><b>${esc(r.inv || '')} · ${esc(r.title || t('title_untitled'))}</b><span>ID ${r.id} · ${t('trash_days', { n: trashDaysLeft(r) })}</span></div>
+  const rows = items.map(r => { const on = TR.sel.has(r.uuid); return `<div class="trrow${on ? ' sel' : ''}" data-u="${r.uuid}"><b class="cb ${on ? 'on' : ''}" data-cb="1">${on ? IC.ok(14, 'currentColor') : ''}</b>${trKindBadge(r)}<div class="nm"><b>${esc(trMain(r))}</b><span>ID ${r.id} · ${t('trash_days', { n: trashDaysLeft(r) })}</span></div>
     <button class="sbtn" data-act="restore">${t('trash_restore')}</button><button class="ib" style="color:var(--bad)" data-act="forever" aria-label="${esc(t('trash_forever'))}">${IC.trash}</button></div>`; }).join('');
   const bar = !items.length ? '' : n
     ? `<div class="trbar"><span class="cnt">${t('sel_count', { n })}</span><button class="sbtn" id="trSelAll">${t('sel_all')}</button><button class="sbtn" id="trRestoreSel">${t('trash_restore')}</button><button class="sbtn bad" id="trForeverSel">${IC.trash} ${t('trash_forever')}</button><button class="ib" id="trNone" aria-label="${esc(t('sel_none'))}">${IC.close}</button></div>`
@@ -26,14 +42,14 @@ function viewTrash(main) {
   $$('.trrow', main).forEach(row => row.onclick = async e => {
     const u = row.dataset.u, bt = e.target.closest('button');
     if (!bt) { if (TR.sel.has(u)) TR.sel.delete(u); else TR.sel.add(u); return again(); }
-    if (bt.dataset.act === 'restore') { restoreRecords([rec(u)]); toast(t('toast_saved'), 1000); }
+    if (bt.dataset.act === 'restore') { await restoreChecked([rec(u)]); toast(t('toast_saved'), 1000); }
     else if (bt.dataset.act === 'forever') { if (!(await confirmDlg(t('trash_purge_confirm', { n: 1 }), t('trash_forever'), true))) return; purgeRecords([rec(u)]); }
     again();
   });
   const on = (id, fn) => { const el = $('#' + id, main); if (el) el.onclick = fn; };
   on('purge', async () => { if (await confirmDlg(t('trash_purge_confirm', { n: items.length }), t('trash_purge'), true)) { purgeRecords(items); TR.sel.clear(); again(); } });
-  on('trRestoreAll', () => { restoreRecords(items); toast(t('mass_done', { n: items.length }), 1400); TR.sel.clear(); again(); });
-  on('trRestoreSel', () => { const rs = [...TR.sel].map(rec).filter(Boolean); restoreRecords(rs); toast(t('mass_done', { n: rs.length }), 1400); TR.sel.clear(); again(); });
+  on('trRestoreAll', async () => { const n = await restoreChecked(items.slice()); toast(t('mass_done', { n }), 1400); TR.sel.clear(); again(); });
+  on('trRestoreSel', async () => { const rs = [...TR.sel].map(rec).filter(Boolean); const n = await restoreChecked(rs); toast(t('mass_done', { n }), 1400); TR.sel.clear(); again(); });
   on('trForeverSel', async () => { const rs = [...TR.sel].map(rec).filter(Boolean); if (await confirmDlg(t('trash_purge_confirm', { n: rs.length }), t('trash_forever'), true)) { purgeRecords(rs); TR.sel.clear(); again(); } });
   on('trSelAll', () => { items.forEach(r => TR.sel.add(r.uuid)); again(); });
   on('trNone', () => { TR.sel.clear(); again(); });
@@ -72,15 +88,19 @@ function bindColDrag(main) {
 }
 function viewColumns(main) {
   const sc0 = main.querySelector('.page') ? main.querySelector('.page').scrollTop : 0;
+  // every kind has its own column setup: tabs on top, DB.ct decides which one the helpers work on
+  const et = enabledTypes(); if (!et.includes(UI.colTab)) UI.colTab = et.includes(UI.tab) ? UI.tab : et[0];
+  DB.ct = UI.colTab;
   const cols = liveCols();
   const rows = cols.map((c, i) => {
     const locked = c.kind === 'id';
     return `<div class="colrow ${c.hidden ? 'hid' : ''}" data-k="${c.key}">${locked ? `<span class="ib dgl" style="opacity:.6">${IC.lock(18)}</span>` : `<button class="ib dgh" aria-label="${esc(t('nav_columns'))}">${IC.drag}</button>`}<span class="nm">${esc(colName(c))}${!c.b ? `<span class="badge">${t('badge_custom')}</span>` : ''}</span>
-    ${locked ? '' : `<button class="ib ${onPhone(c) ? 'ph on' : 'ph'}" data-a="ph" title="${esc(t('col_phone'))}" ${(c.key === 'inv' || c.hidden) ? 'disabled' : ''}>${IC.phone}</button><button class="ib" data-a="eye" ${(builtinOf(c.key) || {}).noHide ? 'disabled' : ''}>${c.hidden ? IC.eyeoff : IC.eye}</button><button class="ib" data-a="edit">${IC.edit}</button>${!c.b ? `<button class="ib" data-a="del" style="color:var(--bad)">${IC.trash}</button>` : ''}`}</div>`;
+    ${locked ? '' : `<button class="ib ${onPhone(c) ? 'ph on' : 'ph'}" data-a="ph" title="${esc(t('col_phone'))}" ${((c.key === 'inv' && UI.colTab !== 'book') || c.hidden) ? 'disabled' : ''}>${IC.phone}</button><button class="ib" data-a="eye" ${(builtinOf(c.key) || {}).noHide && !(c.key === 'inv' && UI.colTab === 'book') ? 'disabled' : ''}>${c.hidden ? IC.eyeoff : IC.eye}</button><button class="ib" data-a="edit">${IC.edit}</button>${!c.b ? `<button class="ib" data-a="del" style="color:var(--bad)">${IC.trash}</button>` : ''}`}</div>`;
   }).join('');
-  pageShell(main, t('nav_columns'), `<div class="hint">${t('cols_hint')}</div><div style="padding:0 12px 8px"><button class="sbtn pri" id="addCol">${IC.plus.replace('width="26" height="26"', 'width="18" height="18"')}${t('col_add_btn')}</button></div><div class="group" style="margin:6px 12px">${rows}</div>`);
+  pageShell(main, t('nav_columns'), `${et.length > 1 ? `<div class="vtrow colstabs" id="colTabs">${et.map(ty => `<button class="vtab${ty === UI.colTab ? ' on' : ''}" data-ty="${ty}" type="button"><span class="vl">${esc(tabName(ty))}</span></button>`).join('')}</div>` : ''}<div class="hint">${t('cols_hint')}</div><div style="padding:0 12px 8px"><button class="sbtn pri" id="addCol">${IC.plus.replace('width="26" height="26"', 'width="18" height="18"')}${t('col_add_btn')}</button></div><div class="group" style="margin:6px 12px">${rows}</div>`);
   { const p = main.querySelector('.page'); if (p) p.scrollTop = sc0; }
   bindColDrag(main);
+  $$('#colTabs [data-ty]', main).forEach(b => b.onclick = () => { UI.colTab = b.dataset.ty; viewColumns(main); });
   $('#addCol').onclick = async () => { if (await colDialog(null)) viewColumns(main); };
   $$('.colrow [data-a]', main).forEach(b => b.onclick = async () => {
     const key = b.closest('.colrow').dataset.k; const c = colDef(key); const a = b.dataset.a;
@@ -191,22 +211,20 @@ async function viewSettings(main) {
   const bioOk = Native.isApp && await Native.bioAvailable();
   const sc = main.querySelector('.page') ? main.querySelector('.page').scrollTop : 0;
   const alOpts = [[0, t('al_now')], [60, t('al_1')], [300, t('al_5')], [900, t('al_15')], [-1, t('al_never')]];
-  const trashN = DB.records.filter(r => r.del && !r.purged).length;
   const bk = H.lastBackup ? t('set_backup_last', { d: fmtDateTime(H.lastBackup) }) : t('backup_never');
   const G = (h, body) => `<div class="grt">${h}</div><div class="group">${body}</div>`;
   pageShell(main, t('set_title'), `
   ${G(t('set_g_look'), `<div class="setrow col"><div class="tt">${t('set_lang')}</div>${segHtml('sLang', [['tk', 'Türkmençe'], ['ru', 'Русский'], ['en', 'English']], H.lang).replace('margin:8px 14px', '')}</div>
-  <div class="setrow col"><div class="tt">${t('set_theme')}</div>${segHtml('sTheme', [['light', t('theme_light')], ['dark', t('theme_dark')]], H.theme)}</div>
   <div class="setrow col"><div class="tt">${t('set_font')}</div>${segHtml('sFont', [['s', t('font_s')], ['m', t('font_m')], ['l', t('font_l')]], H.font)}</div>
   <div class="setrow col"><div class="tt">${t('anim_title')}</div>${segHtml('sAnim', [['1', t('anim_1')], ['2', t('anim_2')], ['3', t('anim_3')]], animLevel())}</div>`)}
-  ${G(t('set_g_list'), `${rowSwitch('sScan', t('set_scan'), t('set_scan_sub'), H.scan !== false)}${H.scan !== false ? rowSwitch('sScanUi', t('set_scanui'), t('set_scanui_sub'), H.scanUi !== false) : ''}
-  ${rowSwitch('sRest', t('set_rest'), t('set_rest_sub'), H.rest)}${H.rest ? rowSwitch('sRestUi', t('set_restui'), t('set_restui_sub'), H.restUi) : ''}
-  ${rowLink('sCols', t('set_columns'))}`)}
+  ${G(t('set_g_types'), TYPES.map(k => { const lock = typeLocked(k); return rowSwitch('sTy_' + k, t('type_' + k + '_pl'), lock ? t('set_type_locked') : '', !!H.types[k], lock); }).join(''))}
+  ${G(t('set_g_sections'), rowSwitch('sRep', t('nav_reports'), t('set_rep_sub'), H.repOn !== false))}
+  ${G(t('set_g_list'), rowLink('sCols', t('set_columns')))}
   ${G(t('set_g_sec'), `${rowSwitch('sEnc', t('set_encrypt'), t('set_encrypt_sub'), hasPin)}${hasPin ? rowLink('sPw', t('set_password')) : ''}
   ${hasPin ? `<div class="setrow col"><div class="tt">${t('set_autolock')}</div><select class="inp" id="sAl">${alOpts.map(([v, l]) => `<option value="${v}" ${H.autolock === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
   ${rowSwitch('sBio', t('set_bio'), bioOk ? t('set_bio_sub') : t('set_bio_na'), H.bio && bioOk, !bioOk)}` : ''}
   ${rowSwitch('sShot', t('set_shot'), Native.canBlockShots() ? t('set_shot_sub') : t('set_shot_na'), H.shot)}`)}
-  ${G(t('set_g_data'), `${rowLink('sTrash', t('set_trash'), trashN ? `${trashN}` : '')}`)}
+  ${G(t('set_g_data'), rowLink('sBackup', t('set_backup'), bk))}
   ${G(t('set_g_about'), `${rowLink('sBench', ({ ru: 'Проверка плавности', tk: 'Tekiz işlemegiň barlagy', en: 'Smoothness test' })[LANG] || 'Smoothness test')}<div class="setrow" id="verRow"><div class="tt">${t('set_version')}</div><span class="ss">${APP_VERSION}</span></div>`)}`);
   main.querySelector('.page').scrollTop = sc;
   const again = () => viewSettings(main);
@@ -219,10 +237,13 @@ async function viewSettings(main) {
   });
   $$('#sAnim button', main).forEach(b => b.onclick = async () => { H.anim = +b.dataset.v; applyPrefs(); await saveHeader(); again(); });
   $$('#sFont button', main).forEach(b => b.onclick = async () => { H.font = b.dataset.v; applyPrefs(); await saveHeader(); again(); });
-  $('#sScan').onclick = async () => { H.scan = H.scan === false; if (H.scan === false && (UI.filter === 'scanned' || UI.filter === 'not')) UI.filter = 'all'; UI.listKey = ''; await saveHeader(); again(); };
-  if ($('#sScanUi')) $('#sScanUi').onclick = async () => { H.scanUi = H.scanUi === false; if (H.scanUi === false && (UI.filter === 'scanned' || UI.filter === 'not')) UI.filter = 'all'; await saveHeader(); again(); };
-  $('#sRest').onclick = async () => { H.rest = !H.rest; if (!H.rest && UI.filter.includes('rest')) UI.filter = 'all'; UI.listKey = ''; await saveHeader(); again(); };
-  if ($('#sRestUi')) $('#sRestUi').onclick = async () => { H.restUi = !H.restUi; if (!H.restUi && (UI.filter === 'rest' || UI.filter === 'notrest')) UI.filter = 'all'; await saveHeader(); again(); };
+  TYPES.forEach(k => { const el = $('#sTy_' + k, main); if (el) el.onclick = async () => {
+    if (typeLocked(k)) return;
+    const on = Object.values(H.types).filter(Boolean).length;
+    if (H.types[k] && on <= 1) { toast(t('set_type_last')); return; }
+    H.types[k] = !H.types[k]; if (UI.tab === k && !H.types[k]) UI.tab = ''; UI.listKey = ''; UI._st = null; await saveHeader(); again();
+  }; });
+  $('#sRep').onclick = async () => { H.repOn = H.repOn === false; await saveHeader(); again(); };
   if ($('#sAl')) $('#sAl').onchange = async e => { H.autolock = +e.target.value; await saveHeader(); };
   $('#sEnc').onclick = async () => {
     if (hasPin) {
@@ -245,15 +266,19 @@ async function viewSettings(main) {
     const pin = await askNewPin(t('set_password'), true);
     if (pin) { await Auth.changePw(pin); if (H.bio) await Native.bioSave(pin); toast(t('pw_ok')); }
   };
-  $('#sCols').onclick = () => goRoute('columns'); $('#sTrash').onclick = () => goRoute('trash');
+  $('#sCols').onclick = () => goRoute('columns'); $('#sBackup').onclick = () => goRoute('backup');
 }
 
 // ---------- import / export ----------
 function viewIE(main) {
-  pageShell(main, t('ie_title'), `<div class="group">${rowLink('iImp', t('ie_import_xlsx'))}${rowLink('iXlsx', t('ie_export_xlsx'))}${rowLink('iCsv', t('ie_export_csv'))}</div>
+  const et = enabledTypes(); if (!UI.ieTy || (UI.ieTy !== 'all' && !et.includes(UI.ieTy))) UI.ieTy = 'all';
+  const opts = et.length > 1 ? [['all', t('ie_all')], ...et.map(k => [k, tabName(k)])] : null;
+  pageShell(main, t('ie_title'), `<div class="group">${rowLink('iImp', t('ie_import_xlsx'))}</div>
+  <div class="grt">${t('ie_export_h')}</div>${opts ? `<div style="padding:0 12px">${segHtml('ieTy', opts, UI.ieTy).replace('margin:8px 14px', '')}</div>` : ''}<div class="group" style="margin-top:8px">${rowLink('iXlsx', t('ie_export_xlsx'))}${rowLink('iCsv', t('ie_export_csv'))}</div>
   <div class="hint">${t('ie_warn_plain')}</div>`);
   $('#iImp').onclick = () => startImport();
-  const plain = fn => async () => { if (await confirmDlg(t('ie_warn_plain'), t('ok'))) await fn(); };
+  $$('#ieTy button', main).forEach(b => b.onclick = () => { UI.ieTy = b.dataset.v; viewIE(main); });
+  const plain = fn => async () => { if (await confirmDlg(t('ie_warn_plain'), t('ok'))) await fn(UI.ieTy); };
   $('#iXlsx').onclick = plain(exportXlsx); $('#iCsv').onclick = plain(exportCsv);
 }
 // ---------- backup (own menu item; used to live in Settings) ----------
@@ -292,10 +317,19 @@ async function startImport() {
     plan = await withBusy(t('imp_progress'), async () => { const p = buildImportPlan(parseWorkbook(await readBuf(f)), f.name); if (!p.empty) { UI.imp = { plan: p }; recomputeImport(); } return p; });
   } catch (e) { console.error(e); UI.imp = null; toast(t('file_err')); return; }
   if (plan.empty) { UI.imp = null; toast(t('imp_empty')); return; }
+  // the file has kinds that are switched off: offer to switch them on (otherwise those rows are listed as skipped)
+  const off = TYPES.filter(k => !H.types[k] && UI.imp.rv.some(x => x.vals.type === k));
+  if (off.length) {
+    const yes = await ask({ title: t('imp_enable_title'), text: t('imp_enable_text', { k: off.map(tabName).join(', ') }), dismiss: false, buttons: [{ label: t('imp_enable_no'), v: false, cls: 'b2' }, { label: t('imp_enable_yes'), v: true, cls: 'b1' }] });
+    if (yes) { off.forEach(k => { H.types[k] = true; }); await saveHeader(); }
+    withBusy(t('imp_progress'), async () => recomputeImport());
+  }
   if (UI.route === 'import') renderRoute(); else goRoute('import');
 }
 function recomputeImport() {
-  const I = UI.imp; I.rv = planRowValues(I.plan); const d = detectImportDups(I.plan, I.rv); I.dups = d.dups; I.noInv = d.noInv;
+  const I = UI.imp; I.rv = planRowValues(I.plan);
+  if (!I.ty) I.ty = enabledTypes().includes(UI.tab) ? UI.tab : enabledTypes()[0];
+  const d = detectImportDups(I.plan, I.rv, I.ty); I.dups = d.dups; I.skipped = d.skipped;
   I.typeBad = I.rv.filter(x => x.typeBad).length;
 }
 function viewImport(main) {
@@ -326,13 +360,18 @@ function viewImport(main) {
     const acts = (d.kind === 'file' ? (d.byInv ? ['skip'] : ['skip', 'add']) : (d.byInv ? ['skip', 'update'] : ['skip', 'update', 'add'])).map(a => `<button data-k="${k}" data-a="${a}" class="${d.act === a ? 'on' : ''}">${t('imp_' + a)}</button>`).join('');
     return `<div class="dup"><div class="h"><span>${esc(v.inv)} · ${esc(v.title || '')}</span><span style="color:var(--bad)">${d.id ? 'ID ' + d.id : ''}</span></div><div class="s">${kindT}</div><div class="acts">${acts}</div></div>`;
   }).join('');
-  const canAdd = I.rv.filter(x => x.vals.inv).length - I.dups.filter(d => d.act !== 'add').length;
+  const canAdd = I.rv.length - I.skipped.length - I.dups.filter(d => d.act !== 'add').length;
+  const et = enabledTypes();
+  const tySel = et.length > 1 ? `<div class="sect">${t('imp_kind')}</div><div class="hint" style="margin-top:0">${t('imp_kind_sub')}</div><div style="padding:0 12px">${segHtml('imTy', et.map(k => [k, tabName(k)]), I.ty).replace('margin:8px 14px', '')}</div>` : '';
+  const whyT = w => t(w === 'noinv' ? 'imp_why_noinv' : w === 'notitle' ? 'imp_why_notitle' : 'imp_why_off');
+  const skipRows = I.skipped.length ? `<div class="sect">${t('imp_skipped_h', { n: I.skipped.length })}</div><div class="group">${I.skipped.slice(0, 50).map(k => { const v = I.rv[k.row].vals; return `<div class="setrow"><div class="tt">${esc(t('imp_row', { n: k.row + 2 }))} · ${esc(v.title || v.inv || '–')}<div class="ss">${esc(whyT(k.why))}</div></div></div>`; }).join('')}</div>${I.skipped.length > 50 ? `<div class="hint">${t('ch_more', { n: I.skipped.length - 50 })}</div>` : ''}` : '';
   const newCols = p.cols.filter(c => c.target === 'new' && c.kind !== 'ignore').length;
   pageShell(main, t('imp_title'), `
   <div class="group" style="margin-top:10px"><div class="setrow">${IC.file}<div class="tt">${esc(p.fileName)}<div class="ss">${t('imp_found', { r: fmtInt(p.body.length), rw: noun('row', p.body.length), c: p.nCols, cw: noun('col', p.nCols) })}</div></div></div></div>
+  ${tySel}
   <div class="sect">${t('imp_file_cols')}</div><div class="group">${colRows}</div>
   ${undet.length ? `<div class="banner" style="margin-top:10px">${IC.warn}<span>${t('imp_warn', { x: undet.map(c => c.name).join(', ') })}</span></div>` : ''}
-  ${I.noInv ? `<div class="banner" style="margin-top:10px">${IC.warn}<span>${t('imp_no_inv', { n: I.noInv })}</span></div>` : ''}
+  ${skipRows}
   ${I.typeBad ? `<div class="banner" style="margin-top:10px">${IC.warn}<span>${t('imp_type_unrec', { n: I.typeBad })}</span></div>` : ''}
   ${I.dups.length ? `<div class="sect">${t('imp_dups')} · ${t('imp_dups_n', { n: I.dups.length, w: noun('dup', I.dups.length) })}</div><div class="hint" style="margin-top:0">${t('imp_dups_sub')}</div>
   <div class="dup"><div class="s">${t('imp_apply_all')}</div><div class="acts"><button data-all="skip">${t('imp_skip')}</button><button data-all="update">${t('imp_update')}</button><button data-all="add">${t('imp_add')}</button></div></div>${dupRows}
@@ -348,13 +387,15 @@ function viewImport(main) {
     else if (v === 'keep' && c.target === 'ignore' && c.target0) { c.target = c.target0; c.target0 = null; }
     withBusy(t('imp_progress'), async () => recomputeImport()).then(() => viewImport(main));
   });
+  $$('#imTy button', main).forEach(b => b.onclick = () => { I.ty = b.dataset.v; withBusy(t('imp_progress'), async () => recomputeImport()).then(() => viewImport(main)); });
   $$('.acts button[data-a]', main).forEach(b => b.onclick = () => { I.dups[+b.dataset.k].act = b.dataset.a; viewImport(main); });
   const actOk = (d, a) => !(a === 'update' && d.kind === 'file') && !(a === 'add' && d.byInv);
   $$('.acts button[data-all]', main).forEach(b => b.onclick = () => { I.dups.forEach(d => { if (actOk(d, b.dataset.all)) d.act = b.dataset.all; }); viewImport(main); });
   const dx = $('#dupX'); if (dx) dx.onclick = () => exportDupsXlsx(p, I.rv, I.dups);
   $('#load').onclick = async () => {
-    const st = await withBusy(t('imp_progress'), async () => { const x = applyImport(p, I.rv, I.dups); await flushSave(); return x; }); UI.imp = null; UI.listKey = '';
-    toast(t('imp_result', { a: st.added, u: st.updated, s: st.skipped }), 4000);
+    const st = await withBusy(t('imp_progress'), async () => { const x = applyImport(p, I.rv, I.dups, I.ty); syncTypes(); await flushSave(); return x; }); UI.imp = null; UI.listKey = ''; UI._st = null;
+    const per = Object.entries(st.by).map(([k, o]) => `${tabName(k)}: +${o.added}${o.updated ? ' ~' + o.updated : ''}`).join(' · ');
+    toast(t('imp_result', { a: st.added, u: st.updated, s: st.skipped }) + (per && Object.keys(st.by).length > 1 ? ' — ' + per : ''), 5500);
     goRoute('books'); refreshList();
   };
 }
@@ -402,13 +443,17 @@ function bindLan(main) {
 function viewSync(main) {
   const S = UI.sync;
   if (!S) {
-    pageShell(main, t('sync_title'), `<div style="display:flex;gap:10px;padding:6px 12px"><button class="btn b3" id="syCreate">${t('sync_create')}</button><button class="btn b1" id="syChoose">${t('sync_choose')}</button></div>${lanBlockHtml()}`);
+    if (!UI.syncTy) UI.syncTy = 'all';
+    const et = enabledTypes(), tyOpts = et.length > 1 ? [['all', t('ie_all')], ...et.map(k => [k, tabName(k)])] : null;
+    if (tyOpts && !tyOpts.some(o => o[0] === UI.syncTy)) UI.syncTy = 'all';
+    pageShell(main, t('sync_title'), `${tyOpts ? `<div class="hint" style="margin-bottom:0">${t('sync_kind')}</div><div style="padding:0 12px">${segHtml('syTy', tyOpts, UI.syncTy).replace('margin:8px 14px', '')}</div>` : ''}<div style="display:flex;gap:10px;padding:10px 12px 6px"><button class="btn b3" id="syCreate">${t('sync_create')}</button><button class="btn b1" id="syChoose">${t('sync_choose')}</button></div>${lanBlockHtml()}`);
     bindLan(main);
-    $('#syCreate').onclick = async () => { const n = await createSyncFile(); if (n) toast(t('sync_created', { f: n }), 4000); };
+    $$('#syTy button', main).forEach(b => b.onclick = () => { UI.syncTy = b.dataset.v; viewSync(main); });
+    $('#syCreate').onclick = async () => { const n = await createSyncFile(UI.syncTy); if (n) toast(t('sync_created', { f: n }), 4000); };
     $('#syChoose').onclick = async () => {
       const f = await pickFile('.json,application/json'); if (!f) return;
       const payload = await readFilePayload(await readText(f), 'sync'); if (!payload) return;
-      let plan; try { plan = planMerge(payload); } catch { toast(t('file_err')); return; }
+      let plan; try { plan = planMerge(payload, UI.syncTy); } catch { toast(t('file_err')); return; }
       if (plan.identical) { toast(t('sync_none'), 3500); return; }
       UI.sync = { plan, name: f.name }; viewSync(main);
     };
@@ -417,7 +462,7 @@ function viewSync(main) {
   const P = S.plan;
   if (S.done) {
     pageShell(main, t('sync_title'), `<div class="empty"><b>${t('sync_done')}</b>${S.renum ? `<div>${t('sync_renum', { n: S.renum })}</div>` : ''}</div>${lanStatsHtml(planStats(P))}
-    <div style="display:flex;flex-direction:column;gap:10px;padding:6px 12px">${S.wifi ? '' : `<button class="btn b3" id="syRet">${t('sync_return')}</button>`}<button class="btn b1" id="syBack">${t('nav_books')}</button></div>`);
+    <div style="display:flex;flex-direction:column;gap:10px;padding:6px 12px" class="colbtns">${S.wifi ? '' : `<button class="btn b3" id="syRet">${t('sync_return')}</button>`}<button class="btn b1" id="syBack">${t('nav_books')}</button></div>`);
     if (!S.wifi) $('#syRet').onclick = async () => { const n = await createSyncFile(); if (n) toast(t('sync_created', { f: n }), 4000); };
     $('#syBack').onclick = () => { UI.sync = null; UI.listKey = ''; goRoute('books'); };
     return;
@@ -430,6 +475,7 @@ function viewSync(main) {
   <div class="group" style="margin-top:10px"><div class="setrow">${IC.file}<div class="tt">${esc(S.name)}<div class="ss">${t('sync_from2', { d: dl(P.fromKind), n: fmtInt(P.fromCount), w: noun('rec', P.fromCount) })}</div></div></div></div>
   <div class="sect">${t('sync_report')}</div>
   <div class="tiles"><div class="tile a"><b>${P.added.length}</b><span>${t('t_added')}</span></div><div class="tile"><b>${P.changed.length + P.merged.length}</b><span>${t('t_changed')}</span></div><div class="tile d"><b>${P.deleted.length}</b><span>${t('t_deleted')}</span></div></div>
+  ${planByType(P).length > 1 || (planByType(P)[0] && planByType(P)[0].ty === '') ? `<div class="hint" style="margin-top:0">${planByType(P).map(x => `${esc(x.ty ? tabName(x.ty) : t('tab_none'))}: +${x.a} · ~${x.c} · −${x.d}`).join('<br>')}</div>` : ''}
   ${P.colChanges ? `<div class="hint" style="margin-top:0">${t('sync_cols', { n: P.colChanges })}</div>` : ''}
   ${showList(P.added, x => `<div class="rep">${head(x)}<div>${t('ch_new')}</div></div>`)}
   ${showList(P.changed, x => `<div class="rep">${head(x)}${x.lines ? x.lines.map(l => `<div>${esc(l)}</div>`).join('') : diffLines(x.diffs)}</div>`)}

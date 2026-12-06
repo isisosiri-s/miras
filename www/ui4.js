@@ -3,9 +3,9 @@
 
 UI.rep = { f: null, m: null, pick: null };
 const REP_KINDS = ['manuscript', 'printed', 'book', 'other'];
-// books and "other" are typed in by hand (no archive inventory number) and always count as scanned
-const repManual = k => k === 'book' || k === 'other';
-const repKindLabel = k => (repManual(k) ? t('rep_k_' + k) : t('type_' + k));
+// reports only read the list; the single hand-typed kind is "other" and always counts as scanned. Rows taken from the list keep a link to the record (ref)
+const repManual = k => k === 'other';
+const repKindLabel = k => (k === 'other' ? t('rep_k_other') : t('type_' + k));
 const repMonthName = n => t('rep_m' + n);
 const repFolder = id => DB.reports.find(f => f.id === id);
 const repMonthOf = (f, id) => (f ? f.months.find(m => m.id === id) : null);
@@ -31,9 +31,13 @@ function repBack() {
 }
 function repRerender() { const p = $('.page'), y = p ? p.scrollTop : 0; renderRoute(); const q = $('.page'); if (q) q.scrollTop = y; }
 function repLeavesOf(v) { const n = typeof v === 'number' ? v : parseNum(String(v ?? '')); return typeof n === 'number' && isFinite(n) ? n : 0; }
-function repRec(row) { return !repManual(row.kind) && row.inv ? findByInv(row.inv) : null; }
+function repRec(row) {
+  if (repManual(row.kind)) return null;
+  if (row.ref) { const r = byUuid().get(row.ref); return r && isLive(r) ? r : null; }
+  return row.inv && (row.kind === 'manuscript' || row.kind === 'printed') ? findByInv(row.inv, undefined, row.kind) : null;
+}
 function repRowTitle(row) { const r = repRec(row); return (r && r.title) || row.title || ''; }
-function repRowScanned(row) { if (repManual(row.kind)) return true; // books and "other" in a report always count as scanned
+function repRowScanned(row) { if (repManual(row.kind)) return true; // "other" in a report always counts as scanned
   const r = repRec(row); return !!(r && r.scanned); }
 // totals for one month or (array) for a whole folder; books always count as scanned
 function repStats(m) {
@@ -50,8 +54,8 @@ function repStats(m) {
 const repKey = s => norm(s).replace(/[^\p{L}\p{N}]+/gu, '');
 function repSearchInv(q) {
   const k = repKey(q), out = []; if (!k) return { out, more: false };
-  for (const f of DB.reports) for (const m of [...f.months].sort((a, b) => b.m - a.m)) for (const row of m.rows) {
-    if (repManual(row.kind) || !row.inv || !repKey(row.inv).includes(k)) continue;
+  for (const f of DB.reports) for (const m of [...f.months].sort((a, b) => a.m - b.m)) for (const row of m.rows) {
+    if (!(row.inv && repKey(row.inv).includes(k)) && !repKey(repRowTitle(row)).includes(k)) continue;
     if (out.length >= 100) return { out, more: true };
     out.push({ f, m, row });
   }
@@ -60,18 +64,18 @@ function repSearchInv(q) {
 function repHitsHtml(q) {
   const { out, more } = repSearchInv(q);
   if (!out.length) return `<div class="empty">${esc(t('rep_g_none'))}</div>`;
-  return out.map(({ f, m, row }) => `<div class="rp-pr" data-hit="1" data-f="${f.id}" data-m="${m.id}" data-id="${row.id}"><span class="bd ${repBadge(row.kind)}">${esc(repKindLabel(row.kind).slice(0, 5).toUpperCase())}</span><div class="rp-t"><b>${esc(repRowTitle(row)) || '–'}</b><span>${esc(t('rep_inv'))} ${esc(row.inv)} · ${esc(f.name)} · ${esc(repMonthName(m.m))}</span></div><span class="sc ${repRowScanned(row) ? 'y' : 'n'}">✓</span></div>`).join('') + (more ? `<div class="rp-hint">${esc(t('rep_g_more', { n: 100 }))}</div>` : '');
+  return out.map(({ f, m, row }) => `<div class="rp-pr" data-hit="1" data-f="${f.id}" data-m="${m.id}" data-id="${row.id}"><span class="bd rpbd ${repBadge(row.kind)}">${esc(repKindLabel(row.kind))}</span><div class="rp-t"><b>${esc(repRowTitle(row)) || '–'}</b><span>${esc(t('rep_inv'))} ${esc(row.inv)} · ${esc(f.name)} · ${esc(repMonthName(m.m))}</span></div><span class="sc ${repRowScanned(row) ? 'y' : 'n'}">✓</span></div>`).join('') + (more ? `<div class="rp-hint">${esc(t('rep_g_more', { n: 100 }))}</div>` : '');
 }
-// where else (another month) is this inventory number already listed?
-function repWhere(inv, exceptMonth) {
-  const k = invKey(inv); if (!k) return null;
+// is this record already listed in a month? (books by link, manuscripts/lithographs by inventory number)
+const repSame = (row, rec) => !repManual(row.kind) && (row.ref ? row.ref === rec.uuid : (hasInvType(tyOf(rec)) && row.kind === tyOf(rec) && !!invKey(rec.inv) && invKey(row.inv) === invKey(rec.inv)));
+function repWhere(rec, exceptMonth) {
   for (const f of DB.reports) for (const m of f.months) {
     if (exceptMonth && (m === exceptMonth || m.id === exceptMonth.id)) continue;
-    if (m.rows.some(r => !repManual(r.kind) && invKey(r.inv) === k)) return `${repMonthName(m.m)} ${f.name}`;
+    if (m.rows.some(r => repSame(r, rec))) return `${repMonthName(m.m)} ${f.name}`;
   }
   return null;
 }
-const repHere = (m, inv, exceptRow) => { const k = invKey(inv); return !!k && m.rows.some(r => !(exceptRow && r.id === exceptRow.id) && !repManual(r.kind) && invKey(r.inv) === k); };
+const repHere = (m, rec) => m.rows.some(r => repSame(r, rec));
 
 // ---------- entry point ----------
 function viewReports(main) {
@@ -112,7 +116,7 @@ function repViewFolders(main) {
   }).join('');
   const R = UI.rep, hasRows = DB.reports.some(f => f.months.some(m => m.rows.length));
   const listHtml = `<div class="rp-list" id="rpFl">${rows || `<div class="empty"><b>${t('rep_empty')}</b></div>`}</div>`;
-  const inner = `${hasRows ? `<div class="rp-search"><input class="inp" id="rpGQ" type="search" autocomplete="off" placeholder="${esc(t('rep_gsearch'))}" value="${esc(R.gq || '')}"></div>` : ''}<div id="rpGBody">${hasRows && R.gq ? repHitsHtml(R.gq) : listHtml}</div>`;
+  const inner = `${hasRows ? `<div class="rp-search only-wide"><input class="inp" id="rpGQ" type="search" autocomplete="off" placeholder="${esc(t('rep_gsearch'))}" value="${esc(R.gq || '')}"></div>` : ''}<div id="rpGBody">${hasRows && R.gq ? repHitsHtml(R.gq) : listHtml}</div>`;
   repShell(main, t('nav_reports'), inner, t('rep_new_folder'), async () => {
     const name = await repNameDlg(t('rep_new_folder')); if (!name) return;
     const f = { id: uuid(), name, months: [], ts: Date.now() }; DB.reports.push(f); scheduleSave(); repEnter({ f: f.id });
@@ -121,7 +125,18 @@ function repViewFolders(main) {
   const bindList = () => { const fl = $('#rpFl'); if (fl) repDrag(fl, '.rp-item', ids => { const by = new Map(DB.reports.map(x => [x.id, x])); const next = ids.map(i => by.get(i)).filter(Boolean); if (next.length === DB.reports.length && next.some((x, i) => x !== DB.reports[i])) { DB.reports = next; DB.repOrd = Date.now(); scheduleSave(); } }, 'f'); };
   bindList();
   const gq = $('#rpGQ');
-  if (gq) { let qt; gq.oninput = () => { clearTimeout(qt); qt = setTimeout(() => { R.gq = gq.value.trim(); body.innerHTML = R.gq ? repHitsHtml(R.gq) : listHtml; bindList(); }, 150); }; }
+  let qt; const doQ = v => { clearTimeout(qt); qt = setTimeout(() => { R.gq = v.trim(); body.innerHTML = R.gq ? repHitsHtml(R.gq) : listHtml; bindList(); }, 150); };
+  if (gq) gq.oninput = () => doQ(gq.value);
+  // phone: a magnifier in the top bar (mirrors the burger); it grows leftwards over the title, × closes it
+  const bar = $('.appbar.mob', main);
+  if (bar && hasRows) {
+    bar.insertAdjacentHTML('beforeend', `<button class="ib rpsb" id="rpSB" aria-label="${esc(t('rep_gsearch'))}">${IC.search}</button><div class="rpsbox"><input id="rpGQm" type="search" autocomplete="off" placeholder="${esc(t('rep_gsearch'))}" value="${esc(R.gq || '')}"><button class="ib" id="rpSX" aria-label="${esc(t('close'))}">${IC.close}</button></div>`);
+    const gm = $('#rpGQm', bar), setOpen = on => { bar.classList.toggle('searching', on); if (on) setTimeout(() => gm.focus(), 30); };
+    if (R.gq) bar.classList.add('searching');
+    $('#rpSB', bar).onclick = () => setOpen(true);
+    $('#rpSX', bar).onclick = () => { gm.value = ''; if (gq) gq.value = ''; doQ(''); setOpen(false); };
+    gm.oninput = () => { if (gq) gq.value = gm.value; doQ(gm.value); };
+  }
   $('#pg').onclick = async e => {
     if (e.target.closest('.rp-h')) return;
     const hit = e.target.closest('[data-hit]');
@@ -140,7 +155,7 @@ function repViewFolders(main) {
 
 // ---------- level 2: months of a folder ----------
 function repViewMonths(main, f) {
-  const ms = [...f.months].sort((a, b) => b.m - a.m);
+  const ms = [...f.months].sort((a, b) => a.m - b.m);
   const rows = ms.map(m => {
     const s = repStats(m);
     return `<div class="rp-item" data-m="${m.id}"><span class="rp-ic">${IC.folderOpen}</span><div class="rp-tx"><div class="n">${esc(repMonthName(m.m))}</div><div class="s">${s.n ? REP_KINDS.filter(k => s.by[k].n).map(k => s.by[k].n + ' ' + t('rep_ab_' + k)).join(' · ') : t('rep_empty')}</div></div><button class="rp-dots" data-md="${m.id}" aria-label="…">${IC.dots}</button><span class="chev">${IC.chev}</span></div>`;
@@ -172,9 +187,9 @@ function repViewMonths(main, f) {
 // ---------- level 3: the report ----------
 function repRowHtml(row) {
   const rec = repRec(row), sc = repRowScanned(row), title = repRowTitle(row);
-  const sub = repManual(row.kind) ? t('rep_manual') : (row.inv ? `${t('rep_inv')} ${esc(row.inv)}${rec ? '' : ` · ${t('rep_not_in_archive')}`}` : '');
+  const sub = repManual(row.kind) ? t('rep_manual') : `${row.inv ? `${t('rep_inv')} ${esc(row.inv)}` : esc(rec && rec.author || '')}${rec ? '' : `${row.inv || (rec && rec.author) ? ' · ' : ''}${t('rep_not_in_archive')}`}`;
   const lv = row.leaves === '' || row.leaves == null ? '–' : fmtNum(repLeavesOf(row.leaves));
-  return `<div class="rp-row" data-id="${row.id}"><span class="rp-h" aria-hidden="true">${IC.drag}</span><span class="chk">✓</span><span class="bd ${repBadge(row.kind)}">${esc(repKindLabel(row.kind).slice(0, 5).toUpperCase())}</span><div class="rp-t"><b>${esc(title) || '–'}</b><span>${sub}</span></div><div class="rp-q">${lv}<i>${esc(t('rep_leaves').toLowerCase())}</i></div><span class="sc ${sc ? 'y' : 'n'}">✓</span></div>`;
+  return `<div class="rp-row" data-id="${row.id}"><span class="rp-h" aria-hidden="true">${IC.drag}</span><span class="chk">✓</span><span class="bd rpbd ${repBadge(row.kind)}">${esc(repKindLabel(row.kind))}</span><div class="rp-t"><b>${esc(title) || '–'}</b><span>${sub}</span></div><div class="rp-q">${lv}<i>${esc(t('rep_leaves').toLowerCase())}</i></div><span class="sc ${sc ? 'y' : 'n'}">✓</span></div>`;
 }
 function repViewMonth(main, f, m) {
   const R = UI.rep; R.sel = null; R.selOff = null;
@@ -184,8 +199,8 @@ function repViewMonth(main, f, m) {
     <div class="rp-tools"><button class="btn b2" id="rpSort">${IC.sort}${esc(t('rep_sort_type'))}</button><button class="btn b2" id="rpSel">${IC.select}${esc(t('rep_select'))}</button><button class="btn b1" id="rpArc">${IC.plus.replace('width="26" height="26"', 'width="18" height="18"')}${esc(t('rep_from_archive'))}</button></div>
     <div id="rpRows">${m.rows.length ? m.rows.map(repRowHtml).join('') : `<div class="empty">${esc(t('rep_list_empty'))}</div>`}</div>
     <div class="rp-bar hidden" id="rpSelBar"><button class="btn b2" id="rpSCancel">${esc(t('btn_cancel'))}</button><button class="btn b2" id="rpSAll"></button><button class="btn bad" id="rpSDel"></button></div>`;
-  repShell(main, `${f.name} · ${repMonthName(m.m)}`, inner, t('rep_add'), () => repRowDlg(f, m, null), true);
-  $('#rpArc').onclick = () => { UI.rep.pick = { sel: new Set(), q: '' }; renderRoute(); animRoute(); const p = $('.page'); if (p) p.scrollTop = 0; };
+  repShell(main, `${f.name} · ${repMonthName(m.m)}`, inner, t('rep_add'), () => repRowDlg(f, m), true);
+  $('#rpArc').onclick = () => { UI.rep.pick = { sel: new Set(), q: '', tab: enabledTypes().includes(UI.tab) ? UI.tab : enabledTypes()[0] }; renderRoute(); animRoute(); const p = $('.page'); if (p) p.scrollTop = 0; };
   $('#rpSort').onclick = () => { m.rows = m.rows.map((r, i) => [r, i]).sort((a, b) => REP_KINDS.indexOf(a[0].kind) - REP_KINDS.indexOf(b[0].kind) || a[1] - b[1]).map(x => x[0]); m.ordTs = Date.now(); scheduleSave(); repRerender(); };
   const box = $('#rpRows'), bar = $('#rpSelBar');
   // selection mode (in place, so the scroll position stays)
@@ -225,7 +240,6 @@ function repViewMonth(main, f, m) {
     if (swallow) { swallow = false; return; }
     const r = e.target.closest('.rp-row'); if (!r) return;
     if (R.sel) { const id = r.dataset.id; if (R.sel.has(id)) R.sel.delete(id); else R.sel.add(id); syncSel(); return; }
-    const row = m.rows.find(x => x.id === r.dataset.id); if (row) repRowDlg(f, m, row);
   });
   repDrag(box, '.rp-row', ids => {
     const by = new Map(m.rows.map(r => [r.id, r])), next = ids.map(i => by.get(i)).filter(Boolean);
@@ -237,130 +251,58 @@ function repViewMonth(main, f, m) {
   }
 }
 
-// drag an item (row or folder) by its handle; onDone gets the new id order
+// drag an item (row or folder) by its handle, like the columns screen: the DOM is never reordered while dragging,
+// the dragged item follows the finger by transform and its neighbours slide aside; onDone gets the new id order
 function repDrag(box, sel, onDone, idKey) {
   const key = idKey || 'id';
   box.addEventListener('pointerdown', e => {
     const h = e.target.closest('.rp-h'); if (!h) return;
     const row = h.closest(sel); if (!row) return; e.preventDefault();
+    const items = [...box.querySelectorAll(sel)], from = items.indexOf(row); if (from < 0) return;
+    const page = $('.page'); const tops = items.map(o => o.offsetTop), hs = items.map(o => o.offsetHeight), pitch = items.length > 1 ? tops[1] - tops[0] : hs[0];
+    const st0 = page.scrollTop, y0 = e.clientY; let y = y0, to = from, raf = 0, spd = 0;
     h.setPointerCapture(e.pointerId); row.classList.add('drag');
-    const scroller = $('.page'); let y0 = e.clientY, lastY = e.clientY, raf = 0;
-    const place = () => {
-      const dy = lastY - y0; row.style.transform = `translateY(${dy}px)`;
-      const rect = row.getBoundingClientRect(), mid = rect.top + rect.height / 2;
-      for (const o of box.querySelectorAll(sel)) {
-        if (o === row) continue; const b = o.getBoundingClientRect();
-        if (mid > b.top && mid < b.bottom) {
-          row.style.transform = ''; const t0 = row.getBoundingClientRect().top;
-          box.insertBefore(row, b.top < rect.top ? o : o.nextSibling);
-          y0 += row.getBoundingClientRect().top - t0; row.style.transform = `translateY(${lastY - y0}px)`; break;
-        }
-      }
+    const apply = () => {
+      const dy = y - y0 + (page.scrollTop - st0); row.style.transform = `translateY(${dy}px)`;
+      const mid = tops[from] + hs[from] / 2 + dy; let nt = from;
+      for (let i = 0; i < items.length; i++) if (mid >= tops[i] && mid < tops[i] + hs[i]) { nt = i; break; }
+      if (mid < tops[0]) nt = 0; else if (mid >= tops[items.length - 1] + hs[items.length - 1]) nt = items.length - 1;
+      if (nt === to) return; to = nt;
+      items.forEach((o, i) => { if (o === row) return; const sh = from < to && i > from && i <= to ? -pitch : from > to && i < from && i >= to ? pitch : 0; o.style.transition = 'transform .15s'; o.style.transform = sh ? `translateY(${sh}px)` : ''; });
     };
-    const loop = () => {
-      raf = 0; const sr = scroller.getBoundingClientRect();
-      if (lastY < sr.top + 60) scroller.scrollTop -= 10; else if (lastY > sr.bottom - 60) scroller.scrollTop += 10; else return;
-      place(); raf = requestAnimationFrame(loop);
-    };
-    const mv = ev => { lastY = ev.clientY; place(); if (!raf) raf = requestAnimationFrame(loop); };
+    const tick = () => { if (spd) { page.scrollTop += spd; apply(); } raf = requestAnimationFrame(tick); };
+    const mv = ev => { y = ev.clientY; const r = page.getBoundingClientRect(); spd = y < r.top + 64 ? -8 : y > r.bottom - 64 ? 8 : 0; apply(); };
     const up = () => {
-      h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
-      cancelAnimationFrame(raf); row.classList.remove('drag'); row.style.transform = '';
-      onDone([...box.querySelectorAll(sel)].map(x => x.dataset[key]));
+      cancelAnimationFrame(raf); h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+      row.classList.remove('drag');
+      const ids = items.map(x => x.dataset[key]); const [mvd] = ids.splice(from, 1); ids.splice(to, 0, mvd);
+      items.forEach(o => { o.style.transform = ''; o.style.transition = ''; });
+      if (to !== from) { onDone(ids); repRerender(); }
     };
-    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up); raf = requestAnimationFrame(tick);
   });
 }
 
-// add / edit one row
-function repRowDlg(f, m0, row) {
-  // always work on the live month (a Wi-Fi sync may have replaced it while this dialog was open)
+// add one hand-typed row: only "other" (everything else is taken from the list)
+function repRowDlg(f, m0) {
   const live = () => repLiveMonth(f, m0);
-  const gone = () => { toast(t('rep_gone'), 4000); return null; };
-  const st = { kind: row ? row.kind : 'manuscript', userKind: !!row, userLeaves: !!row && row.leaves !== '' };
-  const html = `<div class="seg" id="rpKind">${REP_KINDS.map(k => `<button type="button" data-k="${k}" class="${k === st.kind ? 'on' : ''}">${esc(repKindLabel(k))}</button>`).join('')}</div>
-    <div id="rpInvBox"><div class="lbl">${esc(t('rep_inv'))}</div><input class="inp" id="rpInv" autocomplete="off" value="${esc(row && !repManual(row.kind) ? row.inv || '' : '')}"><div class="rp-found" id="rpFound"></div></div>
-    <div id="rpTitleBox"><div class="lbl">${esc(t('rep_title'))}</div><input class="inp" id="rpTitle" autocomplete="off" value="${esc(row ? row.title || '' : '')}"></div>
-    <div><div class="lbl">${esc(t('rep_leaves'))}</div><input class="inp" id="rpLeaves" inputmode="decimal" autocomplete="off" value="${row && row.leaves !== '' && row.leaves != null ? esc(String(row.leaves).replace('.', LANG === 'en' ? '.' : ',')) : ''}"></div>
-    <div class="group" id="rpScanBox" style="margin:0">${rowSwitch('rpScan', esc(t('rep_scanned_sw')), '', row ? !!row.scanned : false)}</div>`;
-  const read = mb => {
-    const inv = $('#rpInv', mb).value.trim(), title = $('#rpTitle', mb).value.trim(), lv = $('#rpLeaves', mb).value.trim();
-    const n = lv === '' ? '' : parseNum(lv);
-    return { kind: st.kind, inv: repManual(st.kind) ? '' : inv, title, leaves: n === null ? '' : n, scanned: repManual(st.kind) };
-  };
-  // validate, resolve duplicates; returns the clean values or null
-  const prepare = async mb => {
-    const v = read(mb);
-    const m = live(); if (!m) return gone();
-    if (repManual(v.kind)) { if (!v.title) { toast(t('rep_title_need')); $('#rpTitle', mb).focus(); return null; } }
-    else {
-      if (!v.inv) { toast(t('rep_inv_need')); $('#rpInv', mb).focus(); return null; }
-      if (repHere(m, v.inv, row)) { toast(t('rep_in_this')); return null; }
-      // editing a row without changing its inventory number: the user was already asked when it was added
-      const sameInv = row && !repManual(row.kind) && invKey(row.inv) === invKey(v.inv);
-      const where = sameInv ? null : repWhere(v.inv, m);
-      if (where) {
-        const ok = await ask({ title: t('rep_dup_title', { inv: v.inv }), text: t('rep_dup_text', { t: v.title || v.inv, m: where }), dismiss: false, buttons: [{ label: t('rep_skip'), v: false, cls: 'b2' }, { label: t('rep_add_anyway'), v: true, cls: 'b1' }] });
-        if (!ok) return null;
-      }
-      const rec = findByInv(v.inv); if (rec) v.title = rec.title || v.title;
-    }
-    return v;
-  };
-  const sync = mb => {
-    const k = st.kind, inv = $('#rpInv', mb).value.trim(), rec = !repManual(k) && inv ? findByInv(inv) : null;
-    $$('#rpKind button', mb).forEach(b => b.classList.toggle('on', b.dataset.k === k));
-    $('#rpInvBox', mb).classList.toggle('hidden', repManual(k));
-    $('#rpScanBox', mb).classList.add('hidden');
-    $('#rpTitleBox', mb).classList.toggle('hidden', !repManual(k) && (!!rec || !inv));
-    const fd = $('#rpFound', mb);
-    if (repManual(k) || !inv) fd.textContent = '';
-    else if (rec) { fd.className = 'rp-found ok'; fd.textContent = `✓ ${rec.title || ''}${rec.author ? ' · ' + rec.author : ''}`; }
-    else { fd.className = 'rp-found bad'; fd.textContent = t('rep_not_in_archive'); }
-    if (rec) {
-      if (!st.userKind && (rec.type === 'manuscript' || rec.type === 'printed') && st.kind !== rec.type) { st.kind = rec.type; $$('#rpKind button', mb).forEach(b => b.classList.toggle('on', b.dataset.k === st.kind)); }
-      if (!st.userLeaves && rec.pages !== '' && rec.pages != null) $('#rpLeaves', mb).value = String(rec.pages).replace('.', LANG === 'en' ? '.' : ',');
-    }
-  };
-  const buttons = [{ label: t('btn_cancel'), v: null, cls: 'b2' }];
-  if (row) buttons.push({ label: t('btn_delete'), v: 'del', cls: 'bad' });
-  else buttons.push({ label: t('rep_add_more'), cls: 'b3', keep: true, onClick: async mb => {
-    const v = await prepare(mb); if (!v) return;
-    const m = live(); if (!m) return gone();
-    m.rows.push({ id: uuid(), ts: Date.now(), ...v }); scheduleSave(); repRerender();
-    $('#rpInv', mb).value = ''; $('#rpTitle', mb).value = ''; $('#rpLeaves', mb).value = ''; st.userKind = false; st.userLeaves = false; sync(mb); $('#rpInv', mb).focus();
-  } });
-  buttons.push({ label: row ? t('rep_save') : t('rep_add_btn'), cls: 'b1', check: async mb => { const v = await prepare(mb); if (!v) return false; mb._v = v; return true; }, v: mb => mb._v });
+  const html = `<div><div class="lbl">${esc(t('rep_title'))}</div><input class="inp" id="rpTitle" autocomplete="off" maxlength="120"></div>
+    <div><div class="lbl">${esc(t('rep_leaves'))}</div><input class="inp" id="rpLeaves" inputmode="decimal" autocomplete="off"></div>`;
+  const read = mb => { const lv = $('#rpLeaves', mb).value.trim(), n = lv === '' ? '' : parseNum(lv); return { kind: 'other', inv: '', title: $('#rpTitle', mb).value.trim(), leaves: n === null ? '' : n, scanned: true }; };
+  const prepare = mb => { const v = read(mb); if (!v.title) { toast(t('rep_title_need')); $('#rpTitle', mb).focus(); return null; } if (!live()) { toast(t('rep_gone'), 4000); return null; } return v; };
   return ask({
-    title: row ? t('rep_edit_row') : t('rep_add'), html, buttons,
-    onMount: mb => {
-      $$('#rpKind button', mb).forEach(b => b.onclick = () => { st.kind = b.dataset.k; st.userKind = true; sync(mb); });
-      $('#rpInv', mb).addEventListener('input', () => sync(mb));
-      $('#rpLeaves', mb).addEventListener('input', () => { st.userLeaves = true; });
-      $('#rpScan', mb).onclick = () => $('#rpScan', mb).querySelector('.sw').classList.toggle('on');
-      sync(mb);
-    },
-  }).then(async v => {
-    if (v === 'del') {
-      if (!(await confirmDlg(t('rep_del_row'), t('btn_delete'), true))) return;
-      const m = live(); if (m) m.rows = m.rows.filter(r => r.id !== row.id);
-      repTomb(row.id); scheduleSave(); repRerender(); return;
-    }
-    if (!v || typeof v !== 'object') return;
-    const m = live(); if (!m) return gone();
-    const cur = row ? m.rows.find(r => r.id === row.id) : null;
-    if (cur) Object.assign(cur, v, { ts: Date.now() });
-    else if (row) m.rows.push({ ...row, ...v, ts: Date.now() }); // removed on the other device meanwhile: the edit keeps it
-    else m.rows.push({ id: uuid(), ts: Date.now(), ...v });
-    scheduleSave(); repRerender();
-  });
+    title: t('rep_k_other'), html,
+    buttons: [{ label: t('btn_cancel'), v: null, cls: 'b2' },
+      { label: t('rep_add_more'), cls: 'b3', keep: true, onClick: mb => { const v = prepare(mb); if (!v) return; live().rows.push({ id: uuid(), ts: Date.now(), ...v }); scheduleSave(); repRerender(); $('#rpTitle', mb).value = ''; $('#rpLeaves', mb).value = ''; $('#rpTitle', mb).focus(); } },
+      { label: t('rep_add_btn'), cls: 'b1', check: mb => { const v = prepare(mb); if (!v) return false; mb._v = v; return true; }, v: mb => mb._v }],
+  }).then(v => { if (!v || typeof v !== 'object') return; const m = live(); if (!m) return; m.rows.push({ id: uuid(), ts: Date.now(), ...v }); scheduleSave(); repRerender(); });
 }
 
-// ---------- pick records from the archive ----------
+// ---------- pick records from the list (tabs by kind, the selection survives tab changes) ----------
 function repPickList(R, m) {
-  const q = norm(R.q || '');
-  const live = liveRecords().sort((a, b) => a.id - b.id), out = [];
-  for (const r of live) {
+  const q = norm(R.q || ''), ty = R.tab, out = [];
+  for (const r of liveRecords().sort((a, b) => a.id - b.id)) {
+    if (tyOf(r) !== ty) continue;
     if (q && !(norm(r.inv || '').includes(q) || norm(r.title || '').includes(q) || norm(r.author || '').includes(q))) continue;
     out.push(r); if (out.length >= 80) break;
   }
@@ -370,62 +312,64 @@ function repPickHtml(R, m) {
   const list = repPickList(R, m);
   if (!list.length) return `<div class="empty">${esc(t('rep_none'))}</div>`;
   return list.map(r => {
-    const here = repHere(m, r.inv), where = here ? `${repMonthName(m.m)}` : repWhere(r.inv, m);
+    const here = repHere(m, r), where = here ? `${repMonthName(m.m)}` : repWhere(r, m);
     const note = where ? ` · ${esc(t('rep_in_report', { m: where }))}` : '';
-    return `<div class="rp-pr${R.sel.has(r.uuid) ? ' on' : ''}" data-u="${r.uuid}"><span class="chk${R.sel.has(r.uuid) ? ' on' : ''}">✓</span><span class="bd ${repBadge(r.type)}">${esc(repKindLabel(r.type || 'manuscript').slice(0, 5).toUpperCase())}</span><div class="rp-t"><b>${esc(r.title || '–')}</b><span>${esc(t('rep_inv'))} ${esc(r.inv)} · ${r.pages !== '' && r.pages != null ? esc(fmtNum(repLeavesOf(r.pages))) : '–'} ${esc(t('rep_leaves').toLowerCase())}${note}</span></div><span class="sc ${r.scanned ? 'y' : 'n'}">✓</span></div>`;
-  }).join('') ;
+    const id = hasInvType(r.type) ? `${esc(t('rep_inv'))} ${esc(r.inv)}` : esc(r.author || '');
+    return `<div class="rp-pr${R.sel.has(r.uuid) ? ' on' : ''}" data-u="${r.uuid}"><span class="chk${R.sel.has(r.uuid) ? ' on' : ''}">✓</span><span class="bd rpbd ${repBadge(r.type)}">${esc(repKindLabel(r.type))}</span><div class="rp-t"><b>${esc(r.title || '–')}</b><span>${id}${r.pages !== '' && r.pages != null ? ` · ${esc(fmtNum(repLeavesOf(r.pages)))} ${esc(t('rep_leaves').toLowerCase())}` : ''}${note}</span></div></div>`;
+  }).join('');
 }
 function repViewPick(main, f, m) {
-  const R = UI.rep.pick;
-  const inner = `<div class="rp-search"><input class="inp" id="rpQ" type="search" autocomplete="off" placeholder="${esc(t('rep_search'))}" value="${esc(R.q)}"></div><div id="rpPickList">${repPickHtml(R, m)}</div>
-    <div class="rp-bar"><button class="btn b2" id="rpPCancel">${esc(t('btn_cancel'))}</button><button class="btn b1" id="rpPAdd">${esc(t('rep_add_btn'))} (<span id="rpPN">${R.sel.size}</span>)</button></div>`;
+  const R = UI.rep.pick; const et = enabledTypes(); if (!et.includes(R.tab)) R.tab = et[0];
+  const tabs = et.length > 1 ? `<div class="vtrow colstabs" id="rpTabs">${et.map(ty => `<button class="vtab${ty === R.tab ? ' on' : ''}" data-ty="${ty}" type="button"><span class="vl">${esc(tabName(ty))}</span></button>`).join('')}</div>` : '';
+  const inner = `${tabs}<div class="rp-search"><input class="inp" id="rpQ" type="search" autocomplete="off" placeholder="${esc(t('rep_search'))}" value="${esc(R.q)}"></div><div id="rpPickList">${repPickHtml(R, m)}</div>
+    <div class="rp-bar"><button class="btn b1" id="rpPAdd">${esc(t('rep_add_btn'))} (<span id="rpPN">${R.sel.size}</span>)</button></div>`;
   repShell(main, `${f.name} · ${repMonthName(m.m)}`, inner, '', null, true);
   const upd = () => { $('#rpPN').textContent = R.sel.size; };
+  $$('#rpTabs [data-ty]', main).forEach(b => b.onclick = () => { R.tab = b.dataset.ty; R.q = ''; viewReports(main); });
   let qt; $('#rpQ').oninput = () => { clearTimeout(qt); qt = setTimeout(() => { R.q = $('#rpQ').value; $('#rpPickList').innerHTML = repPickHtml(R, m); }, 150); };
   $('#rpPickList').onclick = e => {
     const r = e.target.closest('.rp-pr'); if (!r) return;
     const u = r.dataset.u; if (R.sel.has(u)) R.sel.delete(u); else R.sel.add(u);
     r.classList.toggle('on', R.sel.has(u)); r.querySelector('.chk').classList.toggle('on', R.sel.has(u)); upd();
   };
-  $('#rpPCancel').onclick = () => history.back();
   $('#rpPAdd').onclick = () => repPickAdd(f, m, R);
 }
 async function repPickAdd(f, m0, R) {
-  const recs = [...R.sel].map(u => byUuid().get(u)).filter(r => r && isLive(r)).sort((a, b) => a.id - b.id);
+  const recs = [...R.sel].map(u => byUuid().get(u)).filter(r => r && isLive(r) && tyOf(r)).sort((a, b) => a.id - b.id);
   if (!recs.length) return;
-  let added = 0, sc = 0, ns = 0, rs = 0, nrs = 0, skipped = 0;
+  let added = 0, sc = 0, ns = 0, skipped = 0;
   for (const rec of recs) {
     const m = repLiveMonth(f, m0); // re-resolved after every prompt: a sync may have replaced the month
     if (!m) { toast(t('rep_gone'), 4000); break; }
-    if (repHere(m, rec.inv)) { skipped++; continue; }
-    const where = repWhere(rec.inv, m);
+    if (repHere(m, rec)) { skipped++; continue; }
+    const where = repWhere(rec, m);
     if (where) {
-      const ok = await ask({ title: t('rep_dup_title', { inv: rec.inv }), text: t('rep_dup_text', { t: rec.title || rec.inv, m: where }), dismiss: false, buttons: [{ label: t('rep_skip'), v: false, cls: 'b2' }, { label: t('rep_add_anyway'), v: true, cls: 'b1' }] });
+      const ok = await ask({ title: t('rep_dup_title', { inv: rec.inv || rec.title || '' }), text: t('rep_dup_text', { t: rec.title || rec.inv, m: where }), dismiss: false, buttons: [{ label: t('rep_skip'), v: false, cls: 'b2' }, { label: t('rep_add_anyway'), v: true, cls: 'b1' }] });
       if (!ok) { skipped++; continue; }
     }
-    const lm = repLiveMonth(f, m0); if (!lm) { toast(t('rep_gone'), 4000); break; } // the prompt above may have waited through a sync
-    lm.rows.push({ id: uuid(), ts: Date.now(), kind: rec.type === 'printed' ? 'printed' : 'manuscript', inv: rec.inv, title: rec.title || '', leaves: rec.pages === '' || rec.pages == null ? '' : repLeavesOf(rec.pages), scanned: false });
-    added++; if (rec.scanned) sc++; else ns++; if (rec.restored) rs++; else nrs++;
+    const lm = repLiveMonth(f, m0); if (!lm) { toast(t('rep_gone'), 4000); break; }
+    lm.rows.push({ id: uuid(), ts: Date.now(), kind: tyOf(rec), ref: rec.uuid, inv: hasInvType(tyOf(rec)) ? rec.inv : '', title: rec.title || '', leaves: rec.pages === '' || rec.pages == null ? '' : repLeavesOf(rec.pages), scanned: false });
+    added++; if (rec.scanned) sc++; else ns++;
   }
   scheduleSave();
   UI.rep.pick = null; renderRoute();
   const p = x => `<p>${x}</p>`;
-  await ask({ title: t('rep_result', { a: added, n: recs.length }), center: true, html: p(esc(t('rep_res_scan', { a: sc, b: ns }))) + (H.rest ? p(esc(t('rep_res_rest', { a: rs, b: nrs }))) : '') + (skipped ? `<p class="rp-s">${esc(t('rep_skipped', { n: skipped }))}</p>` : ''), buttons: [{ label: t('ok'), v: true, cls: 'b1' }] });
+  await ask({ title: t('rep_result', { a: added, n: recs.length }), center: true, html: p(esc(t('rep_res_scan', { a: sc, b: ns }))) + (skipped ? `<p class="rp-s">${esc(t('rep_skipped', { n: skipped }))}</p>` : ''), buttons: [{ label: t('ok'), v: true, cls: 'b1' }] });
 }
 
 // ---------- "In reports" block of the record card ----------
 // months of any folder that list this record (matched by inventory number); the block is absent when there are none
-function repsOfInv(inv) {
-  const k = invKey(inv), out = []; if (!k) return out;
-  for (const f of DB.reports) for (const m of [...f.months].sort((a, b) => b.m - a.m)) {
-    const row = m.rows.find(r => !repManual(r.kind) && invKey(r.inv) === k);
+function repsOfRec(rec) {
+  const out = []; if (!rec) return out;
+  for (const f of DB.reports) for (const m of [...f.months].sort((a, b) => a.m - b.m)) {
+    const row = m.rows.find(r => repSame(r, rec));
     if (row) out.push({ f, m, row });
   }
   return out;
 }
 function cardRepsHtml(rec) {
   if (!rec) return '';
-  const L = repsOfInv(rec.inv); if (!L.length) return '';
+  const L = repsOfRec(rec); if (!L.length) return '';
   return `<div class="inrep" id="inRep"><div class="inrep-h">${esc(t('card_in_reports'))}</div><div class="inrep-c">${L.map(({ f, m, row }) => `<button type="button" class="inrep-chip" data-f="${f.id}" data-m="${m.id}" data-id="${row.id}">${esc(f.name)} · ${esc(repMonthName(m.m))}</button>`).join('')}</div></div>`;
 }
 function bindCardReps(host) {

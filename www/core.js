@@ -154,27 +154,64 @@ const BUILTIN_COLS = [
   { key: 'loc', kind: 'text', i18n: 'col_loc' },
   { key: 'scanned', kind: 'check', i18n: 'col_scan', card: 'list_scanned' },
   { key: 'restored', kind: 'check', i18n: 'col_rest', card: 'rest_card' },
+  { key: 'note', kind: 'text', i18n: 'col_note', card: 'card_note' },
+  { key: 'comment', kind: 'text', i18n: 'col_comment', card: 'card_comment' },
 ];
 const BUILTIN_KEYS = new Set(BUILTIN_COLS.map(c => c.key));
-const FIELD_KEYS = ['inv', 'title', 'author', 'lang', 'date', 'type', 'pages', 'loc', 'scanned', 'restored'];
+const FIELD_KEYS = ['inv', 'title', 'author', 'lang', 'date', 'type', 'pages', 'loc', 'scanned', 'restored', 'note', 'comment'];
+// record kinds: manuscript, lithograph ('printed') and book. A record without a kind ('') is shown on the "no kind" tab until one is set.
+const TYPES = ['manuscript', 'printed', 'book'];
+const hasInvType = ty => ty !== 'book';
 
-function defaultColumns() {
-  return BUILTIN_COLS.map(c => ({ key: c.key, b: 1, kind: c.kind, names: null, hidden: false, opts: [], mts: 0 }));
+// hidden by default: ID, kind, note, comment, restoration; books also have no inventory number
+function defaultHidden(key, ty) {
+  if (key === 'id' || key === 'type' || key === 'note' || key === 'comment' || key === 'restored') return true;
+  return ty === 'book' && key === 'inv';
+}
+function defaultColumns(ty) {
+  return BUILTIN_COLS.map(c => ({ key: c.key, b: 1, kind: c.kind, names: null, hidden: defaultHidden(c.key, ty), opts: [], mts: 0 }));
+}
+// a new kind starts from the manuscript column setup (built-in columns only), books without inventory number and restoration
+function cloneCols(src, ty) {
+  const out = [];
+  for (const c of src) if (c.b && !c.del) out.push({ ...c, ph: c.ph, opts: [], names: c.names ? { ...c.names } : null, mts: 0 });
+  for (const b of BUILTIN_COLS) if (!out.find(c => c.key === b.key)) out.push({ key: b.key, b: 1, kind: b.kind, names: null, hidden: defaultHidden(b.key, ty), opts: [], mts: 0 });
+  if (ty === 'book') for (const c of out) if (c.key === 'inv' || c.key === 'restored') c.hidden = true;
+  return out;
 }
 
 // ---------- global state ----------
 const H = { // header: not encrypted
   v: 1, lang: 'ru', theme: 'light', font: 'm', autolock: 60, shot: true, bio: false, enc: false, pinLen: 0,
-  deviceId: '', pw: null, rec: null, lock: { fails: 0, until: 0 }, lastBackup: 0, setupDone: false, sort: null, side: 'hidden', sideLast: 'full',
+  deviceId: '', pw: null, rec: null, lock: { fails: 0, until: 0 }, lastBackup: 0, setupDone: false, sort: null, side: 'hidden', sideLast: 'full', types: null, repOn: true,
 };
 const DB = { // data: only in memory while unlocked
-  records: [], columns: defaultColumns(), colsTs: 0, draft: null, rev: 0, reports: [], repTomb: {}, repOrd: 0,
+  records: [], draft: null, rev: 0, reports: [], repTomb: {}, repOrd: 0,
+  colsBy: { manuscript: defaultColumns('manuscript'), printed: defaultColumns('printed'), book: defaultColumns('book') },
+  colsTsBy: { manuscript: 0, printed: 0, book: 0 }, ct: 'manuscript',
   _dk: null, _rawDK: null, _pw: null, _byUuid: null, _invMap: null, _invRev: -1, unlocked: false,
 };
+// DB.columns / DB.colsTs always mean the column setup of the kind in DB.ct (the open tab or the column screen tab)
+Object.defineProperty(DB, 'columns', { get() { return this.colsBy[this.ct]; }, set(v) { this.colsBy[this.ct] = v; }, enumerable: false });
+Object.defineProperty(DB, 'colsTs', { get() { return this.colsTsBy[this.ct]; }, set(v) { this.colsTsBy[this.ct] = v; }, enumerable: false });
+function withType(ty, fn) { const p = DB.ct; DB.ct = TYPES.includes(ty) ? ty : 'manuscript'; try { return fn(); } finally { DB.ct = p; } }
+function resetColumns() {
+  DB.colsBy = { manuscript: defaultColumns('manuscript'), printed: defaultColumns('printed'), book: defaultColumns('book') };
+  DB.colsTsBy = { manuscript: 0, printed: 0, book: 0 }; DB.ct = 'manuscript';
+}
+// kinds the person works with (device setting); a kind that has records can't be off
+const typeOn = ty => !!(H.types ? H.types[ty] : ty === 'manuscript');
+const enabledTypes = () => TYPES.filter(typeOn);
+function syncTypes() {
+  if (!H.types) H.types = { manuscript: true, printed: false, book: false };
+  let ch = false;
+  for (const r of DB.records) { const ty = r.type; if (ty && TYPES.includes(ty) && !H.types[ty]) { H.types[ty] = true; ch = true; } }
+  if (!H.types.manuscript && !H.types.printed && !H.types.book) { H.types.manuscript = true; ch = true; }
+  if (ch) saveHeader();
+}
 
 function detectLang() {
-  const l = (navigator.language || 'ru').slice(0, 2).toLowerCase();
-  return ['ru', 'tk', 'en'].includes(l) ? l : 'ru';
+  return 'tk'; // the first start is always Turkmen; the language is changed in Settings
 }
 // animation level: 1 minimal, 2 medium (default), 3 maximum. Not set by the person: 1 when the system asks for reduced motion or the device is weak
 function animLevel() {
@@ -208,7 +245,10 @@ function onSaveError(e) {
   try { if (typeof toast === 'function') toast(t('db_save_fail'), 6000); } catch (_) { /* ignore */ }
 }
 function persistObj() {
-  return { v: 1, records: DB.records, columns: DB.columns, colsTs: DB.colsTs, draft: DB.draft, reports: DB.reports, repTomb: DB.repTomb, repOrd: DB.repOrd };
+  // manuscript columns stay in the old place; the other kinds are new keys
+  return { v: 2, records: DB.records, columns: DB.colsBy.manuscript, colsTs: DB.colsTsBy.manuscript,
+    colsBy: { printed: DB.colsBy.printed, book: DB.colsBy.book }, colsTsBy: { printed: DB.colsTsBy.printed, book: DB.colsTsBy.book },
+    draft: DB.draft, reports: DB.reports, repTomb: DB.repTomb, repOrd: DB.repOrd };
 }
 async function writeData() {
   if (!DB.unlocked) return;
@@ -226,15 +266,43 @@ async function flushSave() {
   _saving = _saving.then(writeData).catch(onSaveError);
   await _saving;
 }
+// the column setup of one kind: drop the stray 1.1.14 'note' column, make sure every built-in column exists
+function fixCols(cols, ty) {
+  const out = (cols || defaultColumns(ty)).filter(c => !(c.key === 'note' && c.b && !BUILTIN_KEYS.has('note')));
+  for (const b of BUILTIN_COLS) if (!out.find(c => c.key === b.key)) out.push({ key: b.key, b: 1, kind: b.kind, names: null, hidden: defaultHidden(b.key, ty), opts: [], mts: 0 });
+  return out;
+}
 function loadDataObj(o) {
-  DB.records = o.records || []; DB.columns = o.columns || defaultColumns();
-  DB.colsTs = o.colsTs || 0; DB.draft = o.draft || null; DB.reports = Array.isArray(o.reports) ? o.reports : [];
+  DB.records = o.records || []; DB.draft = o.draft || null; DB.reports = Array.isArray(o.reports) ? o.reports : [];
   DB.repTomb = o.repTomb && typeof o.repTomb === 'object' ? o.repTomb : {}; DB.repOrd = o.repOrd || 0;
-  // drop the stray 'note' column that 1.1.14 added
-  DB.columns = DB.columns.filter(c => !(c.key === 'note' && c.b && !BUILTIN_KEYS.has('note')));
-  // ensure built-ins present
-  for (const b of BUILTIN_COLS) if (!DB.columns.find(c => c.key === b.key)) DB.columns.push({ key: b.key, b: 1, kind: b.kind, names: null, hidden: false, opts: [], mts: 0 });
+  const old = (o.v || 1) < 2 || !o.colsBy;
+  const cb = o.colsBy || {}, ctb = o.colsTsBy || {};
+  DB.colsBy = { manuscript: fixCols(o.columns, 'manuscript'), printed: null, book: null };
+  DB.colsTsBy = { manuscript: o.colsTs || 0, printed: ctb.printed || 0, book: ctb.book || 0 };
+  DB.colsBy.printed = cb.printed ? fixCols(cb.printed, 'printed') : cloneCols(DB.colsBy.manuscript, 'printed');
+  DB.colsBy.book = cb.book ? fixCols(cb.book, 'book') : cloneCols(DB.colsBy.manuscript, 'book');
+  DB.ct = 'manuscript';
+  DB._migrated = false;
+  if (old) migrateTo2();
   DB._byUuid = null; DB.rev++;
+}
+// first start of the version with kinds: the old scan / restoration switches become column visibility, the ID column goes away,
+// lithographs get their own numbering from 1 (manuscript numbers stay as they are)
+function migrateTo2() {
+  DB._migrated = true;
+  for (const ty of TYPES) {
+    for (const c of DB.colsBy[ty]) {
+      if (c.key === 'id') c.hidden = true;
+      if (c.key === 'scanned' && H.scan === false) c.hidden = true;
+      if (c.key === 'restored' && !H.rest) c.hidden = true;
+      if (c.key === 'restored' && H.rest && ty !== 'book') c.hidden = false;
+    }
+  }
+  delete H.scan; delete H.rest;
+  const pr = DB.records.filter(r => r.type === 'printed').sort((a, b) => ((a.id || 0) - (b.id || 0)) || ((a.created || 0) - (b.created || 0)));
+  pr.forEach((r, i) => { r.id = i + 1; });
+  if (!H.types) { H.types = { manuscript: true, printed: pr.length > 0, book: false }; }
+  saveHeader();
 }
 
 // ---------- auth ----------
@@ -245,7 +313,8 @@ const Auth = {
   hasPin() { return !!H.pw; },
   async setup(pin) {
     H.setupDone = true; H.lock = { fails: 0, until: 0 }; delete H.rec;
-    DB.records = []; DB.columns = defaultColumns(); DB.colsTs = 0; DB.draft = null; DB.reports = []; DB.repTomb = {}; DB.repOrd = 0; DB.unlocked = true;
+    DB.records = []; resetColumns(); DB.draft = null; DB.reports = []; DB.repTomb = {}; DB.repOrd = 0; DB.unlocked = true;
+    H.types = { manuscript: true, printed: true, book: true }; H.repOn = true;
     if (pin) {
       const raw = crypto.getRandomValues(new Uint8Array(32));
       H.pw = await wrapRaw(pin, raw); H.enc = true; H.pinLen = pin.length;
@@ -291,7 +360,11 @@ const Auth = {
     if (data == null) { loadDataObj({}); }
     else if (typeof data === 'string') loadDataObj(JSON.parse(data));
     else loadDataObj(JSON.parse(TD.decode(await aesDec(DB._dk, data))));
+    // first start after the update: keep the untouched data aside once, so the update can always be undone
+    if (DB._migrated) { try { if ((await KV.get('data_pre13')) == null && data != null) await KV.set('data_pre13', data); } catch (e) { console.error('pre13', e); } }
     DB.unlocked = true;
+    syncTypes();
+    if (DB._migrated) { DB._migrated = false; scheduleSave(); }
     purgeOldTrash();
   },
   async verifyPw(pw) { try { await unwrapRaw(pw, H.pw); return true; } catch { return false; } },
@@ -299,7 +372,7 @@ const Auth = {
   async lockNow() {
     clearTimeout(_saveTimer);
     await flushSave();
-    DB.records = []; DB.columns = defaultColumns(); DB.draft = null; DB.reports = []; DB.repTomb = {}; DB.repOrd = 0; DB._dk = null; DB._rawDK = null; DB._pw = null;
+    DB.records = []; resetColumns(); DB.draft = null; DB.reports = []; DB.repTomb = {}; DB.repOrd = 0; DB._dk = null; DB._rawDK = null; DB._pw = null;
     DB._byUuid = null; DB._invMap = null; DB.unlocked = false;
   },
 };
@@ -314,33 +387,36 @@ function touch(r) {
 }
 const isLive = r => !r.del && !r.purged;
 function liveRecords() { return DB.records.filter(isLive); }
-function maxId() { let m = 0; for (const r of DB.records) if (r.id > m) m = r.id; return m; }
-function searchKey(r) { return r._s || (r._s = norm(`${r.inv || ''} ${r.title || ''} ${r.author || ''}`)); }
+// every kind counts its own ID from 1 (purged records keep kind and ID, so a number is never reused)
+function maxId(ty) { ty = ty || ''; let m = 0; for (const r of DB.records) if ((r.type || '') === ty && r.id > m) m = r.id; return m; }
+const tyOf = r => r.type || '';
+function searchKey(r) { return r._s || (r._s = norm(`${r.inv || ''} ${r.title || ''} ${r.author || ''} ${r.note || ''}`)); }
 function invKey(s) { return norm(s).replace(/\s+/g, ''); }
 function invMap() {
   if (DB._invMap && DB._invRev === DB.rev) return DB._invMap;
   const m = new Map();
-  for (const r of DB.records) if (isLive(r) && r.inv) { const k = invKey(r.inv); if (!m.has(k)) m.set(k, r); }
+  for (const r of DB.records) if (isLive(r) && r.inv && hasInvType(r.type)) { const k = tyOf(r) + '|' + invKey(r.inv); if (!m.has(k)) m.set(k, r); }
   DB._invMap = m; DB._invRev = DB.rev; return m;
 }
-function findByInv(inv, exceptUuid) {
-  const r = invMap().get(invKey(inv));
+// the same inventory number may exist in different kinds, so the kind is part of the key
+function findByInv(inv, exceptUuid, ty) {
+  const r = invMap().get((ty || '') + '|' + invKey(inv));
   return r && r.uuid !== exceptUuid ? r : null;
 }
-function nameKey(r) { return norm(r.title || '') + '|' + norm(r.author || ''); }
+function nameKey(r) { return tyOf(r) + '|' + norm(r.title || '') + '|' + norm(r.author || ''); }
 function nameMap() {
   if (DB._nameMap && DB._nameRev === DB.rev) return DB._nameMap;
   const m = new Map();
   for (const r of DB.records) if (isLive(r)) { const k = nameKey(r); if (!m.has(k)) m.set(k, r); }
   DB._nameMap = m; DB._nameRev = DB.rev; return m;
 }
-function findByName(title, author, exceptUuid) {
+function findByName(title, author, exceptUuid, ty) {
   if (norm(title).length < 2) return null;
-  const r = nameMap().get(norm(title) + '|' + norm(author || ''));
+  const r = nameMap().get((ty || '') + '|' + norm(title) + '|' + norm(author || ''));
   return r && r.uuid !== exceptUuid ? r : null;
 }
 function newRecord(vals, created, forcedId) {
-  const r = { uuid: uuid(), id: forcedId || maxId() + 1, created: created || Date.now(), del: 0, vv: {}, ts: 0 };
+  const r = { uuid: uuid(), id: forcedId || maxId(vals && vals.type) + 1, created: created || Date.now(), del: 0, vv: {}, ts: 0 };
   for (const k of FIELD_KEYS) r[k] = (k === 'scanned' || k === 'restored') ? false : '';
   Object.assign(r, vals); stampFields(r, vals, true); touch(r);
   DB.records.push(r); if (DB._byUuid) DB._byUuid.set(r.uuid, r);
@@ -357,7 +433,7 @@ function updateRecord(r, vals) {
 }
 function trashRecords(rs) { const now = Date.now(); for (const r of rs) { r.del = now; touch(r); } scheduleSave(); }
 function restoreRecords(rs) { for (const r of rs) { r.del = 0; touch(r); } scheduleSave(); }
-const PURGE_KEEP = ['uuid', 'id', 'created', 'del', 'vv', 'ts', 'purged', 'fts'];
+const PURGE_KEEP = ['uuid', 'id', 'type', 'created', 'del', 'vv', 'ts', 'purged', 'fts'];
 function purgeRecords(rs) {
   for (const r of rs) {
     for (const k of Object.keys(r)) if (!PURGE_KEEP.includes(k)) delete r[k];
@@ -377,14 +453,16 @@ function nextInv(prev) {
   const n = String(Number(m[2]) + 1).padStart(m[2].length, '0');
   return m[1] + n + m[3];
 }
-function counts() {
+function counts(ty) {
   let total = 0, scanned = 0, rest = 0;
-  for (const r of DB.records) if (isLive(r)) { total++; if (r.scanned) scanned++; if (r.restored) rest++; }
+  for (const r of DB.records) if (isLive(r) && (ty === undefined || tyOf(r) === ty)) { total++; if (r.scanned) scanned++; if (r.restored) rest++; }
   return { total, scanned, rest };
 }
+// records of one kind ('' = no kind)
+function recordsOf(ty) { return DB.records.filter(r => isLive(r) && tyOf(r) === ty); }
 
 // ---------- columns ----------
-const restOff = c => (c.key === 'restored' && !H.rest) || (c.key === 'scanned' && H.scan === false);
+const restOff = () => false; // the old scan / restoration switches are gone: only the column visibility decides
 function visibleCols() { return DB.columns.filter(c => !c.del && !c.hidden && !restOff(c)); }
 // phone list: ID, inventory number, title and scan flag by default; the user can toggle any column
 const PHONE_DEFAULT = ['id', 'inv', 'title', 'scanned'];
@@ -400,6 +478,8 @@ function colName(c, forCard) {
   return c.key;
 }
 function colStamp() { DB.colsTs = Date.now(); }
+// is a built-in column shown for a kind (scan / restoration blocks, filters and totals follow it)
+function colOn(key, ty) { return withType(ty || DB.ct, () => { const c = DB.columns.find(x => x.key === key && !x.del); return !!c && !c.hidden; }); }
 function addColumn({ names, kind, opts, afterKey }) {
   const key = 'c_' + uuid().slice(0, 8);
   const def = { key, b: 0, kind, names, hidden: false, opts: opts || [], mts: Date.now() };
@@ -451,8 +531,11 @@ function vvCmp(a, b) {
 }
 function vvJoin(a, b) { const o = { ...(a || {}) }; for (const k in (b || {})) o[k] = Math.max(o[k] || 0, b[k]); return o; }
 function renumberIds() {
-  const sorted = DB.records.slice().sort((x, y) => (x.created - y.created) || (x.uuid < y.uuid ? -1 : 1));
-  let changed = 0, i = 1;
-  for (const r of sorted) { if (r.id !== i && r.id != null) changed++; r.id = i++; }
+  let changed = 0;
+  for (const ty of ['', ...TYPES]) {
+    const sorted = DB.records.filter(r => tyOf(r) === ty).sort((x, y) => (x.created - y.created) || (x.uuid < y.uuid ? -1 : 1));
+    let i = 1;
+    for (const r of sorted) { if (r.id !== i && r.id != null) changed++; r.id = i++; }
+  }
   DB._byUuid = null; return changed;
 }

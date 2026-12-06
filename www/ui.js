@@ -50,6 +50,7 @@ function logoSvg(sz) {
 const UI = {
   route: 'books', card: null, sel: new Set(), selMode: false, q: '', filter: 'all', shown: 150,
   list: [], listKey: '', layers: [], ignorePop: 0, imp: null, sync: null, routeLayer: null, wide: false,
+  tab: null, tabs: {}, // open kind tab and the filter / sort / place each tab remembers
 };
 const appEl = () => $('#app');
 const isWide = () => window.matchMedia('(min-width:900px)').matches;
@@ -214,13 +215,12 @@ async function showLock() {
   const el = appEl();
   const bioOk = H.bio && Native.isApp && await Native.hasBioCreds();
   const bioBtn = bioOk ? `<button type="button" id="bio" class="bio" aria-label="${esc(t('lock_bio'))}">${IC.finger.replace('currentColor', '#E3D3B4')}</button>` : '';
-  el.innerHTML = `<div class="lockscr"><div class="lockbox pinbox">${langRow()}
-    <div style="display:flex;justify-content:center">${logoSvg(72)}</div>
+  el.innerHTML = `<div class="lockscr"><div class="lockbox pinbox">
+    <div style="display:flex;justify-content:center">${logoSvg(104)}</div>
     <h1>Gazna</h1>
     ${padHtml(bioBtn)}
     <div class="msg" id="msg"></div>
     <div class="foot">${IC.lock(14, '#CDBB9D')} ${t('lock_encrypted')}</div></div></div>`;
-  bindLangRow(el, showLock);
   const msg = $('#msg');
   let busy = false, pad;
   const refresh = () => {
@@ -253,14 +253,13 @@ function showSetup() {
   const el = appEl();
   let first = null; // step 1 PIN, step 2 confirmation
   const draw = () => {
-    el.innerHTML = `<div class="lockscr"><div class="lockbox pinbox">${langRow()}
-      <div style="display:flex;justify-content:center">${logoSvg(64)}</div>
+    el.innerHTML = `<div class="lockscr"><div class="lockbox pinbox">
+      <div style="display:flex;justify-content:center">${logoSvg(96)}</div>
       <h1>${t('setup_title')}</h1><div class="sub">${first ? t('setup_pw2') : t('setup_sub')}</div>
       ${padHtml()}
       <div class="msg" id="msg"></div>
       <button class="bgold" id="go" disabled>${first ? t('ok') : t('setup_btn')}</button>
       <button class="lnk" id="skip">${first ? t('btn_cancel') : t('setup_skip')}</button></div></div>`;
-    bindLangRow(el, () => { first = null; draw(); });
     const msg = $('#msg'), go = $('#go');
     const pad = mountPad(el, {
       fixed: first ? first.length : 0, max: 6,
@@ -285,45 +284,11 @@ function showSetup() {
 const NAV = [['books', 'nav_books', 'book'], ['stats', 'nav_stats', 'stats'], ['reports', 'nav_reports', 'report'], ['trash', 'nav_trash', 'trashn'], ['columns', 'nav_columns', 'cols'], ['ie', 'nav_import', 'imp'], ['backup', 'nav_backup', 'backup'], ['sync', 'nav_sync', 'sync'], ['settings', 'nav_settings', 'gear']];
 function mountShell() {
   UI.route = 'books'; UI.routeLayer = null; UI.card = null;
-  UI.sort = H.sort && H.sort.key && colDef(H.sort.key) && (H.sort.dir === 1 || H.sort.dir === -1) ? { key: H.sort.key, dir: H.sort.dir } : null;
+  ensureTab(); UI.sort = loadSortOf(UI.tab);
   appEl().innerHTML = `<div class="shell" id="shell">
-    <button class="sidebtn" id="sideBtn" aria-haspopup="menu" aria-label="${esc(t('side_menu'))}">${IC.menu}</button>
-    <aside class="side">
-      <div class="brand">${logoSvg(44)}<div><b>Gazna</b></div></div>
-      ${NAV.map(([k, lab, ic]) => `<button class="nav" data-r="${k}" aria-label="${esc(t(lab))}">${IC[ic]}<span>${t(lab)}</span></button>`).join('')}
-      <div class="sp"></div>
-      <div class="lg">${['tk', 'ru', 'en'].map(l => `<button data-l="${l}" class="${H.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div>
-      ${Auth.hasPin() ? `<button class="nav" id="navlock">${IC.lock(20)}<span>${t('nav_lock')}</span></button>` : ''}
-    </aside>
     <section class="main" id="main"></section>
     <div id="cardhost"></div></div>`;
-  applySide(); { const sb = $('#sideBtn'); if (sb) sb.onclick = () => sideMenu(sb); }
-  $$('.side .nav[data-r]').forEach(b => b.onclick = () => goRoute(b.dataset.r));
-  $$('.side .lg button').forEach(b => b.onclick = () => setLang(b.dataset.l));
-  if ($('#navlock')) $('#navlock').onclick = () => doLock();
   renderRoute();
-}
-// ---- sidebar: full / narrow (icons) / hidden (PC, tablet, wide landscape phone). Local setting; default hidden ----
-const SIDE_MODES = ['full', 'narrow', 'hidden'];
-const sideMode = () => (SIDE_MODES.includes(H.side) ? H.side : 'hidden');
-function applySide() { const sh = $('#shell'); if (sh) SIDE_MODES.forEach(m => sh.classList.toggle('side-' + m, m === sideMode())); }
-function setSide(m) {
-  if (!SIDE_MODES.includes(m)) return; if (m !== 'hidden') H.sideLast = m; H.side = m; saveHeader(); applySide();
-  const v = UI.vr; if (v) { v.from = -1; renderWindow(true); }
-}
-function toggleSide() { setSide(sideMode() === 'hidden' ? (H.sideLast || 'full') : 'hidden'); } // Ctrl+B
-function sideMenu(btn) {
-  document.querySelectorAll('.sidemenu').forEach(e => e.remove());
-  const m = document.createElement('div'); m.className = 'sidemenu'; m.setAttribute('role', 'menu');
-  const cur = sideMode();
-  m.innerHTML = [['full', 'side_full'], ['narrow', 'side_narrow'], ['hidden', 'side_hidden']].map(([k, l]) => `<button role="menuitem" data-m="${k}"><span class="ck">${k === cur ? IC.ok(16) : ''}</span>${esc(t(l))}</button>`).join('');
-  const r = btn.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = r.bottom + 4 + 'px'; document.body.appendChild(m);
-  const close = () => { m.remove(); document.removeEventListener('pointerdown', out, true); document.removeEventListener('keydown', key, true); };
-  const out = e => { if (!m.contains(e.target) && e.target !== btn && !btn.contains(e.target)) close(); };
-  const key = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); btn.focus(); } };
-  m.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { close(); setSide(b.dataset.m); } });
-  document.addEventListener('pointerdown', out, true); document.addEventListener('keydown', key, true);
-  const f = m.querySelector('button'); if (f) f.focus();
 }
 async function setLang(l) {
   H.lang = l; applyPrefs(); await saveHeader();
@@ -347,7 +312,6 @@ function goRoute(r) {
 }
 function renderRoute() {
   const main = $('#main'); if (!main) return;
-  $$('.side .nav[data-r]').forEach(b => b.classList.toggle('on', b.dataset.r === UI.route));
   const views = { books: viewBooks, stats: viewStats, reports: viewReports, trash: viewTrash, columns: viewColumns, settings: viewSettings, ie: viewIE, backup: viewBackup, sync: viewSync, import: viewImport };
   UI.selMode = UI.selMode && UI.route === 'books';
   (views[UI.route] || viewBooks)(main);
@@ -381,10 +345,21 @@ function layout(cols) {
   for (const c of cols) { const w = colW(c); if (c.kind === 'id') L.id = x; else if (c.key === 'inv') L.inv = x; ws.push(w); x += w; }
   return { tpl: ws.map(w => w + 'px').join(' '), L, total: x };
 }
+// landscape phone: the table runs to the left screen edge (under the camera cut-out), its text starts after the cut-out
+const _inlProbe = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;padding-left:env(safe-area-inset-left)'; return d; })();
+function sideInset() {
+  try {
+    if (!window.matchMedia('(max-width:899px) and (orientation:landscape) and (max-height:660px)').matches) return 0;
+    if (!_inlProbe.isConnected) document.body.appendChild(_inlProbe);
+    return Math.round(parseFloat(getComputedStyle(_inlProbe).paddingLeft) || 0);
+  } catch (e) { return 0; }
+}
 function applyLayout(cols) {
   const tw = $('#tw'); if (!tw) return; const o = layout(cols);
   tw.style.setProperty('--tpl', o.tpl);
-  for (const k of ['cb', 'id', 'inv']) tw.style.setProperty('--l-' + k, (o.L[k] || 0) + 'px');
+  const inl = sideInset();
+  tw.style.setProperty('--inl', inl + 'px');
+  for (const k of ['cb', 'id', 'inv']) tw.style.setProperty('--l-' + k, (o.L[k] || 0) + inl + 'px');
 }
 // sticky (frozen) left columns: checkbox, ID, inventory number (left offsets come from CSS variables)
 let _slC = null, _slS = null, _slW = null, _slV = null;
@@ -396,24 +371,74 @@ function stickyLeftsRaw(cols) {
   const o = {};
   if (isWide() || UI.selMode) { o.cb = 0; o.first = 'cb'; }
   if (cols[0] && cols[0].kind === 'id') { o.id = 0; if (!o.first) o.first = 'id'; if (cols[1] && cols[1].key === 'inv') { o.inv = 0; o.last = 'inv'; } else o.last = 'id'; }
+  else if (cols[0] && cols[0].key === 'inv') { o.inv = 0; if (!o.first) o.first = 'inv'; o.last = 'inv'; } // the ID column is hidden by default: the inventory number stays frozen
   return o;
 }
 const stk = (o, k) => o[k] !== undefined ? ` stk${o.first === k ? ' stkf' : ''}${o.last === k ? ' stkl' : ''}" style="left:var(--l-${k})` : '';
 const cellVal = (c, r) => String(cellText(c, r) ?? '').trim();
 function sortKeyOf(c, r) { if (c.kind === 'id') return r.id; if (c.kind === 'number') { const v = r[c.key]; return v === '' || v == null ? null : (typeof v === 'number' ? v : parseNum(String(v))); } if (c.kind === 'check') return r[c.key] ? 1 : 0; const v = cellVal(c, r); return v ? norm(v).replace(/\d+/g, m => m.padStart(12, '0')) : null; }
+// ---------- kind tabs: Manuscripts | Lithographs | Books (+ "no kind" while such records exist) ----------
+function tabList() { const l = enabledTypes(); if (recordsOf('').length) l.push(''); return l.length ? l : ['manuscript']; }
+const tabName = ty => ty ? t('type_' + ty + '_pl') : t('tab_none');
+function ensureTab() {
+  const l = tabList();
+  if (UI.tab == null || !l.includes(UI.tab)) UI.tab = l[0];
+  DB.ct = TYPES.includes(UI.tab) ? UI.tab : 'manuscript';
+  return UI.tab;
+}
+function loadSortOf(ty) { const o = H.sortBy && H.sortBy[ty || '']; return o && o.key && colDef(o.key) && (o.dir === 1 || o.dir === -1) ? { key: o.key, dir: o.dir } : null; }
+function tabState(ty) { return UI.tabs[ty] || (UI.tabs[ty] = { filter: 'all', colf: {}, scroll: 0 }); }
+// a filter that needs a column which this kind doesn't show falls back to "all"
+function ensureFilter() {
+  const f = UI.filter;
+  if ((f === 'scanned' || f === 'not') && !colOn('scanned', UI.tab)) UI.filter = 'all';
+  if ((f === 'rest' || f === 'notrest') && !colOn('restored', UI.tab)) UI.filter = 'all';
+}
+function switchTab(ty, opts = {}) {
+  if (ty === UI.tab) return;
+  const tw = $('#tw'), cur = tabState(UI.tab);
+  cur.filter = UI.filter; cur.colf = UI.colf || {}; cur.scroll = tw ? tw.scrollTop : 0;
+  if (UI.selMode || UI.sel.size) clearSel(false, true);
+  UI.tab = ty; ensureTab();
+  const st = tabState(ty); UI.filter = st.filter; UI.colf = st.colf; UI.sort = loadSortOf(ty);
+  UI.listKey = ''; UI._srch = null; UI._tcKey = '';
+  renderTabs(); refreshList();
+  const w = $('#tw'); if (w) { w.scrollTop = opts.top ? 0 : st.scroll || 0; renderWindow(true); }
+}
+// matches per tab (all records of a kind, or only those that match the search text)
+function tabCounts() {
+  const toks = norm(UI.q).split(' ').filter(Boolean), out = {};
+  if (!toks.length) { for (const r of DB.records) if (isLive(r)) out[tyOf(r)] = (out[tyOf(r)] || 0) + 1; return out; }
+  if (UI._tbKey === DB.rev + '|' + UI.q) return UI._tb;
+  for (const r of DB.records) { if (!isLive(r)) continue; const sk = searchKey(r); if (toks.every(x => sk.includes(x))) out[tyOf(r)] = (out[tyOf(r)] || 0) + 1; }
+  UI._tbKey = DB.rev + '|' + UI.q; UI._tb = out; return out;
+}
+function renderTabs() {
+  const el = $('#vtabs'); if (!el) return; if (UI.vr) UI.vr.geo = null;
+  const l = tabList();
+  if (l.length < 2) { el.className = 'vtabs hidden'; el.innerHTML = ''; return; }
+  const n = tabCounts(), hasQ = !!norm(UI.q).trim();
+  let hint = '';
+  if (hasQ && !n[UI.tab]) { const o = l.find(x => x !== UI.tab && n[x]); if (o !== undefined) hint = `<button class="vhint" data-ty="${o}" type="button">${esc(t('found_in', { n: n[o], tab: tabName(o) }))}</button>`; }
+  el.className = 'vtabs';
+  el.innerHTML = `<div class="vtrow">${l.map(ty => `<button class="vtab${ty === UI.tab ? ' on' : ''}" data-ty="${ty}" type="button"><span class="vl">${esc(tabName(ty))}</span><b class="vn">${fmtInt(n[ty] || 0)}</b></button>`).join('')}</div>${hint}`;
+  $$('[data-ty]', el).forEach(b => b.onclick = () => switchTab(b.dataset.ty, { top: true }));
+}
 function computeList() {
   const cf = UI.colf || {};
-  const base = `${UI.filter}|${UI.sort ? UI.sort.key + UI.sort.dir : ''}|${Object.keys(cf).map(k => k + ':' + cf[k].join('\u0001')).join('|')}`; // everything except the revision and the query text
+  ensureFilter();
+  const base = `${UI.tab}|${UI.filter}|${UI.sort ? UI.sort.key + UI.sort.dir : ''}|${Object.keys(cf).map(k => k + ':' + cf[k].join('\u0001')).join('|')}`; // everything except the revision and the query text
   const key = `${DB.rev}|${UI.q}|${base}`;
   if (UI.listKey === key) return UI.list;
   const nq = norm(UI.q), toks = nq.split(' ').filter(Boolean);
   const S = UI._srch; let l;
   if (toks.length && S && S.rev === DB.rev && S.base === base && S.nq && nq.startsWith(S.nq) && S.list) l = S.list.slice(); // typing one more letter: narrow the previous result instead of scanning all records
-  else l = DB.records.filter(isLive);
+  else l = DB.records.filter(r => isLive(r) && tyOf(r) === UI.tab);
+  { const sig = base + '|' + UI.q; if (UI._selSig !== sig) { UI._selSig = sig; if (UI.sel.size) UI.sel.clear(); } } // the search / filter changed: hidden records must not stay selected
   if (UI.filter === 'scanned') l = l.filter(r => r.scanned); else if (UI.filter === 'not') l = l.filter(r => !r.scanned);
   else if (UI.filter === 'pin') l = l.filter(r => r.pin);
   else if (UI.filter === 'rest') l = l.filter(r => r.restored); else if (UI.filter === 'notrest') l = l.filter(r => !r.restored);
-  else if (UI.filter === 'recent') { const lim = Date.now() - 7 * 86400000; l = l.filter(r => (r.ts || 0) >= lim || (r.created || 0) >= lim); }
+  else if (UI.filter === 'recent') { const lim = Date.now() - 3 * 86400000; l = l.filter(r => (r.ts || 0) >= lim || (r.created || 0) >= lim); }
   if (toks.length) l = l.filter(r => { const s = searchKey(r); return toks.every(x => s.includes(x)); });
   for (const k of Object.keys(cf)) { const c = colDef(k); if (!c) continue; const set = new Set(cf[k]); l = l.filter(r => set.has(cellVal(c, r))); }
   if (UI.sort && colDef(UI.sort.key)) {
@@ -426,23 +451,21 @@ function computeList() {
 function viewBooks(main) {
   main.classList.remove('hdrhide');
   main.innerHTML = `<div class="toolbar"><div class="trow">
-    <button class="ib tbmenu only-narrow" id="mbMenu" aria-label="${esc(t('menu_btn'))}">${IC.menu}</button>
+    <button class="ib tbmenu" id="mbMenu" aria-label="${esc(t('menu_btn'))}">${IC.menu}</button>
     <div class="search">${IC.search}<input id="q" type="search" placeholder="${esc(t('search_ph'))}" value="${esc(UI.q)}" autocomplete="off"><span class="fchip hidden" id="fchip"><button id="fchipB" type="button"></button><button id="fchipX" type="button" aria-label="${esc(t('flt_reset'))}">${IC.close}</button></span></div>
-    <button class="ib tbbtn" id="tbRec" aria-label="${esc(t('f_recent'))}">${IC.recent}</button><button class="ib tbbtn tbpin hidden" id="tbPin" aria-label="${esc(t('f_pinned'))}">${IC.lamp(22)}</button>
-    <button class="sbtn only-wide" id="bImp">${IC.imp}${t('btn_import')}</button><button class="sbtn only-wide" id="bExp">${IC.imp.replace('M12 3v12M7 10l5 5 5-5', 'M12 15V3M7 8l5-5 5 5')}${t('btn_export')}</button><button class="sbtn pri only-wide" id="bNew">${IC.plus.replace('width="26" height="26"', 'width="18" height="18"')}${t('btn_new')}</button></div>
+    <button class="ib tbbtn" id="tbRec" aria-label="${esc(t('f_recent'))}">${IC.recent}</button><button class="ib tbbtn tbpin hidden" id="tbPin" aria-label="${esc(t('f_pinned'))}">${IC.lamp(22)}</button></div>
     <div class="tiles" id="chips"></div></div>
-  <div id="banner"></div><div class="counter hidden" id="counter"></div>
+  <div class="vtabs hidden" id="vtabs"></div><div id="banner"></div><div class="counter hidden" id="counter"></div>
   <div class="selbar hidden" id="selbar"></div>
   <div class="tablewrap" id="tw"><div class="th" id="th"></div><div id="rows"></div></div>
   <div class="srail" id="srail"><div class="sbub" id="sbub"></div><div class="sthumb" id="sthumb"></div></div>
   <button class="jmpbtn hidden" id="jmpbtn" aria-label="${esc(t('go_top'))}">${IC.up}</button>
-  <button class="fab only-narrow" id="fab" aria-label="${esc(t('btn_new'))}">${IC.plus}</button>`;
+  <button class="fab" id="fab" aria-label="${esc(t('btn_new'))}">${IC.plus}</button>`;
   bindMobBar();
   const q = $('#q');
-  let qt; q.oninput = () => { clearTimeout(qt); qt = setTimeout(() => { UI.q = q.value; refreshList(); const w = $('#tw'); if (w) w.scrollTop = 0; }, 120); };
-  $('#bNew').onclick = () => addRecord(); $('#fab').onclick = () => addRecord();
-  $('#bImp').onclick = () => startImport(); $('#bExp').onclick = () => goRoute('ie');
-  renderChips();
+  let qt; q.oninput = () => { clearTimeout(qt); qt = setTimeout(() => { UI.q = q.value; refreshList(); renderTabs(); const w = $('#tw'); if (w) w.scrollTop = 0; }, 120); };
+  $('#fab').onclick = () => addRecord();
+  ensureTab(); renderTabs(); renderChips();
   $('#tbRec').onclick = () => { UI.filter = UI.filter === 'recent' ? 'all' : 'recent'; renderChips(); refreshList(); const w = $('#tw'); if (w) w.scrollTop = 0; };
   $('#tbPin').onclick = () => { UI.filter = UI.filter === 'pin' ? 'all' : 'pin'; renderChips(); refreshList(); const w = $('#tw'); if (w) w.scrollTop = 0; };
   $('#fchipX').onclick = () => { UI.colf = {}; renderChips(); refreshList(); };
@@ -466,34 +489,36 @@ function viewBooks(main) {
   rows.addEventListener('contextmenu', e => { if (e.target.closest('.tr')) e.preventDefault(); });
   // wide screens: the card overlays the list; a click on empty list space closes it (rows open their own card)
   $('#tw').addEventListener('click', e => { if (UI.card && isWide() && !e.target.closest('.tr,.th')) closeCard(false); });
-  if (UI.firstPaint) { UI.firstPaint = false; requestAnimationFrame(() => setTimeout(() => { if ($('#rows')) refreshList(); }, 0)); } else refreshList();
+  const place = () => { const y = UI.pendingScroll; UI.pendingScroll = 0; if (y) { const w = $('#tw'); if (w) { w.scrollTop = y; renderWindow(true); } } };
+  if (UI.firstPaint) { UI.firstPaint = false; requestAnimationFrame(() => setTimeout(() => { if ($('#rows')) { refreshList(); place(); } }, 0)); } else { refreshList(); place(); }
 }
 function tileCounts() {
   const hasQ = norm(UI.q).trim() || Object.keys(UI.colf || {}).length;
-  if (!hasQ) { const c = counts(); return { all: c.total, scanned: c.scanned, not: c.total - c.scanned, rest: c.rest, notrest: c.total - c.rest }; }
-  const key = `${DB.rev}|${UI.q}|${Object.keys(UI.colf).map(k => k + ':' + UI.colf[k].join('\u0001')).join('|')}`;
+  if (!hasQ) { const c = counts(UI.tab); return { all: c.total, scanned: c.scanned, not: c.total - c.scanned, rest: c.rest, notrest: c.total - c.rest }; }
+  const key = `${DB.rev}|${UI.tab}|${UI.q}|${Object.keys(UI.colf).map(k => k + ':' + UI.colf[k].join('\u0001')).join('|')}`;
   if (UI._tcKey === key) return UI._tc;
   const toks = norm(UI.q).split(' ').filter(Boolean), cf = UI.colf || {}, cks = Object.keys(cf).map(k => [colDef(k), new Set(cf[k])]).filter(x => x[0]);
   const o = { all: 0, scanned: 0, not: 0, rest: 0, notrest: 0 };
   for (const r of DB.records) {
-    if (!isLive(r)) continue;
+    if (!isLive(r) || tyOf(r) !== UI.tab) continue;
     if (toks.length) { const sk = searchKey(r); if (!toks.every(x => sk.includes(x))) continue; }
     if (cks.length && !cks.every(([c, set]) => set.has(cellVal(c, r)))) continue;
     o.all++; if (r.scanned) o.scanned++; else o.not++; if (r.restored) o.rest++; else o.notrest++;
   }
   UI._tcKey = key; UI._tc = o; return o;
 }
-const scanUiOn = () => H.scan !== false && H.scanUi !== false;
+const scanUiOn = () => colOn('scanned', UI.tab);
+const restUiOn = () => colOn('restored', UI.tab);
 function renderChips() {
   const c = $('#chips'); if (!c) return;
-  const rf = H.rest && H.restUi, sc = scanUiOn(), n = tileCounts();
+  const rf = restUiOn(), sc = scanUiOn(), n = tileCounts();
   const T = (k, lab) => `<button class="ftile ${UI.filter === k ? 'on' : ''}" data-f="${k}"><b class="tn">${fmtInt(n[k])}</b><span class="tl">${esc(lab)}</span></button>`;
   c.className = 'tiles' + (rf ? ' two' : '') + (!sc && !rf ? ' one' : '');
   c.innerHTML = `<div class="trw">${T('all', t('f_all'))}${sc ? T('scanned', t('f_scanned')) + T('not', t('f_notscanned')) : ''}</div>` + (rf ? `<div class="trw r2">${T('rest', t('f_rest'))}${T('notrest', t('f_notrest'))}</div>` : '');
   $$('.ftile', c).forEach(b => b.onclick = () => { UI.filter = b.dataset.f; renderChips(); refreshList(); const w = $('#tw'); if (w) w.scrollTop = 0; });
   const nf = Object.keys(UI.colf || {}).length, fc = $('#fchip');
   if (fc) { fc.classList.toggle('hidden', !nf); $('#fchipB').innerHTML = IC.funnel + '<b>' + nf + '</b>'; }
-  const rec = $('#tbRec'), pn = $('#tbPin'), hasPin = UI.filter === 'pin' || (UI._pinRev === DB.rev ? UI._pinAny : (UI._pinRev = DB.rev, UI._pinAny = DB.records.some(r => r.pin && isLive(r))));
+  const rec = $('#tbRec'), pn = $('#tbPin'), hasPin = UI.filter === 'pin' || (UI._pinRev === DB.rev + UI.tab ? UI._pinAny : (UI._pinRev = DB.rev + UI.tab, UI._pinAny = DB.records.some(r => r.pin && isLive(r) && tyOf(r) === UI.tab)));
   if (rec) rec.classList.toggle('on', UI.filter === 'recent');
   if (pn) { pn.classList.toggle('hidden', !hasPin); pn.classList.toggle('on', UI.filter === 'pin'); }
 }
@@ -545,8 +570,10 @@ function rowHeightPx() { // cached: reading computed style on every list refresh
 function renderWindow(force) {
   const rows = $('#rows'), tw = $('#tw'); const list = UI.list; if (!rows || !tw || !list || !list.length) return;
   const v = UI.vr, rh = v.rh, n = list.length;
-  const rowsTop = rows.getBoundingClientRect().top - tw.getBoundingClientRect().top + tw.scrollTop;
-  const top = Math.max(0, tw.scrollTop - rowsTop), h = tw.clientHeight || 600;
+  // geometry is measured once and reused while scrolling (no layout read per frame); anything that can change it drops the cache
+  let g = v.geo; if (!g) g = v.geo = { rt: rows.getBoundingClientRect().top - tw.getBoundingClientRect().top + tw.scrollTop, h: tw.clientHeight || 600 };
+  const rowsTop = g.rt, st0 = tw.scrollTop;
+  const top = Math.max(0, st0 - rowsTop), h = g.h;
   const vis0 = Math.floor(top / rh), vis1 = Math.min(n, Math.ceil((top + h) / rh));
   const mg = force === 'idle' ? Math.max(VMARGIN, VBUF0 - 6) : VMARGIN; // after a fling stops, top the window up on the side that is running low
   if (force !== true && v.from >= 0 && (vis0 >= v.from + mg || v.from === 0) && (vis1 <= v.to - mg || v.to === n)) return;
@@ -641,6 +668,8 @@ function bindRail() {
   const jb = $('#jmpbtn');
   if (jb) jb.onclick = () => { const mx = tw.scrollHeight - tw.clientHeight; tw.scrollTop = jb.dataset.dir === 'up' ? 0 : mx; jb.classList.remove('on'); };
   window.addEventListener('resize', updateRail);
+  { const drop = () => { if (UI.vr) UI.vr.geo = null; }; window.addEventListener('resize', drop); if (window.visualViewport) window.visualViewport.addEventListener('resize', drop); window.addEventListener('orientationchange', drop); }
+  window.addEventListener('resize', () => { const tw = $('#tw'); if (tw && UI.route === 'books') { applyLayout(tableCols()); } });
 }
 // the jump button: scrolling down shows ↑ (to the start), scrolling up shows ↓ (to the end); gone after ~2 s idle and at the ends of the list
 const JM = { last: 0, dir: 0, t: 0 };
@@ -657,7 +686,7 @@ function jmpScroll() {
 function jmpUpdate() { const b = $('#jmpbtn'), tw = $('#tw'); if (!b || !tw || !b.classList.contains('on')) return; if (tw.scrollHeight - tw.clientHeight < tw.clientHeight * 1.5) b.classList.remove('on'); }
 
 // ---- column header menu: sort, filter, auto width, hide ----
-function setSort(key, dir) { UI.sort = dir ? { key, dir } : null; H.sort = UI.sort ? { ...UI.sort } : null; saveHeader(); refreshList(); } // the chosen order is a setting of THIS device (not synced)
+function setSort(key, dir) { UI.sort = dir ? { key, dir } : null; H.sortBy = H.sortBy || {}; H.sortBy[UI.tab || ''] = UI.sort ? { ...UI.sort } : null; saveHeader(); refreshList(); } // the chosen order is a setting of THIS device (not synced)
 function autoFit(c) {
   const cv = document.createElement('canvas').getContext('2d'); const fs = parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.9;
   cv.font = `${fs}px Inter, system-ui, sans-serif`; let mx = cv.measureText(colName(c)).width + 24;
@@ -717,24 +746,28 @@ function refreshList() {
   const list = computeList(); const cols = tableCols();
   applyLayout(cols); renderHead(cols, ''); UI._lastRev = DB.rev; UI._lastKey = UI.listKey;
   const rows = $('#rows'), tw = $('#tw'); if (!rows) return;
-  const total = counts();
+  const total = counts(), tc = counts(UI.tab);
   const v = UI.vr; v.cols = cols; v.rh = rowHeightPx(); tw.style.setProperty('--rh', v.rh + 'px');
   if (!list.length) {
     rows.style.paddingTop = rows.style.paddingBottom = '0px'; v.from = v.to = -1;
-    rows.innerHTML = `<div class="empty"><b>${total.total ? t('list_none') : t('list_empty')}</b>${total.total ? '' : t('list_empty_sub').replace('{fab}', '<span class="fabi"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg></span>')}</div>`;
+    rows.innerHTML = `<div class="empty"><b>${tc.total ? t('list_none') : t('list_empty')}</b>${tc.total ? '' : t('list_empty_sub').replace('{fab}', '<span class="fabi"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg></span>')}</div>`;
   } else renderWindow(true);
   { const k = list.length + ':' + (list[0] && list[0].uuid); if (k !== UI._lk) { UI._lk = k; rows.classList.remove('listin'); void rows.offsetWidth; rows.classList.add('listin'); clearTimeout(UI._lkT); UI._lkT = setTimeout(() => rows.classList.remove('listin'), animLevel() >= 3 ? 800 : 320); } }
-  renderCounter(list, total); renderBanner(total); renderSelbar(); updateRail();
+  renderTabs(); renderCounter(list, total); renderBanner(total); renderSelbar(); updateRail();
+  v.geo = null;
 }
 function renderCounter(list, total) { // the numbers live on the filter tiles now
   renderChips(); jmpUpdate();
 }
 function renderBanner(total) {
-  const b = $('#banner'); if (!b) return;
-  if (!total.total) { b.innerHTML = ''; return; }
+  const b = $('#banner'); if (!b) return; if (UI.vr) UI.vr.geo = null;
+  const un = UI.tab !== '' ? recordsOf('').length : 0;
+  const unHtml = un ? `<div class="banner">${IC.warn}<span>${esc(t('untyped_banner', { n: un }))}</span><button class="sbtn" id="unBtn">${esc(t('untyped_set'))}</button></div>` : '';
+  if (!total.total) { b.innerHTML = unHtml; if (un) $('#unBtn').onclick = () => switchTab('', { top: true }); return; }
   const d = H.lastBackup ? Math.floor((Date.now() - H.lastBackup) / 86400000) : null;
-  if (d !== null && d <= 7) { b.innerHTML = ''; return; }
-  b.innerHTML = `<div class="banner">${IC.warn}<span>${d === null ? t('backup_never') : t('backup_remind', { d, w: noun('day', d) })}</span><button class="sbtn" id="bkBtn">${t('set_backup_btn')}</button></div>`;
+  if (d !== null && d <= 7) { b.innerHTML = unHtml; if (un) $('#unBtn').onclick = () => switchTab('', { top: true }); return; }
+  b.innerHTML = unHtml + `<div class="banner">${IC.warn}<span>${d === null ? t('backup_never') : t('backup_remind', { d, w: noun('day', d) })}</span><button class="sbtn" id="bkBtn">${t('set_backup_btn')}</button></div>`;
+  if (un) $('#unBtn').onclick = () => switchTab('', { top: true });
   $('#bkBtn').onclick = async () => { const n = await createBackup(); if (n) toast(t('backup_done', { f: n })); renderBanner(counts()); };
 }
 // selection
@@ -743,10 +776,10 @@ function enterSelMode(uuid) {
   if (uuid) UI.sel.add(uuid);
   refreshList();
 }
-function clearSel(fromBack) {
+function clearSel(fromBack, noRefresh) {
   UI.sel.clear(); UI.selMode = false;
   if (UI.selLayer && !fromBack) { const l = UI.selLayer; UI.selLayer = null; dropLayer(l); } else UI.selLayer = null;
-  refreshList();
+  if (!noRefresh) refreshList();
 }
 function toggleSel(u) {
   if (UI.sel.has(u)) UI.sel.delete(u); else UI.sel.add(u);
@@ -764,15 +797,15 @@ function onRowClick(e) {
   openCard(u);
 }
 function renderSelbar() {
-  const s = $('#selbar'); if (!s) return;
+  const s = $('#selbar'); if (!s) return; if (UI.vr) UI.vr.geo = null;
   const fab = $('#fab'), on = !!(UI.sel.size || UI.selMode);
   if (fab) fab.classList.toggle('hidden', on);
   if (s.parentElement) s.parentElement.classList.toggle('selmode', on);
   if (!on) { s.classList.add('hidden'); s.innerHTML = ''; return; }
   s.classList.remove('hidden');
   const rs = selRecords(), allPin = rs.length && rs.every(r => r.pin);
-  s.innerHTML = `<div class="selhead"><button class="selx" id="sbX" aria-label="${esc(t('close'))}">${IC.close}</button><span class="selcnt">${t('sel_count', { n: UI.sel.size })}</span><button class="selall" id="sbAll">${t('sel_all')}</button></div>
-    <div class="selact">${scanUiOn() ? `<button class="sb pri" id="sbMark">${IC.ok(22, 'currentColor')}<span>${esc(t('col_scan'))}</span></button>` : ''}${H.rest ? `<button class="sb" id="sbRest">${IC.ok(22, 'currentColor')}<span>${esc(t('col_rest'))}</span></button>` : ''}<button class="sb" id="sbPin">${IC.lamp(22)}<span>${allPin ? t('pin_off') : t('pin_on')}</span></button><button class="sb" id="sbChg">${IC.edit}<span>${esc(t('sel_edit'))}</span></button><button class="sb del" id="sbDel">${IC.trash}<span>${t('btn_delete')}</span></button></div>`;
+  s.innerHTML = `<div class="selhead"><button class="selx" id="sbX" aria-label="${esc(t('close'))}">${IC.close}</button><span class="selcnt">${t('sel_count', { n: UI.sel.size })}</span><button class="selall" id="sbAll">${t('sel_all')} (${fmtInt(computeList().length)})</button></div>
+    <div class="selact">${scanUiOn() ? `<button class="sb pri" id="sbMark">${IC.ok(22, 'currentColor')}<span>${esc(t('col_scan'))}</span></button>` : ''}${restUiOn() ? `<button class="sb" id="sbRest">${IC.ok(22, 'currentColor')}<span>${esc(t('col_rest'))}</span></button>` : ''}<button class="sb" id="sbPin">${IC.lamp(22)}<span>${allPin ? t('pin_off') : t('pin_on')}</span></button><button class="sb" id="sbChg">${IC.edit}<span>${esc(t('sel_edit'))}</span></button>${enabledTypes().length > 1 ? `<button class="sb" id="sbTy">${IC.edit}<span>${esc(t('col_type'))}</span></button>` : ''}<button class="sb del" id="sbDel">${IC.trash}<span>${t('btn_delete')}</span></button></div>`;
   const rb = $('#sbRest'); if (rb) rb.onclick = () => { const r2 = selRecords().filter(r => !r.restored); r2.forEach(r => updateRecord(r, { restored: true })); toast(t('mass_done', { n: r2.length })); clearSel(); };
   $('#sbAll').onclick = () => { computeList().forEach(r => UI.sel.add(r.uuid)); UI.selMode = true; refreshList(); };
   $('#sbX').onclick = () => clearSel();
@@ -783,6 +816,24 @@ function renderSelbar() {
     if (await confirmDlg(t('confirm_del', { n: rs.length }), t('btn_delete'), true)) { trashRecords(rs); toast(t('toast_trashed', { n: rs.length })); clearSel(); }
   };
   $('#sbChg').onclick = () => massChange();
+  const ty = $('#sbTy'); if (ty) ty.onclick = () => massChangeType();
+}
+// move the selected records to another kind: the ones that cannot go (inventory number taken / missing) stay and are counted
+async function massChangeType() {
+  const rs = selRecords(); if (!rs.length) return;
+  const cur = new Set(rs.map(tyOf)), opts = enabledTypes().filter(x => !(cur.size === 1 && cur.has(x)));
+  if (!opts.length) { toast(t('type_only_one')); return; }
+  const to = await ask({ title: t('type_change_bulk', { n: rs.length }), sheet: true, buttons: opts.map(x => ({ label: tabName(x), v: x, cls: 'b1' })) });
+  if (!to) return;
+  let ok = 0, bad = 0;
+  for (const r of rs) {
+    if (tyOf(r) === to) continue;
+    if (hasInvType(to) && (!r.inv || findByInv(r.inv, r.uuid, to))) { bad++; continue; }
+    updateRecord(r, { type: to, id: maxId(to) + 1 }); ok++;
+  }
+  syncTypes(); UI._st = null; UI.listKey = ''; clearSel();
+  toast(bad ? t('type_bulk_res', { a: ok, b: bad }) : t('type_changed', { tab: tabName(to) }), 4200);
+  refreshList();
 }
 const selRecords = () => [...UI.sel].map(u => byUuid().get(u)).filter(Boolean);
 function fieldInputHtml(c, val, id, opt = {}) {
@@ -834,22 +885,32 @@ async function massChange() {
 // ---------- card ----------
 // card field order is fixed (independent of the table column order)
 function cardCols() {
+  return withType(UI.card && UI.card.ct || DB.ct, cardColsOf);
+}
+function cardColsOf() {
   const vis = visibleCols(); const by = {}; for (const c of vis) by[c.key] = c;
-  const HEAD = ['id', 'inv', 'title', 'author', 'lang', 'date', 'type', 'pages', 'loc'], TAIL = ['scanned', 'restored'];
+  const HEAD = ['id', 'inv', 'title', 'author', 'lang', 'date', 'pages', 'loc'], TAIL = ['scanned', 'restored', 'note', 'comment']; // the kind is changed with its own button, not as a field
   const out = []; for (const k of HEAD) if (by[k]) out.push(by[k]);
   for (const c of vis) if (!HEAD.includes(c.key) && !TAIL.includes(c.key)) out.push(c);
   for (const k of TAIL) if (by[k]) out.push(by[k]);
   return out;
 }
-const cardTitleOf = (isNew, type) => t((isNew ? 'card_new' : 'card_title') + (type === 'manuscript' || type === 'printed' ? '_' + type : ''));
+const cardTitleOf = (isNew, type) => t((isNew ? 'card_new' : 'card_title') + (TYPES.includes(type) ? '_' + type : ''));
+const kindWord = ty => t('kind_' + (ty || 'none')); // lower-case noun for messages: manuscript / lithograph / book / record
+// "+" on a kind tab opens a new card of that kind at once; the question is only asked on the "no kind" tab (and never with one kind enabled)
 async function addRecord() {
-  const v = await ask({ title: t('add_what'), sheet: true, buttons: [{ label: t('type_manuscript'), v: 'manuscript', cls: 'b1' }, { label: t('type_printed'), v: 'printed', cls: 'b1' }, { label: t('btn_cancel'), v: null, cls: 'b2' }] });
-  if (v) openCard(null, undefined, false, v);
+  const en = enabledTypes();
+  let ty = TYPES.includes(UI.tab) ? UI.tab : (en.length === 1 ? en[0] : null);
+  if (!ty) {
+    const v = await ask({ title: t('add_what'), sheet: true, buttons: en.map(x => ({ label: t('type_' + x), v: x, cls: 'b1' })) });
+    if (!v) return; ty = v;
+  }
+  openCard(null, undefined, false, ty);
 }
-function cardDefaults() {
-  const live = liveRecords(); if (!live.length) return {};
+function cardDefaults(ty) {
+  const live = recordsOf(ty || ''); if (!live.length) return {};
   const last = live.reduce((a, b) => (b.created > a.created ? b : a));
-  const vals = {}; const ni = nextInv(last.inv); if (ni) vals.inv = ni;
+  const vals = {}; const ni = hasInvType(ty) ? nextInv(last.inv) : ''; if (ni) vals.inv = ni;
   if (last.lang) vals.lang = last.lang; if (last.loc) vals.loc = last.loc;
   return vals;
 }
@@ -968,30 +1029,35 @@ async function openCard(uuid, draftVals, silentRerender, presetType) {
   }
   const isNew = !uuid; const rec = uuid ? byUuid().get(uuid) : null;
   const host = $('#cardhost'); if (!host) return;
-  const base = rec ? Object.fromEntries(Object.keys(rec).map(k => [k, rec[k]])) : { scanned: false, ...cardDefaults(), ...(presetType ? { type: presetType } : {}) };
+  const cty = rec ? tyOf(rec) : (presetType || '');
+  if (rec && UI.route === 'books' && cty !== UI.tab && tabList().includes(cty)) switchTab(cty, { top: false });
+  const base = rec ? Object.fromEntries(Object.keys(rec).map(k => [k, rec[k]])) : { scanned: false, ...cardDefaults(cty), ...(presetType ? { type: presetType } : {}) };
   const vals = base;
   const wasOpen = !!UI.card;
-  UI.card = { uuid: uuid || null, isNew, init: null, rec, preset: presetType || '' };
+  UI.card = { uuid: uuid || null, isNew, init: null, rec, preset: presetType || '', ty: cty, ct: TYPES.includes(cty) ? cty : 'manuscript' };
   const cols = cardCols();
-  const body = cols.map(c => {
+  const invShown = cols.some(c => c.key === 'inv');
+  const idBox = `<div class="fld" style="flex:0 0 72px"><div class="lbl">${t('col_id')}</div><input class="inp ro" disabled value="${isNew ? '' : (rec.id)}"></div>`;
+  const body = (cty ? `<div class="cardty"><span class="bd ${repBadge(cty)}">${esc(t('type_' + cty))}</span>${isNew ? '' : `<button class="sbtn" id="cTyBtn" type="button">${esc(t('type_change'))}</button>`}</div>`
+    : `<div class="warn" id="noTy">${IC.warn}<span>${esc(t('card_no_type'))}</span></div><div class="cardty"><button class="sbtn pri" id="cTyBtn" type="button">${esc(t('type_set'))}</button></div>`) + cols.map(c => {
     if (c.kind === 'id') return '';
-    const half = ['type', 'pages', 'lang', 'date'].includes(c.key) || (!c.b && ['number', 'date', 'list'].includes(c.kind));
+    const half = ['pages', 'lang', 'date'].includes(c.key) || (!c.b && ['number', 'date', 'list'].includes(c.kind));
     const lbl = c.kind === 'check' ? '' : `<div class="lbl">${esc(colName(c, true))}</div>`;
     let inner = lbl + fieldInputHtml(c, vals[c.key], 'f_' + c.key) + (c.key === 'inv' ? '<div class="ferr hidden" id="invErr"></div>' : '');
-    if (c.key === 'inv') {
-      return `<div style="display:flex;gap:10px;flex:1 1 100%"><div class="fld" style="flex:0 0 72px"><div class="lbl">${t('col_id')}</div><input class="inp ro" disabled value="${isNew ? '' : (rec.id)}"></div><div class="fld" style="flex:1">${inner}</div></div>`;
+    if (c.key === 'inv' || (c.key === 'title' && !invShown)) {
+      return `<div style="display:flex;gap:10px;flex:1 1 100%">${idBox}<div class="fld" style="flex:1">${inner}</div></div>`;
     }
     return `<div class="fld ${half ? 'half' : ''}">${inner}</div>`;
   }).join('');
-  host.innerHTML = `<div class="cardhead"><button class="ib backb" id="cBack">${IC.close}</button><h3 id="cTitle">${cardTitleOf(isNew, vals.type)}</h3>${!isNew ? `<button class="ib lamp${rec && rec.pin ? ' on' : ''}" id="cPin" aria-pressed="${rec && rec.pin ? 'true' : 'false'}" aria-label="${esc(t(rec && rec.pin ? 'pin_off' : 'pin_on'))}">${IC.lamp(22)}</button><button class="ib" id="cDel" aria-label="${esc(t('btn_delete'))}">${IC.trash}</button>` : ''}<button class="ib only-wide" id="cX" aria-label="${esc(t('close'))}">${IC.close}</button></div>
-    <div class="cardbody" id="cBody">${body}<div class="warn hidden" id="dupWarn">${IC.warn}<span></span></div>${isNew ? '' : cardRepsHtml(rec)}</div>
+  host.innerHTML = `<div class="cardhead"><button class="ib backb" id="cBack">${IC.close}</button><h3 id="cTitle">${cardTitleOf(isNew, cty)}</h3>${!isNew ? `<button class="ib lamp${rec && rec.pin ? ' on' : ''}" id="cPin" aria-pressed="${rec && rec.pin ? 'true' : 'false'}" aria-label="${esc(t(rec && rec.pin ? 'pin_off' : 'pin_on'))}">${IC.lamp(22)}</button><button class="ib" id="cDel" aria-label="${esc(t('btn_delete'))}">${IC.trash}</button>` : ''}<button class="ib only-wide" id="cX" aria-label="${esc(t('close'))}">${IC.close}</button></div>
+    <div class="cardbody" id="cBody">${body}<div class="warn hidden" id="dupWarn">${IC.warn}<span></span></div>${isNew || H.repOn === false ? '' : cardRepsHtml(rec)}</div>
     <div class="actions${isNew ? '' : ' nav'}"><!-- no Cancel: the cross (and X on PC) already leaves the card -->${isNew ? `<button class="btn b2" id="cNext">${t('card_save_next')}</button>` : `<button class="navb" id="cPrev" aria-label="${esc(t('card_prev'))}">${IC.prev}</button>`}<button class="btn b1" id="cSave">${t('btn_save')}</button>${isNew ? '' : `<button class="navb" id="cNxt" aria-label="${esc(t('card_next'))}">${IC.next}</button>`}</div>`;
   if (!wasOpen && window.cardSheetReset) cardSheetReset(host);
   host.classList.add('on'); $('#shell').classList.add('hascard');
   bindCheckButtons(host); bindCombos(host); bindCardReps(host);
   UI.card.init = JSON.stringify(readCard());
   if (draftVals) applyCardVals(draftVals);
-  { const tt = $('#f_type', host); if (tt) tt.addEventListener('change', () => { $('#cTitle').textContent = cardTitleOf(UI.card.isNew, tt.value); }); }
+  if ($('#cTyBtn')) $('#cTyBtn').onclick = () => changeCardType();
   if ($('#cPin')) $('#cPin').onclick = () => togglePin();
   host.classList.toggle('pinned', !!(rec && rec.pin));
   $('#cBack').onclick = () => history.back();
@@ -1008,7 +1074,7 @@ async function openCard(uuid, draftVals, silentRerender, presetType) {
   UI.cardLayerKeep = UI.card.layer;
   refreshListRowsOnly();
   if (isNew) {
-    const target = vals.inv ? $('#f_title', host) : $('#f_inv', host);
+    const target = vals.inv || !invShown ? $('#f_title', host) : $('#f_inv', host);
     setTimeout(() => { const a = document.activeElement; if (target && (!a || a === document.body || !host.contains(a))) target.focus(); }, 60);
   }
 }
@@ -1041,11 +1107,12 @@ function checkDups() {
   const host = $('#cardhost'); if (!host || !UI.card) return;
   const inv = ($('#f_inv', host) || {}).value || '';
   const ie = $('#invErr', host), iEl = $('#f_inv', host);
-  const ex = inv.trim() ? findByInv(inv, UI.card.uuid) : null;
+  const ty = UI.card.ty;
+  const ex = inv.trim() && hasInvType(ty) ? findByInv(inv, UI.card.uuid, ty) : null;
   if (ie) { ie.classList.toggle('hidden', !ex); if (ex) ie.textContent = t('err_inv_dup', { id: ex.id }); if (iEl) iEl.classList.toggle('err', !!ex); }
   const title = ($('#f_title', host) || {}).value || '', author = ($('#f_author', host) || {}).value || '';
-  const dn = findByName(title, author, UI.card.uuid); const w = $('#dupWarn', host);
-  if (w) { w.classList.toggle('hidden', !dn); if (dn) $('span', w).textContent = t('card_dup', { id: dn.id }); }
+  const dn = findByName(title, author, UI.card.uuid, ty); const w = $('#dupWarn', host);
+  if (w) { w.classList.toggle('hidden', !dn); if (dn) $('span', w).textContent = t('card_dup', { kind: kindWord(tyOf(dn)), id: dn.id }); }
 }
 async function confirmLeaveCard() {
   if (!cardDirty()) return true;
@@ -1081,15 +1148,35 @@ async function closeCard(force) {
   const l = UI.card.layer; closeCardUI(); if (l) await dropLayer(l);
   return true;
 }
+// change the kind of an existing record (also sets one for a record that had none): new ID in the new kind, same inventory number
+async function changeCardType() {
+  const c = UI.card; if (!c || c.isNew) return;
+  const rec = byUuid().get(c.uuid) || c.rec; if (!rec) return;
+  const cur = tyOf(rec), opts = enabledTypes().filter(x => x !== cur);
+  if (!opts.length) { toast(t('type_only_one')); return; }
+  const to = await ask({ title: t('type_change'), sheet: true, buttons: opts.map(x => ({ label: t('type_' + x), v: x, cls: 'b1' })) });
+  if (!to) return;
+  if (cur && !(await confirmDlg(t('type_change_conf', { tab: tabName(to) }), t('type_change_ok')))) return;
+  if (cardDirty() && !saveCardCore()) return;
+  if (hasInvType(to) && rec.inv && findByInv(rec.inv, rec.uuid, to)) { toast(t('type_change_dup', { inv: rec.inv, kind: kindWord(to) }), 4000); return; }
+  updateRecord(rec, { type: to, id: maxId(to) + 1 });
+  syncTypes(); closeCard(true);
+  if (UI.route === 'books') { UI.listKey = ''; switchTab(to, { top: true }); setTimeout(() => revealRecord(rec.uuid), 60); }
+  toast(t('type_changed', { tab: tabName(to) }));
+}
 // validate + persist without touching the UI; returns true on success
 function saveCardCore() {
   const host = $('#cardhost'); const vals = readCard();
-  const inv = (vals.inv || '').trim();
+  const inv = (vals.inv || '').trim(), ty = UI.card.ty;
   const ie = $('#invErr', host), iEl = $('#f_inv', host);
-  if (!inv) { ie.classList.remove('hidden'); ie.textContent = t('err_inv_req'); iEl.classList.add('err'); iEl.focus(); return false; }
-  const ex = findByInv(inv, UI.card.uuid);
-  if (ex) { ie.classList.remove('hidden'); ie.textContent = t('err_inv_dup', { id: ex.id }); iEl.classList.add('err'); iEl.focus(); return false; }
-  vals.inv = inv; if (UI.card.isNew && UI.card.preset && vals.type === undefined) vals.type = UI.card.preset;
+  if (!ty) { toast(t('card_no_type')); const b = $('#cTyBtn', host); if (b) b.focus(); return false; }
+  if (hasInvType(ty) && iEl) {
+    if (!inv) { ie.classList.remove('hidden'); ie.textContent = t('err_inv_req'); iEl.classList.add('err'); iEl.focus(); return false; }
+    const ex = findByInv(inv, UI.card.uuid, ty);
+    if (ex) { ie.classList.remove('hidden'); ie.textContent = t('err_inv_dup', { id: ex.id }); iEl.classList.add('err'); iEl.focus(); return false; }
+    vals.inv = inv;
+  } else if (!((vals.title || '').trim())) { const te = $('#f_title', host); toast(t('err_title_req')); if (te) te.focus(); return false; }
+  if (UI.card.isNew) vals.type = ty;
   if (UI.card.isNew) { UI.card.rec = newRecord(vals); UI.card.isNew = false; UI.card.uuid = UI.card.rec.uuid; }
   else {
     // write only the fields the user changed in this card: a sync that arrived while the card was open
@@ -1138,10 +1225,17 @@ async function doLock() {
   else DB.draft = null;
   // where the person was (screen, search, filters, report folder/month, scroll): kept in memory only and restored after the PIN
   const tw = $('#tw');
-  UI.lockState = { route: UI.route, q: UI.q, filter: UI.filter, colf: Object.assign({}, UI.colf || {}), rep: UI.rep ? Object.assign({}, UI.rep) : null, scroll: tw ? tw.scrollTop : 0 };
+  if (UI.route === 'books') { const cur = tabState(UI.tab); cur.filter = UI.filter; cur.colf = UI.colf || {}; cur.scroll = tw ? tw.scrollTop : 0; }
+  const tabs = {}; for (const k in UI.tabs) tabs[k] = { filter: UI.tabs[k].filter, scroll: UI.tabs[k].scroll || 0 };
+  // the search text and the selection are not kept; the place in every kind, the filters and the screen are
+  UI.lockState = { route: UI.route, tab: UI.tab, tabs, q: '', filter: UI.filter, colf: Object.assign({}, UI.colf || {}), rep: UI.rep ? Object.assign({}, UI.rep, { sel: null, selOff: null, pick: null, gq: '' }) : null, scroll: tw ? tw.scrollTop : 0 };
   await Auth.lockNow();
-  UI.card = null; UI.sel.clear(); UI.selMode = false; UI.route = 'books'; UI.q = ''; UI.filter = 'all'; UI.colf = {}; UI.listKey = ''; UI.layers = []; UI.routeLayer = null;
-  document.querySelectorAll('.mb').forEach(e => e.remove());
+  // everything that could show data goes away: drawer, dialogs, the smoothness test window
+  document.querySelectorAll('.drawerwrap,.mb,#benchShield,.benchpill,.benchres').forEach(e => e.remove());
+  if (window.Bench && Bench.abort) try { Bench.abort(); } catch (_) { }
+  UI.card = null; UI.sel.clear(); UI.selMode = false; UI.route = 'books'; UI.q = ''; UI.filter = 'all'; UI.colf = {}; UI.listKey = ''; UI.layers = []; UI.routeLayer = null; UI.tabs = {}; UI.sync = null; UI.imp = null;
+  if (UI.rep) { UI.rep.sel = null; UI.rep.selOff = null; UI.rep.pick = null; UI.rep.gq = ''; }
+  TR.sel.clear();
   showLock();
 }
 

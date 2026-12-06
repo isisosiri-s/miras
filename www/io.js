@@ -58,26 +58,45 @@ function exportMatrix(recs, cols) {
   }));
   return [head, ...rows];
 }
-function xlsxBlob(aoa, sheetName) {
+function addSheet(wb, aoa, sheetName) {
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   ws['!cols'] = aoa[0].map((_, i) => ({ wch: Math.min(48, Math.max(8, ...aoa.slice(0, 200).map(r => String(r[i] ?? '').length)) + 2) }));
   if (aoa.length > 1) ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: aoa.length - 1, c: aoa[0].length - 1 } }) };
-  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, (sheetName || 'Gazna').slice(0, 31));
-  const out = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
-  return new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  XLSX.utils.book_append_sheet(wb, ws, String(sheetName || 'Gazna').replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31));
+}
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+function xlsxBlob(aoa, sheetName) { return xlsxBlobMulti([{ aoa, name: sheetName }]); }
+function xlsxBlobMulti(sheets) {
+  const wb = XLSX.utils.book_new(); for (const sh of sheets) addSheet(wb, sh.aoa, sh.name);
+  return new Blob([XLSX.write(wb, { type: 'array', bookType: 'xlsx' })], { type: XLSX_MIME });
 }
 function csvBlob(aoa) {
   const q = v => { v = String(v ?? ''); return /[;"\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   return new Blob(['﻿' + aoa.map(r => r.map(q).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
 }
 const fileStamp = () => todayISO();
-async function exportXlsx() {
-  const recs = liveRecords().sort((a, b) => a.id - b.id);
-  await saveFile(`gazna-${fileStamp()}.xlsx`, xlsxBlob(exportMatrix(recs, visibleCols())));
+// what the export contains: one kind, or every kind that has records ('all'); the whole kind, whatever the list shows
+function exportParts(ty) {
+  const kinds = ty && ty !== 'all' ? [ty] : TYPES.filter(k => H.types && H.types[k]);
+  const parts = [];
+  for (const k of kinds) {
+    const recs = recordsOf(k).sort((a, b) => a.id - b.id); if (!recs.length) continue;
+    parts.push({ ty: k, name: tabName(k), aoa: withType(k, () => exportMatrix(recs, visibleCols())) });
+  }
+  const un = ty === 'all' || !ty ? recordsOf('').sort((a, b) => a.id - b.id) : [];
+  if (un.length) parts.push({ ty: '', name: t('tab_none'), aoa: withType('manuscript', () => exportMatrix(un, visibleCols())) });
+  return parts;
 }
-async function exportCsv() {
-  const recs = liveRecords().sort((a, b) => a.id - b.id);
-  await saveFile(`gazna-${fileStamp()}.csv`, csvBlob(exportMatrix(recs, visibleCols())));
+async function exportXlsx(ty) {
+  const parts = exportParts(ty); if (!parts.length) { toast(t('ie_nothing')); return; }
+  await saveFile(`gazna-${ty && ty !== 'all' ? ty + '-' : ''}${fileStamp()}.xlsx`, xlsxBlobMulti(parts));
+}
+async function exportCsv(ty) {
+  const parts = exportParts(ty); if (!parts.length) { toast(t('ie_nothing')); return; }
+  if (parts.length === 1) return void await saveFile(`gazna-${ty && ty !== 'all' ? ty + '-' : ''}${fileStamp()}.csv`, csvBlob(parts[0].aoa));
+  // several kinds in one CSV: the kind goes in the first column; each part keeps its own header row
+  const aoa = []; for (const p of parts) { aoa.push([t('col_type'), ...p.aoa[0]]); for (const r of p.aoa.slice(1)) aoa.push([p.name, ...r]); aoa.push([]); }
+  await saveFile(`gazna-${fileStamp()}.csv`, csvBlob(aoa));
 }
 async function exportColumnXlsx(colKey) {
   const c = colDef(colKey); const idc = colDef('id'), invc = colDef('inv'), tc = colDef('title');
@@ -87,7 +106,7 @@ async function exportColumnXlsx(colKey) {
 
 // ---------- backup ----------
 function backupPayload() {
-  return { kind: 'backup', created: Date.now(), device: { id: H.deviceId, kind: deviceKind() }, columns: DB.columns, colsTs: DB.colsTs, records: DB.records, reports: DB.reports, repTomb: DB.repTomb, repOrd: DB.repOrd };
+  const o = persistObj(); delete o.draft; return { kind: 'backup', created: Date.now(), device: { id: H.deviceId, kind: deviceKind() }, ...o };
 }
 async function createBackup() {
   const text = await sealFile(backupPayload(), DB._pw, H.enc);
@@ -98,7 +117,8 @@ async function createBackup() {
 }
 async function restoreBackup(payload) {
   if (!payload || payload.kind !== 'backup') throw new Error('format');
-  loadDataObj({ records: payload.records, columns: payload.columns, colsTs: payload.colsTs, draft: null, reports: payload.reports, repTomb: payload.repTomb, repOrd: payload.repOrd });
+  loadDataObj({ v: payload.v, records: payload.records, columns: payload.columns, colsTs: payload.colsTs, colsBy: payload.colsBy, colsTsBy: payload.colsTsBy, draft: null, reports: payload.reports, repTomb: payload.repTomb, repOrd: payload.repOrd });
+  syncTypes();
   scheduleSave(); await flushSave();
   return liveRecords().length;
 }
@@ -186,14 +206,25 @@ function matchHeader(h) {
 }
 const LANGS_ALL = ['ru', 'tk', 'en'];
 
+const sheetType = n => { const x = norm(n); return !x ? null : TYPE_MS.test(x) ? 'manuscript' : /(литограф|lithograph|dasbasma|das basma|chap|печат)/.test(x) ? 'printed' : /(книг|kitap|book)/.test(x) ? 'book' : null; };
 function parseWorkbook(buf) {
   const wb = XLSX.read(buf, { type: 'array', cellDates: true });
-  const ws = wb.Sheets[wb.SheetNames[0]];
-  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '', blankrows: false });
-  return rows;
+  const get = n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '', blankrows: false }).filter(r => r.some(c => cellStr(c) !== ''));
+  const named = wb.SheetNames.filter(n => sheetType(n));
+  if (wb.SheetNames.length < 2 || !named.length) return get(wb.SheetNames[0]);
+  // several sheets named after the kinds: one table, the sheet name goes into a "Kind" column; columns are matched by header
+  const head = []; const parts = [];
+  for (const n of wb.SheetNames) {
+    const rows = get(n); if (rows.length < 2) continue;
+    const h = rows[0].map(cellStr); h.forEach(x => { if (x && !head.includes(x)) head.push(x); });
+    parts.push({ h, rows: rows.slice(1), ty: sheetType(n) });
+  }
+  const out = [[...head, t('col_type')]];
+  for (const p of parts) for (const r of p.rows) out.push([...head.map(x => { const i = p.h.indexOf(x); return i < 0 ? '' : r[i]; }), p.ty ? t('type_' + p.ty) : '']);
+  return out;
 }
-const TYPE_MS = /(рукопис|golyazma|manuscript|ркп|manuskript|handschrift)/, TYPE_PR = /(печат|chap|cap |printed|print|книга|kitap|литограф|lithograph|dasbasma|das basma|tipograf)/;
-function toType(s) { const n = norm(s); if (!n) return ''; if (TYPE_MS.test(n)) return 'manuscript'; if (/^cap|printed|печат|книга|kitap|литограф|lithograph|dasbasma|das basma/.test(n) || TYPE_PR.test(n)) return 'printed'; return null; }
+const TYPE_MS = /(рукопис|golyazma|manuscript|ркп|manuskript|handschrift)/;
+function toType(s) { const n = norm(s); if (!n) return ''; if (TYPE_MS.test(n)) return 'manuscript'; if (/(литограф|lithograph|dasbasma|das basma|печат|^cap|printed|tipograf)/.test(n)) return 'printed'; if (/(книг|kitap|book|livre|buch)/.test(n)) return 'book'; return null; }
 
 function buildImportPlan(rows, fileName) {
   rows = rows.filter(r => r.some(c => cellStr(c) !== ''));
@@ -237,32 +268,46 @@ function planRowValues(plan) {
     return { vals, typeBad };
   });
 }
-function detectImportDups(plan, rv) {
-  const dups = []; const seenInv = new Map(), seenName = new Map(); let noInv = 0;
+// the kind of one import row: the file's own "Kind" cell, else the kind picked for the import
+const importTy = (x, def) => x.vals.type || def || 'manuscript';
+// why a row cannot be loaded (null = fine): manuscripts / lithographs need an inventory number, books a title
+function importSkip(x, def) {
+  const ty = importTy(x, def), v = x.vals;
+  if (H.types && !H.types[ty]) return 'off';
+  if (hasInvType(ty)) return v.inv ? null : 'noinv';
+  return v.title ? null : 'notitle';
+}
+function detectImportDups(plan, rv, defTy) {
+  const dups = []; const seenInv = new Map(), seenName = new Map(); const skipped = [];
   rv.forEach((x, i) => {
-    const v = x.vals; if (!v.inv) { noInv++; return; }
-    const ik = invKey(v.inv); const nk = v.title && norm(v.title).length >= 2 ? norm(v.title) + '|' + norm(v.author || '') : null;
+    const v = x.vals, ty = importTy(x, defTy); const why = importSkip(x, defTy); if (why) { skipped.push({ row: i, why }); return; }
+    const ik = ty + '|' + (hasInvType(ty) ? invKey(v.inv) : ''); const nk = v.title && norm(v.title).length >= 2 ? ty + '|' + norm(v.title) + '|' + norm(v.author || '') : null;
     let d = null;
     // byInv: the inventory number itself is taken, so "add" is not allowed (it would create a second record with the same number)
-    if (seenInv.has(ik)) d = { row: i, kind: 'file', other: seenInv.get(ik), byInv: true };
+    if (hasInvType(ty) && seenInv.has(ik)) d = { row: i, kind: 'file', other: seenInv.get(ik), byInv: true };
     else if (nk && seenName.has(nk)) d = { row: i, kind: 'file', other: seenName.get(nk) };
     else {
-      const ex = findByInv(v.inv); if (ex) d = { row: i, kind: 'exact', uuid: ex.uuid, id: ex.id, byInv: true };
-      else if (nk) { const en = findByName(v.title, v.author); if (en) d = { row: i, kind: 'name', uuid: en.uuid, id: en.id }; }
+      const ex = hasInvType(ty) ? findByInv(v.inv, undefined, ty) : null; if (ex) d = { row: i, kind: 'exact', uuid: ex.uuid, id: ex.id, byInv: true };
+      else if (nk) { const en = findByName(v.title, v.author, undefined, ty); if (en) d = { row: i, kind: 'name', uuid: en.uuid, id: en.id }; }
     }
-    if (d) { d.act = 'skip'; dups.push(d); } else { seenInv.set(ik, i); if (nk) seenName.set(nk, i); }
+    if (d) { d.act = 'skip'; dups.push(d); } else { if (hasInvType(ty)) seenInv.set(ik, i); if (nk) seenName.set(nk, i); }
   });
-  return { dups, noInv };
+  return { dups, skipped };
 }
-function applyImport(plan, rv, dups) {
-  const stats = { added: 0, updated: 0, skipped: 0, cols: 0 };
+function applyImport(plan, rv, dups, defTy) {
+  const stats = { added: 0, updated: 0, skipped: 0, cols: 0, by: {} };
+  const bump = (ty, k) => { const o = stats.by[ty] || (stats.by[ty] = { added: 0, updated: 0 }); o[k]++; };
+  const usedTy = [...new Set(rv.filter(x => !importSkip(x, defTy)).map(x => importTy(x, defTy)))];
   // new columns
   const newCols = [];
   for (const c of plan.cols) {
     if (c.target !== 'new' || c.kind === 'ignore') continue;
     let opts = [];
     if (c.kind === 'list') { const s = new Set(); for (const r of plan.body) { const v = cellStr(r[c.idx]); if (v) s.add(v); } opts = [...s].sort((a, b) => a.localeCompare(b)); }
-    const def = addColumn({ names: { ru: c.name, tk: c.name, en: c.name }, kind: c.kind, opts });
+    // the same new column (same key) goes into the column set of every kind the file feeds
+    const first = usedTy[0] || defTy || 'manuscript';
+    const def = withType(first, () => addColumn({ names: { ru: c.name, tk: c.name, en: c.name }, kind: c.kind, opts }));
+    for (const ty of usedTy.slice(1)) withType(ty, () => { DB.columns.push(JSON.parse(JSON.stringify(def))); });
     c.key = def.key; newCols.push(c); stats.cols++;
   }
   const dmap = new Map(dups.map(d => [d.row, d]));
@@ -272,20 +317,21 @@ function applyImport(plan, rv, dups) {
     for (const c of newCols) { const v = convertCell(c.kind, plan.body[i][c.idx]); if (v !== '' && v !== false || c.kind === 'check') vals[c.key] = v; }
     return vals;
   };
-  const created = new Map(); let nid = maxId() + 1;
+  const created = new Map(); const nids = {};
   for (let i = 0; i < rv.length; i++) {
-    const v = rv[i].vals; if (!v.inv) { stats.skipped++; continue; }
+    const v = rv[i].vals, ty = importTy(rv[i], defTy); if (importSkip(rv[i], defTy)) { stats.skipped++; continue; }
     const d = dmap.get(i);
     if (d && d.act === 'skip') { stats.skipped++; continue; }
     if (d && d.act === 'update' && d.kind !== 'file') {
       const ex = byUuid().get(d.uuid); const vals = fullVals(i); const upd = {};
       for (const k in vals) { const nv = vals[k]; if (nv === '' || nv == null) continue; if (ex[k] !== nv) upd[k] = nv; }
       if (Object.keys(upd).length) updateRecord(ex, upd);
-      stats.updated++; continue;
+      stats.updated++; bump(ty, 'updated'); continue;
     }
     // last guard: never create a second record with an inventory number that already exists (in the archive or added just now)
-    if (findByInv(v.inv)) { stats.skipped++; continue; }
-    const r = newRecord(fullVals(i), base + i, nid++); created.set(i, r); stats.added++;
+    if (hasInvType(ty) && findByInv(v.inv, undefined, ty)) { stats.skipped++; continue; }
+    if (nids[ty] === undefined) nids[ty] = maxId(ty) + 1;
+    const r = newRecord({ ...fullVals(i), type: ty }, base + i, nids[ty]++); created.set(i, r); stats.added++; bump(ty, 'added');
   }
   scheduleSave();
   return stats;
@@ -301,12 +347,12 @@ async function exportDupsXlsx(plan, rv, dups) {
 }
 
 // ---------- sync ----------
-function syncPayload() {
-  return { kind: 'sync', created: Date.now(), device: { id: H.deviceId, kind: deviceKind() }, columns: DB.columns, colsTs: DB.colsTs, records: DB.records, reports: DB.reports, repTomb: DB.repTomb, repOrd: DB.repOrd };
+function syncPayload(ty) {
+  const o = persistObj(); delete o.draft; return filterPayload({ kind: 'sync', created: Date.now(), device: { id: H.deviceId, kind: deviceKind() }, ...o }, ty);
 }
-async function createSyncFile() {
-  const name = `gazna-sync-${deviceKind()}-${fileStamp()}.json`;
-  const text = await sealFile(syncPayload(), DB._pw, H.enc);
+async function createSyncFile(ty) {
+  const name = `gazna-sync-${deviceKind()}${ty && ty !== 'all' ? '-' + ty : ''}-${fileStamp()}.json`;
+  const text = await sealFile(syncPayload(ty), DB._pw, H.enc);
   if ((await saveFile(name, new Blob([text], { type: 'application/json' }))) === false) return null;
   return name;
 }
@@ -481,20 +527,52 @@ async function lanSyncClient(addr, code) {
   const plan = planMerge(p), r = plan.identical ? { renum: 0 } : await applyMerge(plan);
   return { plan, renum: r.renum };
 }
-function planMerge(payload) {
-  if (!payload || payload.kind !== 'sync') throw new Error('format');
+// the column set of one kind inside a sync file (old files: manuscripts only)
+function payloadCols(p, ty) {
+  if (ty === 'manuscript') return { cols: p.columns || [], ts: p.colsTs || 0 };
+  const c = p.colsBy && p.colsBy[ty]; return c ? { cols: c, ts: (p.colsTsBy && p.colsTsBy[ty]) || 0 } : null;
+}
+function mergeColumnSet(rcols, rts) {
+  const lmap = new Map(DB.columns.map(c => [c.key, c]));
+  const merged = new Map();
+  for (const rc of rcols) { const lc = lmap.get(rc.key); if (!lc || (rc.mts || 0) > (lc.mts || 0)) merged.set(rc.key, JSON.parse(JSON.stringify(rc))); }
+  const useRemoteOrder = (rts || 0) > DB.colsTs;
+  const resultMap = new Map(DB.columns.map(c => [c.key, c])); for (const [k, v] of merged) resultMap.set(k, v);
+  let order = [];
+  const push = k => { if (resultMap.has(k) && !order.includes(k)) order.push(k); };
+  if (useRemoteOrder) { rcols.forEach(c => push(c.key)); DB.columns.forEach(c => push(c.key)); }
+  else { DB.columns.forEach(c => push(c.key)); rcols.forEach(c => push(c.key)); }
+  DB.columns = order.map(k => resultMap.get(k));
+  if (useRemoteOrder) DB.colsTs = rts;
+  DB.columns = DB.columns.filter(c => !(c.key === 'note' && c.b && !BUILTIN_KEYS.has('note')));
+  const ty = DB.ct;
+  for (const c of DB.columns) if (c.del) for (const r of DB.records) if (tyOf(r) === ty) delete r[c.key];
+  for (const b of BUILTIN_COLS) if (!DB.columns.find(c => c.key === b.key)) DB.columns.push({ key: b.key, b: 1, kind: b.kind, names: null, hidden: defaultHidden(b.key, ty), opts: [], mts: 0 });
+}
+// keep only one kind of a sync file ('all' = everything); reports travel only with 'all'
+function filterPayload(p, ty) {
+  if (!ty || ty === 'all') return p;
+  const q = { ...p, records: p.records.filter(r => (r.type || '') === ty), reports: undefined, repTomb: undefined };
+  q.columns = ty === 'manuscript' ? p.columns : undefined; q.colsTs = ty === 'manuscript' ? p.colsTs : 0;
+  q.colsBy = p.colsBy ? { [ty]: p.colsBy[ty] } : undefined; q.colsTsBy = p.colsTsBy ? { [ty]: p.colsTsBy[ty] } : undefined;
+  return q;
+}
+function planMerge(payload0, ty) {
+  if (!payload0 || payload0.kind !== 'sync') throw new Error('format');
+  const payload = filterPayload(payload0, ty);
+  if (ty && ty !== 'all' && payload.records.length === 0 && !payload0.records.length) { /* nothing of this kind in the file */ }
   const plan = { fromKind: payload.device?.kind, fromCount: payload.records.filter(r => !r.del && !r.purged).length, added: [], changed: [], deleted: [], merged: [], conflicts: [], ops: [], payload, colChanges: 0, rep: null };
   const L = byUuid();
   for (const rr of payload.records) {
     const lr = L.get(rr.uuid);
     if (!lr) {
       plan.ops.push({ type: 'add', rec: rr });
-      if (!rr.del && !rr.purged) plan.added.push({ id: rr.id, inv: rr.inv, title: rr.title });
+      if (!rr.del && !rr.purged) plan.added.push({ id: rr.id, inv: rr.inv, title: rr.title, ty: tyOf(rr) });
       continue;
     }
     const c = vvCmp(lr.vv, rr.vv);
     if (c === 0 || c === 1) continue;
-    const item = { uuid: rr.uuid, id: lr.id, inv: (lr.inv || rr.inv), title: (lr.title || rr.title) };
+    const item = { uuid: rr.uuid, id: lr.id, inv: (lr.inv || rr.inv), title: (lr.title || rr.title), ty: tyOf(rr) };
     if (c === -1) {
       plan.ops.push({ type: 'replace', uuid: rr.uuid, rec: rr });
       if (rr.purged || (rr.del && !lr.del)) plan.deleted.push(item);
@@ -509,14 +587,15 @@ function planMerge(payload) {
       plan.merged.push({ ...item, diffs, lines });
     }
   }
-  // columns
-  const lcols = new Map(DB.columns.map(c => [c.key, c]));
-  for (const rc of payload.columns || []) {
-    const lc = lcols.get(rc.key);
-    if (!lc) plan.colChanges++;
-    else if ((rc.mts || 0) > (lc.mts || 0)) plan.colChanges++;
+  // columns of every kind (a file from the old version has only the manuscript set)
+  for (const ty of TYPES) {
+    const rc0 = payloadCols(payload, ty); if (!rc0) continue;
+    withType(ty, () => {
+      const lcols = new Map(DB.columns.map(c => [c.key, c]));
+      for (const rc of rc0.cols) { const lc = lcols.get(rc.key); if (!lc || (rc.mts || 0) > (lc.mts || 0)) plan.colChanges++; }
+      if ((rc0.ts || 0) > DB.colsTs) plan.colChanges = Math.max(plan.colChanges, 1);
+    });
   }
-  if ((payload.colsTs || 0) > DB.colsTs) plan.colChanges = Math.max(plan.colChanges, 1);
   if (Array.isArray(payload.reports)) {
     plan.rep = mergeReports({ reports: DB.reports, tomb: DB.repTomb, ord: DB.repOrd }, { reports: payload.reports, tomb: payload.repTomb, ord: payload.repOrd });
     if (!plan.rep.changed) plan.rep = null;
@@ -544,29 +623,29 @@ async function applyMerge(plan) {
     base.vv = vvJoin(c.local.vv, c.remote.vv); base.vv[H.deviceId] = (base.vv[H.deviceId] || 0) + 1; base.ts = Date.now();
     assignInPlace(DB.records[i], base);
   }
-  // columns
-  const rcols = plan.payload.columns || [];
-  const lmap = new Map(DB.columns.map(c => [c.key, c]));
-  const merged = new Map();
-  for (const rc of rcols) {
-    const lc = lmap.get(rc.key);
-    if (!lc || (rc.mts || 0) > (lc.mts || 0)) merged.set(rc.key, JSON.parse(JSON.stringify(rc)));
-  }
-  const useRemoteOrder = (plan.payload.colsTs || 0) > DB.colsTs;
-  const resultMap = new Map(DB.columns.map(c => [c.key, c])); for (const [k, v] of merged) resultMap.set(k, v);
-  let order = [];
-  const push = k => { if (resultMap.has(k) && !order.includes(k)) order.push(k); };
-  if (useRemoteOrder) { rcols.forEach(c => push(c.key)); DB.columns.forEach(c => push(c.key)); }
-  else { DB.columns.forEach(c => push(c.key)); rcols.forEach(c => push(c.key)); }
-  DB.columns = order.map(k => resultMap.get(k));
-  if (useRemoteOrder) DB.colsTs = plan.payload.colsTs;
-  DB.columns = DB.columns.filter(c => !(c.key === 'note' && c.b && !BUILTIN_KEYS.has('note')));
-  for (const c of DB.columns) if (c.del) for (const r of DB.records) delete r[c.key];
-  for (const b of BUILTIN_COLS) if (!DB.columns.find(c => c.key === b.key)) DB.columns.push({ key: b.key, b: 1, kind: b.kind, names: null, hidden: false, opts: [], mts: 0 });
+  for (const ty of TYPES) { const rc0 = payloadCols(plan.payload, ty); if (rc0) withType(ty, () => mergeColumnSet(rc0.cols, rc0.ts)); }
+  syncTypes();
   if (plan.rep) { DB.reports = plan.rep.reports; DB.repTomb = plan.rep.tomb; DB.repOrd = plan.rep.ord; }
   DB._byUuid = null;
   renumberIds();
   let renum = 0; for (const r of DB.records) { const o = localIdsBefore.get(r.uuid); if (o !== undefined && o !== r.id) renum++; }
   scheduleSave(); await flushSave();
   return { renum };
+}
+
+// counters of one sync / import result by kind: [{ty, a, c, d}]
+function planByType(P) {
+  const m = new Map(); const g = ty => { if (!m.has(ty)) m.set(ty, { ty, a: 0, c: 0, d: 0 }); return m.get(ty); };
+  P.added.forEach(x => g(x.ty || '').a++); P.changed.concat(P.merged).forEach(x => g(x.ty || '').c++); P.deleted.forEach(x => g(x.ty || '').d++);
+  return [...m.values()].sort((x, y) => TYPES.concat('').indexOf(x.ty) - TYPES.concat('').indexOf(y.ty));
+}
+
+// the system file picker / share sheet takes the app to the background: with "lock at once" that would lock (and wipe) the open data
+// in the middle of an import or export. While an external screen is open the immediate lock waits; it ends 3 s after the app is back.
+function extBegin() { UI.ext = (UI.ext || 0) + 1; UI.extMax = Date.now() + 10 * 60000; }
+function extEnd() { setTimeout(() => { UI.ext = Math.max(0, (UI.ext || 0) - 1); }, 3000); }
+{
+  const _pick = pickFile, _save = saveFile;
+  pickFile = function (a) { extBegin(); return _pick(a).finally(extEnd); };
+  saveFile = function (n, b) { extBegin(); return _save(n, b).finally(extEnd); };
 }
