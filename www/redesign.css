@@ -324,7 +324,7 @@ html[data-anim="3"] .tr.on,html[data-anim="3"] .rp-row.drag{box-shadow:0 10px 26
 /* landscape: the compact bar scales its children; keep the absolutely placed magnifier / search box centred */
 html.land .main>.appbar.mob>.rpsb{transform:translateY(-50%) scale(.85)}
 html.land .main>.appbar.mob>.rpsbox{transform:translateY(-50%)}
-.colstabs .vtab.on{flex:1 1 0;padding:0 6px}
+.colstabs .vtab.on{flex:1 0 auto;padding:0 8px;min-width:max-content}.colstabs .vtab{white-space:nowrap}
 /* kind switch animation (see tabAnim) */
 @keyframes tabFade{from{opacity:0}to{opacity:1}}
 @keyframes tabInR{from{opacity:0;transform:translateX(28px)}to{opacity:1;transform:none}}
@@ -341,3 +341,4 @@ html.land .cardbody>.fld{flex:1 1 calc(50% - 6px)}
 html.land .cardbody>.fld:has(textarea,.scanrow){flex-basis:100%}
 /* the last row can be scrolled above the floating + button */
 @media (max-width:899px){#tw::after{content:'';display:block;height:88px;flex:none}}
+.colstabs{overflow-x:auto;scrollbar-width:none}.colstabs::-webkit-scrollbar{display:none}

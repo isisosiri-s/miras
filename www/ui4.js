@@ -303,9 +303,9 @@ function repRowDlg(f, m0) {
 // ---------- pick records from the list (tabs by kind, the selection survives tab changes) ----------
 function repPickList(R, m) {
   const q = norm(R.q || ''), ty = R.tab, out = [];
-  for (const r of liveRecords().sort((a, b) => a.id - b.id)) {
-    if (tyOf(r) !== ty) continue;
-    if (q && !(norm(r.inv || '').includes(q) || norm(r.title || '').includes(q) || norm(r.author || '').includes(q))) continue;
+  if (R._rev !== DB.rev || R._ty !== ty) { R._rev = DB.rev; R._ty = ty; R._all = liveRecords().filter(r => tyOf(r) === ty).sort((a, b) => a.id - b.id); } // sorted once per data revision, not per keystroke
+  for (const r of R._all) {
+    if (q && !searchKey(r).includes(q)) continue;
     out.push(r); if (out.length >= 80) break;
   }
   return out;
@@ -323,10 +323,14 @@ function repPickHtml(R, m) {
 function repViewPick(main, f, m) {
   const R = UI.rep.pick; const et = enabledTypes(); if (!et.includes(R.tab)) R.tab = et[0];
   const tabs = et.length > 1 ? `<div class="vtrow colstabs" id="rpTabs">${et.map(ty => `<button class="vtab${ty === R.tab ? ' on' : ''}" data-ty="${ty}" type="button"><span class="vl">${esc(tabName(ty))}</span></button>`).join('')}</div>` : '';
-  const inner = `${tabs}<div class="rp-search"><input class="inp" id="rpQ" type="search" autocomplete="off" placeholder="${esc(t('rep_search'))}" value="${esc(R.q)}"></div><div id="rpPickList">${repPickHtml(R, m)}</div>
+  const inner = `${tabs}<div class="rp-search"><input class="inp" id="rpQ" type="search" autocomplete="off" placeholder="${esc(t('rep_search'))}" value="${esc(R.q)}"></div><div id="rpPickList"></div>
     <div class="rp-bar"><button class="btn b1" id="rpPAdd">${esc(t('rep_add_btn'))} (<span id="rpPN">${R.sel.size}</span>)</button></div>`;
   repShell(main, `${f.name} · ${repMonthName(m.m)}`, inner, '', null, true);
   const upd = () => { $('#rpPN').textContent = R.sel.size; };
+  { // quick shell first, the list is built right after the first frame (sorting 5 700 records and looking up where each one sits is what used to block the open)
+    const pl = $('#rpPickList'), tok = R._tok = (R._tok || 0) + 1;
+    requestAnimationFrame(() => setTimeout(() => { if (R._tok === tok && pl.isConnected) pl.innerHTML = repPickHtml(R, m); }, 0));
+  }
   $$('#rpTabs [data-ty]', main).forEach(b => b.onclick = () => { R.tab = b.dataset.ty; R.q = ''; viewReports(main); });
   let qt; $('#rpQ').oninput = () => { clearTimeout(qt); qt = setTimeout(() => { R.q = $('#rpQ').value; $('#rpPickList').innerHTML = repPickHtml(R, m); }, 150); };
   $('#rpPickList').onclick = e => {

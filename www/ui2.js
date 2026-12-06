@@ -275,8 +275,7 @@ async function viewSettings(main) {
 function viewIE(main) {
   const et = enabledTypes(); if (!UI.ieTy || (UI.ieTy !== 'all' && !et.includes(UI.ieTy))) UI.ieTy = 'all';
   const opts = et.length > 1 ? [['all', t('ie_all')], ...et.map(k => [k, tabName(k)])] : null;
-  pageShell(main, t('ie_title'), `${opts ? kindTabs('ieTy', opts, UI.ieTy) : ''}<div class="group" style="margin-top:8px">${rowLink('iImp', t('ie_import_xlsx'))}</div>
-  <div class="grt">${t('ie_export_h')}</div><div class="group">${rowLink('iXlsx', t('ie_export_xlsx'))}${rowLink('iCsv', t('ie_export_csv'))}</div>
+  pageShell(main, t('ie_title'), `${opts ? kindTabs('ieTy', opts, UI.ieTy) : ''}<div class="group" style="margin-top:8px">${rowLink('iImp', t('ie_import_xlsx'))}${rowLink('iXlsx', t('ie_export_xlsx'))}${rowLink('iCsv', t('ie_export_csv'))}</div>
   <div class="hint">${t('ie_warn_hint')}</div>`);
   $('#iImp').onclick = () => startImport(UI.ieTy);
   $$('#ieTy [data-ty]', main).forEach(b => b.onclick = () => { UI.ieTy = b.dataset.ty; viewIE(main); });

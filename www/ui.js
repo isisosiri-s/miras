@@ -406,15 +406,16 @@ function switchTab(ty, opts = {}) {
   UI.tab = ty; ensureTab();
   const st = tabState(ty); UI.filter = st.filter; UI.colf = st.colf; UI.sort = loadSortOf(ty);
   UI.listKey = ''; UI._srch = null; UI._tcKey = '';
+  if (UI.vr) UI.vr.want = opts.top ? 0 : st.scroll || 0;
   renderTabs(); refreshList();
-  const w = $('#tw'); if (w) { w.scrollTop = opts.top ? 0 : st.scroll || 0; renderWindow(true); tabAnim(w, dir); }
+  const w = $('#tw'); if (w) tabAnim(w, dir);
 }
 // kind switch animation: level 2 fades, level 3 slides in from the side of the tab; level 1 none
 function tabAnim(w, dir) {
-  const lv = animLevel(); if (lv < 2) return;
-  w.classList.remove('tabin', 'tabinL', 'tabinR'); void w.offsetWidth;
-  w.classList.add(lv >= 3 ? (dir < 0 ? 'tabinL' : 'tabinR') : 'tabin');
-  setTimeout(() => w.classList.remove('tabin', 'tabinL', 'tabinR'), 300);
+  const lv = animLevel(); if (lv < 2 || !w.animate) return;
+  // Web Animations: no class toggling and no forced reflow to restart it
+  w.animate(lv >= 3 ? [{ opacity: 0, transform: `translateX(${dir < 0 ? -28 : 28}px)` }, { opacity: 1, transform: 'none' }] : [{ opacity: 0 }, { opacity: 1 }],
+    { duration: lv >= 3 ? 220 : 150, easing: lv >= 3 ? 'cubic-bezier(.2,.8,.2,1)' : 'ease-out' });
 }
 // matches per tab (all records of a kind, or only those that match the search text)
 function tabCounts() {
@@ -584,7 +585,9 @@ function renderWindow(force) {
   const v = UI.vr, rh = v.rh, n = list.length;
   // geometry is measured once and reused while scrolling (no layout read per frame); anything that can change it drops the cache
   let g = v.geo; if (!g) g = v.geo = { rt: rows.getBoundingClientRect().top - tw.getBoundingClientRect().top + tw.scrollTop, h: tw.clientHeight || 600 };
-  const rowsTop = g.rt, st0 = tw.scrollTop;
+  const rowsTop = g.rt;
+  let st0; if (v.pre != null && force === true) st0 = Math.max(0, Math.min(v.pre, rowsTop + n * rh - g.h)); else st0 = tw.scrollTop;
+  v.pre = null;
   const top = Math.max(0, st0 - rowsTop), h = g.h;
   const vis0 = Math.floor(top / rh), vis1 = Math.min(n, Math.ceil((top + h) / rh));
   const mg = force === 'idle' ? Math.max(VMARGIN, VBUF0 - 6) : VMARGIN; // after a fling stops, top the window up on the side that is running low
@@ -762,7 +765,9 @@ function refreshList() {
   { // measure the list geometry BEFORE the DOM is rewritten: the layout is still clean, so no forced reflow of the whole table
     const v0 = UI.vr, rw = $('#rows'), tw0 = $('#tw');
     if (v0 && !v0.geo && rw && tw0) v0.geo = { rt: rw.getBoundingClientRect().top - tw0.getBoundingClientRect().top + tw0.scrollTop, h: tw0.clientHeight || 600 };
+    if (v0 && tw0) { v0.pre = v0.want != null ? v0.want : tw0.scrollTop; } // scroll position read now, while the layout is clean (renderWindow would flush a stale layout otherwise)
   }
+  const wantTop = UI.vr ? UI.vr.want : null; if (UI.vr) UI.vr.want = null;
   const list = computeList(); const cols = tableCols();
   applyLayout(cols); renderHead(cols, ''); UI._lastRev = DB.rev; UI._lastKey = UI.listKey;
   const rows = $('#rows'), tw = $('#tw'); if (!rows) return;
@@ -773,9 +778,10 @@ function refreshList() {
     rows.style.paddingTop = rows.style.paddingBottom = '0px'; v.from = v.to = -1; tw.scrollLeft = 0;
     rows.innerHTML = `<div class="empty"><b>${tc.total ? t('list_none') : t('list_empty')}</b>${tc.total ? '' : t('list_empty_sub').replace('{fab}', '<span class="plusc">+</span>')}</div>`;
   } else renderWindow(true);
-  { const k = list.length + ':' + (list[0] && list[0].uuid); if (k !== UI._lk) { UI._lk = k; rows.classList.remove('listin'); void rows.offsetWidth; rows.classList.add('listin'); clearTimeout(UI._lkT); UI._lkT = setTimeout(() => rows.classList.remove('listin'), animLevel() >= 3 ? 800 : 320); } }
+  { const k = list.length + ':' + (list[0] && list[0].uuid); if (k !== UI._lk) { UI._lk = k; rows.classList.add('listin'); clearTimeout(UI._lkT); UI._lkT = setTimeout(() => rows.classList.remove('listin'), animLevel() >= 3 ? 800 : 320); } }
   renderTabs(); renderCounter(list, total); renderBanner(total); renderSelbar(); updateRail();
   v.geo = null;
+  if (wantTop != null) tw.scrollTop = wantTop;
 }
 function renderCounter(list, total) { // the numbers live on the filter tiles now
   renderChips(); jmpUpdate();
@@ -1088,7 +1094,7 @@ async function openCard(uuid, draftVals, silentRerender, presetType) {
   if ($('#cNext')) $('#cNext').onclick = () => saveCard(true);
   if ($('#cDel')) $('#cDel').onclick = async () => { if (await confirmDlg(t('card_del_confirm'), t('btn_delete'), true)) { const r = UI.card.rec; closeCard(true); trashRecords([r]); toast(t('toast_trashed', { n: 1 })); refreshList(); } };
   let dt; host.addEventListener('input', () => { clearTimeout(dt); dt = setTimeout(checkDups, 250); });
-  checkDups();
+  { const c0 = UI.card; setTimeout(() => { if (UI.card === c0) checkDups(); }, 120); } // duplicate scan after the card is on screen, not before the first frame
   if (!wasOpen) {
     UI.card.layer = pushLayer({ onBack: async () => confirmLeaveCard(), onClose: () => closeCardUI() });
   } else UI.card.layer = UI.cardLayerKeep;
