@@ -23,6 +23,8 @@ const repBadge = k => (k === 'printed' ? 'l' : k === 'book' ? 'b' : k === 'other
 
 function repBack() {
   const R = UI.rep;
+  const sx = $('.appbar.mob.searching #rpSX');
+  if (sx) { sx.click(); return true; } // an open search closes first, like in the main list
   if (R.sel) { if (R.selOff) R.selOff(); else R.sel = null; return true; }
   if (R.pick) { R.pick = null; renderRoute(); return true; }
   if (R.m) { R.m = null; renderRoute(); animRoute('routeback'); return true; }

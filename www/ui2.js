@@ -7,6 +7,8 @@ function pageShell(main, title, inner, right) {
 }
 const rowSwitch = (id, title, sub, on, dis) => `<button class="setrow" id="${id}"><div class="tt">${title}${sub ? `<div class="ss">${sub}</div>` : ''}</div><span class="sw ${on ? 'on' : ''} ${dis ? 'dis' : ''}"></span></button>`;
 const rowLink = (id, title, sub) => `<button class="setrow" id="${id}"><div class="tt">${title}${sub ? `<div class="ss">${sub}</div>` : ''}</div><span class="chev">${IC.chev}</span></button>`;
+// kind switcher: the same strip as in Statistics / Columns / Reports (opts = [[value, label], ...])
+const kindTabs = (id, opts, cur) => `<div class="vtrow colstabs" id="${id}">${opts.map(([v, l]) => `<button class="vtab${String(v) === String(cur) ? ' on' : ''}" data-ty="${v}" type="button"><span class="vl">${esc(l)}</span></button>`).join('')}</div>`;
 const segHtml = (id, opts, cur) => `<div class="seg" id="${id}">${opts.map(([v, l]) => `<button data-v="${v}" class="${String(cur) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
 
 // ---------- trash ----------
@@ -32,7 +34,7 @@ function viewTrash(main) {
   for (const u of [...TR.sel]) if (!items.some(r => r.uuid === u)) TR.sel.delete(u);
   const n = TR.sel.size;
   const rows = items.map(r => { const on = TR.sel.has(r.uuid); return `<div class="trrow${on ? ' sel' : ''}" data-u="${r.uuid}"><b class="cb ${on ? 'on' : ''}" data-cb="1">${on ? IC.ok(14, 'currentColor') : ''}</b>${trKindBadge(r)}<div class="nm"><b>${esc(trMain(r))}</b><span>ID ${r.id} · ${t('trash_days', { n: trashDaysLeft(r) })}</span></div>
-    <button class="sbtn" data-act="restore">${t('trash_restore')}</button><button class="ib" style="color:var(--bad)" data-act="forever" aria-label="${esc(t('trash_forever'))}">${IC.trash}</button></div>`; }).join('');
+    <div class="ta"><button class="sbtn" data-act="restore">${t('trash_restore')}</button><button class="ib" style="color:var(--bad)" data-act="forever" aria-label="${esc(t('trash_forever'))}">${IC.trash}</button></div></div>`; }).join('');
   const bar = !items.length ? '' : n
     ? `<div class="trbar"><span class="cnt">${t('sel_count', { n })}</span><button class="sbtn" id="trSelAll">${t('sel_all')}</button><button class="sbtn" id="trRestoreSel">${t('trash_restore')}</button><button class="sbtn bad" id="trForeverSel">${IC.trash} ${t('trash_forever')}</button><button class="ib" id="trNone" aria-label="${esc(t('sel_none'))}">${IC.close}</button></div>`
     : `<div class="trbar"><button class="sbtn" id="trRestoreAll">${t('trash_restore_all')}</button><button class="sbtn bad" id="purge">${IC.trash} ${t('trash_purge')}</button></div>`;
@@ -266,18 +268,18 @@ async function viewSettings(main) {
     const pin = await askNewPin(t('set_password'), true);
     if (pin) { await Auth.changePw(pin); if (H.bio) await Native.bioSave(pin); toast(t('pw_ok')); }
   };
-  $('#sCols').onclick = () => goRoute('columns'); $('#sBackup').onclick = () => goRoute('backup');
+  $('#sCols').onclick = () => goRoute('columns', 'settings'); $('#sBackup').onclick = () => goRoute('backup', 'settings');
 }
 
 // ---------- import / export ----------
 function viewIE(main) {
   const et = enabledTypes(); if (!UI.ieTy || (UI.ieTy !== 'all' && !et.includes(UI.ieTy))) UI.ieTy = 'all';
   const opts = et.length > 1 ? [['all', t('ie_all')], ...et.map(k => [k, tabName(k)])] : null;
-  pageShell(main, t('ie_title'), `<div class="group">${rowLink('iImp', t('ie_import_xlsx'))}</div>
-  <div class="grt">${t('ie_export_h')}</div>${opts ? `<div style="padding:0 12px">${segHtml('ieTy', opts, UI.ieTy).replace('margin:8px 14px', '')}</div>` : ''}<div class="group" style="margin-top:8px">${rowLink('iXlsx', t('ie_export_xlsx'))}${rowLink('iCsv', t('ie_export_csv'))}</div>
-  <div class="hint">${t('ie_warn_plain')}</div>`);
-  $('#iImp').onclick = () => startImport();
-  $$('#ieTy button', main).forEach(b => b.onclick = () => { UI.ieTy = b.dataset.v; viewIE(main); });
+  pageShell(main, t('ie_title'), `${opts ? kindTabs('ieTy', opts, UI.ieTy) : ''}<div class="group" style="margin-top:8px">${rowLink('iImp', t('ie_import_xlsx'))}</div>
+  <div class="grt">${t('ie_export_h')}</div><div class="group">${rowLink('iXlsx', t('ie_export_xlsx'))}${rowLink('iCsv', t('ie_export_csv'))}</div>
+  <div class="hint">${t('ie_warn_hint')}</div>`);
+  $('#iImp').onclick = () => startImport(UI.ieTy);
+  $$('#ieTy [data-ty]', main).forEach(b => b.onclick = () => { UI.ieTy = b.dataset.ty; viewIE(main); });
   const plain = fn => async () => { if (await confirmDlg(t('ie_warn_plain'), t('ok'))) await fn(UI.ieTy); };
   $('#iXlsx').onclick = plain(exportXlsx); $('#iCsv').onclick = plain(exportCsv);
 }
@@ -310,25 +312,26 @@ async function readFilePayload(text, kind) {
 }
 
 // ---------- Excel import ----------
-async function startImport() {
+async function startImport(fixedTy) {
   const f = await pickFile('.xlsx,.xls,.csv'); if (!f) return;
   let plan;
   try {
-    plan = await withBusy(t('imp_progress'), async () => { const p = buildImportPlan(parseWorkbook(await readBuf(f)), f.name); if (!p.empty) { UI.imp = { plan: p }; recomputeImport(); } return p; });
+    plan = await withBusy(t('imp_progress'), async () => { const p = buildImportPlan(parseWorkbook(await readBuf(f)), f.name); if (!p.empty) { UI.imp = { plan: p, fixedTy: fixedTy && fixedTy !== 'all' ? fixedTy : '' }; recomputeImport(); } return p; });
   } catch (e) { console.error(e); UI.imp = null; toast(t('file_err')); return; }
   if (plan.empty) { UI.imp = null; toast(t('imp_empty')); return; }
   // the file has kinds that are switched off: offer to switch them on (otherwise those rows are listed as skipped)
-  const off = TYPES.filter(k => !H.types[k] && UI.imp.rv.some(x => x.vals.type === k));
+  const off = UI.imp.fixedTy ? [] : TYPES.filter(k => !H.types[k] && UI.imp.rv.some(x => x.vals.type === k));
   if (off.length) {
     const yes = await ask({ title: t('imp_enable_title'), text: t('imp_enable_text', { k: off.map(tabName).join(', ') }), dismiss: false, buttons: [{ label: t('imp_enable_no'), v: false, cls: 'b2' }, { label: t('imp_enable_yes'), v: true, cls: 'b1' }] });
     if (yes) { off.forEach(k => { H.types[k] = true; }); await saveHeader(); }
     withBusy(t('imp_progress'), async () => recomputeImport());
   }
-  if (UI.route === 'import') renderRoute(); else goRoute('import');
+  if (UI.route === 'import') renderRoute(); else goRoute('import', 'ie');
 }
 function recomputeImport() {
   const I = UI.imp; I.rv = planRowValues(I.plan);
-  if (!I.ty) I.ty = enabledTypes().includes(UI.tab) ? UI.tab : enabledTypes()[0];
+  if (I.fixedTy) { I.ty = I.fixedTy; I.rv.forEach(x => { x.vals.type = I.fixedTy; x.typeBad = false; }); } // the switcher on the Import screen decides the kind of every row
+  else if (!I.ty) I.ty = enabledTypes().includes(UI.tab) ? UI.tab : enabledTypes()[0];
   const d = detectImportDups(I.plan, I.rv, I.ty); I.dups = d.dups; I.skipped = d.skipped;
   I.typeBad = I.rv.filter(x => x.typeBad).length;
 }
@@ -362,7 +365,7 @@ function viewImport(main) {
   }).join('');
   const canAdd = I.rv.length - I.skipped.length - I.dups.filter(d => d.act !== 'add').length;
   const et = enabledTypes();
-  const tySel = et.length > 1 ? `<div class="sect">${t('imp_kind')}</div><div class="hint" style="margin-top:0">${t('imp_kind_sub')}</div><div style="padding:0 12px">${segHtml('imTy', et.map(k => [k, tabName(k)]), I.ty).replace('margin:8px 14px', '')}</div>` : '';
+  const tySel = et.length > 1 && !I.fixedTy ? `<div class="sect">${t('imp_kind')}</div><div class="hint" style="margin-top:0">${t('imp_kind_sub')}</div>${kindTabs('imTy', et.map(k => [k, tabName(k)]), I.ty)}` : '';
   const whyT = w => t(w === 'noinv' ? 'imp_why_noinv' : w === 'notitle' ? 'imp_why_notitle' : 'imp_why_off');
   const skipRows = I.skipped.length ? `<div class="sect">${t('imp_skipped_h', { n: I.skipped.length })}</div><div class="group">${I.skipped.slice(0, 50).map(k => { const v = I.rv[k.row].vals; return `<div class="setrow"><div class="tt">${esc(t('imp_row', { n: k.row + 2 }))} · ${esc(v.title || v.inv || '–')}<div class="ss">${esc(whyT(k.why))}</div></div></div>`; }).join('')}</div>${I.skipped.length > 50 ? `<div class="hint">${t('ch_more', { n: I.skipped.length - 50 })}</div>` : ''}` : '';
   const newCols = p.cols.filter(c => c.target === 'new' && c.kind !== 'ignore').length;
@@ -387,7 +390,7 @@ function viewImport(main) {
     else if (v === 'keep' && c.target === 'ignore' && c.target0) { c.target = c.target0; c.target0 = null; }
     withBusy(t('imp_progress'), async () => recomputeImport()).then(() => viewImport(main));
   });
-  $$('#imTy button', main).forEach(b => b.onclick = () => { I.ty = b.dataset.v; withBusy(t('imp_progress'), async () => recomputeImport()).then(() => viewImport(main)); });
+  $$('#imTy [data-ty]', main).forEach(b => b.onclick = () => { I.ty = b.dataset.ty; withBusy(t('imp_progress'), async () => recomputeImport()).then(() => viewImport(main)); });
   $$('.acts button[data-a]', main).forEach(b => b.onclick = () => { I.dups[+b.dataset.k].act = b.dataset.a; viewImport(main); });
   const actOk = (d, a) => !(a === 'update' && d.kind === 'file') && !(a === 'add' && d.byInv);
   $$('.acts button[data-all]', main).forEach(b => b.onclick = () => { I.dups.forEach(d => { if (actOk(d, b.dataset.all)) d.act = b.dataset.all; }); viewImport(main); });
@@ -446,9 +449,9 @@ function viewSync(main) {
     if (!UI.syncTy) UI.syncTy = 'all';
     const et = enabledTypes(), tyOpts = et.length > 1 ? [['all', t('ie_all')], ...et.map(k => [k, tabName(k)])] : null;
     if (tyOpts && !tyOpts.some(o => o[0] === UI.syncTy)) UI.syncTy = 'all';
-    pageShell(main, t('sync_title'), `${tyOpts ? `<div class="hint" style="margin-bottom:0">${t('sync_kind')}</div><div style="padding:0 12px">${segHtml('syTy', tyOpts, UI.syncTy).replace('margin:8px 14px', '')}</div>` : ''}<div style="display:flex;gap:10px;padding:10px 12px 6px"><button class="btn b3" id="syCreate">${t('sync_create')}</button><button class="btn b1" id="syChoose">${t('sync_choose')}</button></div>${lanBlockHtml()}`);
+    pageShell(main, t('sync_title'), `${tyOpts ? kindTabs('syTy', tyOpts, UI.syncTy) : ''}<div style="display:flex;gap:10px;padding:10px 12px 6px"><button class="btn b3" id="syCreate">${t('sync_create')}</button><button class="btn b1" id="syChoose">${t('sync_choose')}</button></div>${lanBlockHtml()}`);
     bindLan(main);
-    $$('#syTy button', main).forEach(b => b.onclick = () => { UI.syncTy = b.dataset.v; viewSync(main); });
+    $$('#syTy [data-ty]', main).forEach(b => b.onclick = () => { UI.syncTy = b.dataset.ty; viewSync(main); });
     $('#syCreate').onclick = async () => { const n = await createSyncFile(UI.syncTy); if (n) toast(t('sync_created', { f: n }), 4000); };
     $('#syChoose').onclick = async () => {
       const f = await pickFile('.json,application/json'); if (!f) return;

@@ -21,7 +21,11 @@ let LANG = 'ru';
 function t(key, p) {
   let s = (I18N[LANG] && I18N[LANG][key]);
   if (s === undefined) s = (I18N.en[key] ?? ('[[' + key + ']]'));
-  if (p) for (const k in p) s = s.split('{' + k + '}').join(p[k]);
+  if (p) {
+    // plural forms: {n:запись|записи|записей} (3 forms: ru rules, 2 forms: one/other, 1 form: as is)
+    s = s.replace(/\{(\w+):([^}]*)\}/g, (m, k, f) => { const a = f.split('|'), n = Number(p[k]); if (a.length === 3) return a[plIdx(n)]; if (a.length === 2) return a[n === 1 ? 0 : 1]; return a[0]; });
+    for (const k in p) s = s.split('{' + k + '}').join(p[k]);
+  }
   return s;
 }
 function plIdx(n) { n = Math.abs(n); const a = n % 10, b = n % 100; if (a === 1 && b !== 11) return 0; if (a >= 2 && a <= 4 && (b < 10 || b >= 20)) return 1; return 2; }

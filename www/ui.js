@@ -29,6 +29,9 @@ const IC = {
   gear: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   trashn: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
   close: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  scanI: (sz = 22) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8.5 12.5l2.5 2.5 4.5-5"/></svg>`,
+  wrench: (sz = 22) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.1L3 17.7 6.3 21l6.3-6.3a4 4 0 0 0 5.1-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>`,
+  tag: (sz = 22) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11V4h7l10 10-7 7z"/><circle cx="7.5" cy="8.5" r="1"/></svg>`,
   edit: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>',
   // reports: same line style as the rest of the set (emoji looked different on every phone)
   folder: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>',
@@ -88,7 +91,7 @@ function ask({ title, text, html, buttons, onMount, dismiss = true, sheet = fals
     const bl = buttons || [{ label: t('ok'), v: true, cls: 'b1' }];
     const centred = center !== undefined ? !!center : (!sheet && !html && !onMount && bl.length <= 3);
     const mb = document.createElement('div'); mb.className = 'mb' + (centred ? ' center' : '');
-    const stack = bl.length >= 4 || (bl.length >= 3 && bl.some(b => String(b.label).length > 16));
+    const stack = bl.length >= 4 || (bl.length >= 3 && bl.some(b => String(b.label).length > 11));
     // order: Android puts Cancel first (left) and the confirming action right; Windows dialogs put the
     // confirming action first and Cancel / Close last. data-i keeps the original index either way.
     let order = bl.map((b, i) => i);
@@ -299,15 +302,15 @@ async function setLang(l) {
   if (draft) openCard(draft.isNew ? null : draft.uuid, draft.vals, true);
 }
 function animRoute(cls = 'routein') { const m = $('#main'); if (!m) return; m.classList.remove('routein', 'routefwd', 'routeback'); void m.offsetWidth; m.classList.add(cls); if (animLevel() >= 3) setTimeout(countUpAll, 40); }
-function goRoute(r) {
+function goRoute(r, from) {
   if (r === UI.route) return;
-  if (r === 'books') { if (UI.routeLayer) { const l = UI.routeLayer; UI.routeLayer = null; dropLayer(l); } UI.route = 'books'; renderRoute(); animRoute(); return; }
-  if (UI.card) closeCard(false).then(ok => { if (ok) goRoute(r); });
+  if (r === 'books') { UI.routeParent = null; if (UI.routeLayer) { const l = UI.routeLayer; UI.routeLayer = null; dropLayer(l); } UI.route = 'books'; renderRoute(); animRoute(); return; }
+  if (UI.card) closeCard(false).then(ok => { if (ok) goRoute(r, from); });
   else {
     if (!UI.routeLayer) {
-      UI.routeLayer = pushLayer({ onBack: () => { if (UI.route === 'reports' && repBack()) return false; UI.route = 'books'; UI.routeLayer = null; renderRoute(); return true; } });
+      UI.routeLayer = pushLayer({ onBack: () => { if (UI.route === 'reports' && repBack()) return false; if (UI.routeParent && UI.routeParent !== UI.route) { UI.route = UI.routeParent; UI.routeParent = null; renderRoute(); animRoute('routeback'); return false; } UI.route = 'books'; UI.routeLayer = null; renderRoute(); return true; } });
     }
-    UI.route = r; renderRoute(); animRoute();
+    UI.routeParent = from || null; UI.route = r; renderRoute(); animRoute();
   }
 }
 function renderRoute() {
@@ -399,11 +402,19 @@ function switchTab(ty, opts = {}) {
   const tw = $('#tw'), cur = tabState(UI.tab);
   cur.filter = UI.filter; cur.colf = UI.colf || {}; cur.scroll = tw ? tw.scrollTop : 0;
   if (UI.selMode || UI.sel.size) clearSel(false, true);
+  const dir = tabList().indexOf(ty) - tabList().indexOf(UI.tab);
   UI.tab = ty; ensureTab();
   const st = tabState(ty); UI.filter = st.filter; UI.colf = st.colf; UI.sort = loadSortOf(ty);
   UI.listKey = ''; UI._srch = null; UI._tcKey = '';
   renderTabs(); refreshList();
-  const w = $('#tw'); if (w) { w.scrollTop = opts.top ? 0 : st.scroll || 0; renderWindow(true); }
+  const w = $('#tw'); if (w) { w.scrollTop = opts.top ? 0 : st.scroll || 0; renderWindow(true); tabAnim(w, dir); }
+}
+// kind switch animation: level 2 fades, level 3 slides in from the side of the tab; level 1 none
+function tabAnim(w, dir) {
+  const lv = animLevel(); if (lv < 2) return;
+  w.classList.remove('tabin', 'tabinL', 'tabinR'); void w.offsetWidth;
+  w.classList.add(lv >= 3 ? (dir < 0 ? 'tabinL' : 'tabinR') : 'tabin');
+  setTimeout(() => w.classList.remove('tabin', 'tabinL', 'tabinR'), 300);
 }
 // matches per tab (all records of a kind, or only those that match the search text)
 function tabCounts() {
@@ -562,8 +573,9 @@ UI.sort = null; UI.colf = {};
 UI.vr = { rh: 66, from: -1, to: -1, cols: null, raf: 0 };
 // row height = font size x --row-em (4.1 on phones: two-line titles, big touch rows; denser on the Windows app)
 let RH_KEY = '', RH_VAL = 0;
+let VW = window.innerWidth, VH = window.innerHeight; window.addEventListener('resize', () => { VW = window.innerWidth; VH = window.innerHeight; }); // cached: reading them after a DOM write forces a reflow
 function rowHeightPx() { // cached: reading computed style on every list refresh forced a full style recalculation
-  const de = document.documentElement, key = (de.dataset.font || '') + '|' + (window.innerWidth >= 900 ? 1 : 0) + '|' + (window.innerHeight < 520 ? 1 : 0) + '|' + (de.classList.contains('pc') ? 1 : 0);
+  const de = document.documentElement, key = (de.dataset.font || '') + '|' + (VW >= 900 ? 1 : 0) + '|' + (VH < 520 ? 1 : 0) + '|' + (de.classList.contains('pc') ? 1 : 0);
   if (key === RH_KEY && RH_VAL) return RH_VAL;
   const cs = getComputedStyle(de); RH_VAL = Math.round(parseFloat(cs.fontSize) * (parseFloat(cs.getPropertyValue('--row-em')) || 4.1)); RH_KEY = key; return RH_VAL;
 }
@@ -620,7 +632,11 @@ function onListScroll() {
 // ---- right-hand scroll slider (touch screens): thin at rest, fat + bubble "№ N" while held; one round jump button ----
 const railOn = () => matchMedia('(pointer:coarse)').matches;
 const RAIL_TH = 52;
-function updateRail() {
+function updateRail() { // layout reads wait for the frame: after a list rewrite they would force a full reflow in the middle of the task
+  if (UI._railRaf) return;
+  UI._railRaf = requestAnimationFrame(() => { UI._railRaf = 0; updateRailNow(); });
+}
+function updateRailNow() {
   const tw = $('#tw'), r = $('#srail'), th = $('#sthumb'); if (!tw || !r) return;
   const max = tw.scrollHeight - tw.clientHeight;
   const show = railOn() && max > tw.clientHeight * 1.5;
@@ -743,14 +759,19 @@ async function colFilterDlg(c) {
 }
 function refreshList() {
   if (UI.route !== 'books') return;
+  { // measure the list geometry BEFORE the DOM is rewritten: the layout is still clean, so no forced reflow of the whole table
+    const v0 = UI.vr, rw = $('#rows'), tw0 = $('#tw');
+    if (v0 && !v0.geo && rw && tw0) v0.geo = { rt: rw.getBoundingClientRect().top - tw0.getBoundingClientRect().top + tw0.scrollTop, h: tw0.clientHeight || 600 };
+  }
   const list = computeList(); const cols = tableCols();
   applyLayout(cols); renderHead(cols, ''); UI._lastRev = DB.rev; UI._lastKey = UI.listKey;
   const rows = $('#rows'), tw = $('#tw'); if (!rows) return;
+  tw.classList.toggle('nohead', !list.length); // an empty tab has no table header (it would keep the horizontal offset of the previous tab)
   const total = counts(), tc = counts(UI.tab);
   const v = UI.vr; v.cols = cols; v.rh = rowHeightPx(); tw.style.setProperty('--rh', v.rh + 'px');
   if (!list.length) {
-    rows.style.paddingTop = rows.style.paddingBottom = '0px'; v.from = v.to = -1;
-    rows.innerHTML = `<div class="empty"><b>${tc.total ? t('list_none') : t('list_empty')}</b>${tc.total ? '' : t('list_empty_sub').replace('{fab}', '<span class="fabi"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M12 5v14M5 12h14" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg></span>')}</div>`;
+    rows.style.paddingTop = rows.style.paddingBottom = '0px'; v.from = v.to = -1; tw.scrollLeft = 0;
+    rows.innerHTML = `<div class="empty"><b>${tc.total ? t('list_none') : t('list_empty')}</b>${tc.total ? '' : t('list_empty_sub').replace('{fab}', '<span class="plusc">+</span>')}</div>`;
   } else renderWindow(true);
   { const k = list.length + ':' + (list[0] && list[0].uuid); if (k !== UI._lk) { UI._lk = k; rows.classList.remove('listin'); void rows.offsetWidth; rows.classList.add('listin'); clearTimeout(UI._lkT); UI._lkT = setTimeout(() => rows.classList.remove('listin'), animLevel() >= 3 ? 800 : 320); } }
   renderTabs(); renderCounter(list, total); renderBanner(total); renderSelbar(); updateRail();
@@ -805,7 +826,7 @@ function renderSelbar() {
   s.classList.remove('hidden');
   const rs = selRecords(), allPin = rs.length && rs.every(r => r.pin);
   s.innerHTML = `<div class="selhead"><button class="selx" id="sbX" aria-label="${esc(t('close'))}">${IC.close}</button><span class="selcnt">${t('sel_count', { n: UI.sel.size })}</span><button class="selall" id="sbAll">${t('sel_all')} (${fmtInt(computeList().length)})</button></div>
-    <div class="selact">${scanUiOn() ? `<button class="sb pri" id="sbMark">${IC.ok(22, 'currentColor')}<span>${esc(t('col_scan'))}</span></button>` : ''}${restUiOn() ? `<button class="sb" id="sbRest">${IC.ok(22, 'currentColor')}<span>${esc(t('col_rest'))}</span></button>` : ''}<button class="sb" id="sbPin">${IC.lamp(22)}<span>${allPin ? t('pin_off') : t('pin_on')}</span></button><button class="sb" id="sbChg">${IC.edit}<span>${esc(t('sel_edit'))}</span></button>${enabledTypes().length > 1 ? `<button class="sb" id="sbTy">${IC.edit}<span>${esc(t('col_type'))}</span></button>` : ''}<button class="sb del" id="sbDel">${IC.trash}<span>${t('btn_delete')}</span></button></div>`;
+    <div class="selact">${scanUiOn() ? `<button class="sb pri" id="sbMark">${IC.scanI(22)}<span>${esc(t('col_scan'))}</span></button>` : ''}${restUiOn() ? `<button class="sb" id="sbRest">${IC.wrench(22)}<span>${esc(t('col_rest'))}</span></button>` : ''}<button class="sb" id="sbPin">${IC.lamp(22)}<span>${allPin ? t('pin_off') : t('pin_on')}</span></button><button class="sb" id="sbChg">${IC.edit}<span>${esc(t('sel_edit'))}</span></button>${enabledTypes().length > 1 ? `<button class="sb" id="sbTy">${IC.tag(22)}<span>${esc(t('col_type'))}</span></button>` : ''}<button class="sb del" id="sbDel">${IC.trash}<span>${t('btn_delete')}</span></button></div>`;
   const rb = $('#sbRest'); if (rb) rb.onclick = () => { const r2 = selRecords().filter(r => !r.restored); r2.forEach(r => updateRecord(r, { restored: true })); toast(t('mass_done', { n: r2.length })); clearSel(); };
   $('#sbAll').onclick = () => { computeList().forEach(r => UI.sel.add(r.uuid)); UI.selMode = true; refreshList(); };
   $('#sbX').onclick = () => clearSel();
@@ -843,7 +864,7 @@ function fieldInputHtml(c, val, id, opt = {}) {
     const lOn = c.key === 'restored' ? t('rest_card') : (opt.label || colName(c, true)), lOff = c.key === 'restored' ? t('rest_card_off') : lOn;
     return `<button type="button" class="scanrow ${on ? 'on' : 'off'}" id="${id}" data-check="${on ? 1 : 0}"><span class="bx">${on ? IC.ok(16) : ''}</span><span class="lt" data-on="${esc(lOn)}" data-off="${esc(lOff)}">${esc(on ? lOn : lOff)}</span><span class="rt">${on ? IC.ok(22) : IC.off(22)}</span></button>`;
   }
-  if (c.kind === 'type') return `<select class="inp" id="${id}"><option value="">${esc(t('opt_none'))}</option>${['manuscript', 'printed'].map(k => `<option value="${k}" ${v === k ? 'selected' : ''}>${esc(t('type_' + k))}</option>`).join('')}</select>`;
+  if (c.kind === 'type') return `<button type="button" class="inp selbtn" id="${id}" value="${esc(v)}"><span>${esc(v ? t('type_' + v) : t('kind_unset'))}</span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>`;
   if (c.kind === 'list') return `<select class="inp" id="${id}"><option value="">${esc(t('opt_none'))}</option>${(c.opts || []).concat(v && !(c.opts || []).includes(v) ? [v] : []).map(o => `<option ${v === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>`;
   // a value that is not a valid ISO date (old import, typed elsewhere) is shown as text: a date input would show it empty and saving would erase it
   if (c.kind === 'date') return v === '' || isIsoDate(v) ? `<input class="inp" id="${id}" type="date" value="${esc(v)}">` : `<input class="inp" id="${id}" autocomplete="off" value="${esc(v)}">`;
@@ -891,7 +912,8 @@ function cardColsOf() {
   const vis = visibleCols(); const by = {}; for (const c of vis) by[c.key] = c;
   const HEAD = ['id', 'inv', 'title', 'author', 'lang', 'date', 'pages', 'loc'], TAIL = ['scanned', 'restored', 'note', 'comment']; // the kind is changed with its own button, not as a field
   const out = []; for (const k of HEAD) if (by[k]) out.push(by[k]);
-  for (const c of vis) if (!HEAD.includes(c.key) && !TAIL.includes(c.key)) out.push(c);
+  out.push(by.type || { key: 'type', kind: 'type', i18n: 'col_type' }); // the kind field is always on the card: tap it to change the kind
+  for (const c of vis) if (!HEAD.includes(c.key) && !TAIL.includes(c.key) && c.key !== 'type') out.push(c);
   for (const k of TAIL) if (by[k]) out.push(by[k]);
   return out;
 }
@@ -1038,8 +1060,7 @@ async function openCard(uuid, draftVals, silentRerender, presetType) {
   const cols = cardCols();
   const invShown = cols.some(c => c.key === 'inv');
   const idBox = `<div class="fld" style="flex:0 0 72px"><div class="lbl">${t('col_id')}</div><input class="inp ro" disabled value="${isNew ? '' : (rec.id)}"></div>`;
-  const body = (cty ? `<div class="cardty"><span class="bd ${repBadge(cty)}">${esc(t('type_' + cty))}</span>${isNew ? '' : `<button class="sbtn" id="cTyBtn" type="button">${esc(t('type_change'))}</button>`}</div>`
-    : `<div class="warn" id="noTy">${IC.warn}<span>${esc(t('card_no_type'))}</span></div><div class="cardty"><button class="sbtn pri" id="cTyBtn" type="button">${esc(t('type_set'))}</button></div>`) + cols.map(c => {
+  const body = (cty ? '' : `<div class="warn" id="noTy">${IC.warn}<span>${esc(t('card_no_type'))}</span></div>`) + cols.map(c => {
     if (c.kind === 'id') return '';
     const half = ['pages', 'lang', 'date'].includes(c.key) || (!c.b && ['number', 'date', 'list'].includes(c.kind));
     const lbl = c.kind === 'check' ? '' : `<div class="lbl">${esc(colName(c, true))}</div>`;
@@ -1057,7 +1078,7 @@ async function openCard(uuid, draftVals, silentRerender, presetType) {
   bindCheckButtons(host); bindCombos(host); bindCardReps(host);
   UI.card.init = JSON.stringify(readCard());
   if (draftVals) applyCardVals(draftVals);
-  if ($('#cTyBtn')) $('#cTyBtn').onclick = () => changeCardType();
+  if ($('#f_type', host)) $('#f_type', host).onclick = () => changeCardType();
   if ($('#cPin')) $('#cPin').onclick = () => togglePin();
   host.classList.toggle('pinned', !!(rec && rec.pin));
   $('#cBack').onclick = () => history.back();
@@ -1150,7 +1171,13 @@ async function closeCard(force) {
 }
 // change the kind of an existing record (also sets one for a record that had none): new ID in the new kind, same inventory number
 async function changeCardType() {
-  const c = UI.card; if (!c || c.isNew) return;
+  const c = UI.card; if (!c) return;
+  if (c.isNew) { // not saved yet: just pick the kind, no confirmation, the card is rebuilt for it
+    const ops = enabledTypes(); if (ops.length < 2) { toast(t('type_only_one')); return; }
+    const pick = await ask({ title: t('type_change'), sheet: true, buttons: ops.map(x => ({ label: t('type_' + x), v: x, cls: 'b1' })) });
+    if (!pick || pick === c.ty) return;
+    return openCard(null, readCard(), true, pick);
+  }
   const rec = byUuid().get(c.uuid) || c.rec; if (!rec) return;
   const cur = tyOf(rec), opts = enabledTypes().filter(x => x !== cur);
   if (!opts.length) { toast(t('type_only_one')); return; }
@@ -1169,7 +1196,7 @@ function saveCardCore() {
   const host = $('#cardhost'); const vals = readCard();
   const inv = (vals.inv || '').trim(), ty = UI.card.ty;
   const ie = $('#invErr', host), iEl = $('#f_inv', host);
-  if (!ty) { toast(t('card_no_type')); const b = $('#cTyBtn', host); if (b) b.focus(); return false; }
+  if (!ty) { toast(t('card_no_type')); const b = $('#f_type', host); if (b) b.focus(); return false; }
   if (hasInvType(ty) && iEl) {
     if (!inv) { ie.classList.remove('hidden'); ie.textContent = t('err_inv_req'); iEl.classList.add('err'); iEl.focus(); return false; }
     const ex = findByInv(inv, UI.card.uuid, ty);
