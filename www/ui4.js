@@ -200,7 +200,7 @@ function repViewMonth(main, f, m) {
   const inner = `<div class="rp-cards">${REP_KINDS.map(card).join('')}</div>
     <div class="rp-tools"><button class="btn b2" id="rpSort">${IC.sort}${esc(t('rep_sort_type'))}</button><button class="btn b2" id="rpSel">${IC.select}${esc(t('rep_select'))}</button><button class="btn b1" id="rpArc">${IC.plus.replace('width="26" height="26"', 'width="18" height="18"')}${esc(t('rep_from_archive'))}</button></div>
     <div id="rpRows">${m.rows.length ? m.rows.map(repRowHtml).join('') : `<div class="empty">${esc(t('rep_list_empty'))}</div>`}</div>
-    <div class="rp-bar hidden" id="rpSelBar"><button class="btn b2" id="rpSCancel">${esc(t('btn_cancel'))}</button><button class="btn b2" id="rpSAll"></button><button class="btn bad" id="rpSDel"></button></div>`;
+    <div class="selbar rpselbar hidden" id="rpSelBar"><div class="selhead"><button class="selx" id="rpSCancel" aria-label="${esc(t('close'))}">${IC.close}</button><span class="selcnt" id="rpSCnt"></span><button class="selall" id="rpSAll"></button></div><div class="selact"><button class="sb del" id="rpSDel">${IC.trash}<span>${esc(t('btn_delete'))}</span></button></div></div>`;
   repShell(main, `${f.name} · ${repMonthName(m.m)}`, inner, t('rep_add'), () => repRowDlg(f, m), true);
   $('#rpArc').onclick = () => { UI.rep.pick = { sel: new Set(), q: '', tab: enabledTypes().includes(UI.tab) ? UI.tab : enabledTypes()[0] }; renderRoute(); animRoute(); const p = $('.page'); if (p) p.scrollTop = 0; };
   $('#rpSort').onclick = () => { m.rows = m.rows.map((r, i) => [r, i]).sort((a, b) => REP_KINDS.indexOf(a[0].kind) - REP_KINDS.indexOf(b[0].kind) || a[1] - b[1]).map(x => x[0]); m.ordTs = Date.now(); scheduleSave(); repRerender(); };
@@ -214,8 +214,8 @@ function repViewMonth(main, f, m) {
     $('.rp-tools').classList.toggle('hidden', on);
     if (!on) return;
     $$('.rp-row', box).forEach(el => { const c = R.sel.has(el.dataset.id); el.classList.toggle('on', c); el.querySelector('.chk').classList.toggle('on', c); });
-    $('#rpSAll').textContent = R.sel.size && R.sel.size === m.rows.length ? t('rep_sel_none') : t('rep_sel_all');
-    $('#rpSDel').textContent = t('rep_del_n', { n: R.sel.size }); $('#rpSDel').disabled = !R.sel.size;
+    $('#rpSAll').textContent = R.sel.size && R.sel.size === m.rows.length ? t('rep_sel_none') : `${t('sel_all')} (${fmtInt(m.rows.length)})`;
+    $('#rpSCnt').textContent = t('sel_count', { n: R.sel.size }); $('#rpSDel').disabled = !R.sel.size;
   };
   R.selOff = () => { R.sel = null; syncSel(); };
   $('#rpSel').onclick = () => { if (!m.rows.length) return; R.sel = new Set(); syncSel(); };
@@ -323,10 +323,11 @@ function repPickHtml(R, m) {
 function repViewPick(main, f, m) {
   const R = UI.rep.pick; const et = enabledTypes(); if (!et.includes(R.tab)) R.tab = et[0];
   const tabs = et.length > 1 ? `<div class="vtrow colstabs" id="rpTabs">${et.map(ty => `<button class="vtab${ty === R.tab ? ' on' : ''}" data-ty="${ty}" type="button"><span class="vl">${esc(tabName(ty))}</span></button>`).join('')}</div>` : '';
-  const inner = `${tabs}<div class="rp-search"><input class="inp" id="rpQ" type="search" autocomplete="off" placeholder="${esc(t('rep_search'))}" value="${esc(R.q)}"></div><div id="rpPickList"></div>
-    <div class="rp-bar"><button class="btn b1" id="rpPAdd">${esc(t('rep_add_btn'))} (<span id="rpPN">${R.sel.size}</span>)</button></div>`;
+  const inner = `<div class="rp-pick">${tabs}<div class="rp-search"><input class="inp" id="rpQ" type="search" autocomplete="off" placeholder="${esc(t('rep_search'))}" value="${esc(R.q)}"></div><div id="rpPickList"></div>
+    <div class="rp-bar"><button class="btn b1" id="rpPAdd"><span id="rpPN">${esc(t('rep_add_btn'))}${R.sel.size ? ' (' + R.sel.size + ')' : ''}</span></button></div></div>`;
   repShell(main, `${f.name} · ${repMonthName(m.m)}`, inner, '', null, true);
-  const upd = () => { $('#rpPN').textContent = R.sel.size; };
+  const upd = () => { $('#rpPN').textContent = t('rep_add_btn') + (R.sel.size ? ' (' + R.sel.size + ')' : ''); $('#rpPAdd').disabled = !R.sel.size; };
+  $('#rpPAdd').disabled = !R.sel.size; { const a = document.activeElement; if (a && a.id === 'rpQ') a.blur(); }
   { // quick shell first, the list is built right after the first frame (sorting 5 700 records and looking up where each one sits is what used to block the open)
     const pl = $('#rpPickList'), tok = R._tok = (R._tok || 0) + 1;
     requestAnimationFrame(() => setTimeout(() => { if (R._tok === tok && pl.isConnected) pl.innerHTML = repPickHtml(R, m); }, 0));
