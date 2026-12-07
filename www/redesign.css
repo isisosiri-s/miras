@@ -345,7 +345,6 @@ html.land .cardbody>.fld:has(textarea,.scanrow){flex-basis:100%}
 /* 1.3.0: report selection bar like the main list, picker with a fixed bottom button */
 #rpSelBar{position:fixed;left:0;right:0;bottom:0;z-index:12;margin:0;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
 #rpRows.sel{padding-bottom:96px}
-@media (min-width:900px){#rpSelBar{position:sticky}#rpRows.sel{padding-bottom:0}}
 .page:has(.rp-pick){overflow:hidden;display:flex;flex-direction:column}
 .pagein:has(.rp-pick){width:100%;flex:1;min-height:0;display:flex;flex-direction:column;padding-bottom:0}
 .rp-pick{flex:1;min-height:0;display:flex;flex-direction:column}
@@ -356,3 +355,19 @@ html.land .cardbody>.fld:has(textarea,.scanrow){flex-basis:100%}
 [data-theme=dark] .chk.on{color:#2B2118}
 .rp-row.on .bd,.rp-pr.on .bd{background:var(--bg)}
 .colstabs .vtab{flex-shrink:0;min-width:max-content}
+/* 1.3.3 PC: back arrow in the bar, title centred, no empty band, equal kind tabs, header in one row, "Add" button instead of the round + */
+.mbup{display:none}.tbadd{display:none}
+html.pc .mbup{display:flex}
+.appbar.mob:has(.mbup) h2{left:104px!important;right:104px!important}
+.colstabs .vtab.on,.colstabs .vtab.on .vl{color:var(--chipon-text)}
+html.pc .vtrow .vtab,html.pc .vtrow .vtab.on{flex:1 1 0;padding:0 12px}
+@media (min-width:900px){
+  .mbup{display:flex}
+  .pageh{display:none!important}
+  .appbar.mob{position:relative}
+  .appbar.mob h2{position:absolute;left:60px;right:60px;top:0;bottom:0;display:flex;align-items:center;justify-content:center;text-align:center;pointer-events:none}
+  .vtrow .vtab,.vtrow .vtab.on{flex:1 1 0;padding:0 12px}
+  .tbadd{display:flex;flex:none;height:44px;padding:0 16px;gap:6px;align-items:center}
+  .fab{display:none!important}
+}
+@media (min-width:900px){.tbadd{order:20;margin-left:auto}.pagein .vtrow{width:100%}}

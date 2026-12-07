@@ -63,5 +63,6 @@ document.addEventListener('keydown', e => {
   }
   else if (code === 'Escape' && UI.route === 'reports' && UI.rep.sel && !$('.modal') && !typing) { e.preventDefault(); history.back(); }
   else if (code === 'Escape' && UI.card && (!typing || inCard)) { e.preventDefault(); closeCard(false); }
+  else if ((code === 'Escape' || (e.altKey && !ctrl && code === 'ArrowLeft')) && !typing && !UI.card && UI.route !== 'books') { e.preventDefault(); history.back(); } // PC: one step back on any inner screen
   else if (code === 'Slash' && !e.shiftKey && !typing && !ctrl && !e.altKey) { e.preventDefault(); toSearch(false); }
 });

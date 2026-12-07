@@ -319,10 +319,11 @@ function renderRoute() {
   UI.selMode = UI.selMode && UI.route === 'books';
   (views[UI.route] || viewBooks)(main);
 }
-function mobBar(title) { // every screen but the list: burger (opens the menu) + title
-  return `<div class="appbar mob back"><button class="ib" id="mbBack" aria-label="${esc(t('menu_btn'))}">${IC.menu}</button><h2>${esc(title)}</h2></div>`;
+function mobBar(title, _x, up) { // every screen but the list: burger (opens the menu) + title; PC adds a back arrow on nested screens
+  return `<div class="appbar mob back"><button class="ib" id="mbBack" aria-label="${esc(t('menu_btn'))}">${IC.menu}</button>${up ? `<button class="ib mbup" id="mbUp" aria-label="${esc(t('close'))}">${IC.back}</button>` : ''}<h2>${esc(title)}</h2></div>`;
 }
 function bindMobBar() {
+  const u = $('#mbUp'); if (u) u.onclick = () => history.back();
   const b = $('#mbBack'); if (b) b.onclick = () => openMenu();
   const m = $('#mbMenu'); if (m) m.onclick = () => openMenu();
 }
@@ -465,7 +466,7 @@ function viewBooks(main) {
   main.innerHTML = `<div class="toolbar"><div class="trow">
     <button class="ib tbmenu" id="mbMenu" aria-label="${esc(t('menu_btn'))}">${IC.menu}</button>
     <div class="search">${IC.search}<input id="q" type="search" placeholder="${esc(t('search_ph'))}" value="${esc(UI.q)}" autocomplete="off"><span class="fchip hidden" id="fchip"><button id="fchipB" type="button"></button><button id="fchipX" type="button" aria-label="${esc(t('flt_reset'))}">${IC.close}</button></span></div>
-    <button class="ib tbbtn" id="tbRec" aria-label="${esc(t('f_recent'))}">${IC.recent}</button><button class="ib tbbtn tbpin hidden" id="tbPin" aria-label="${esc(t('f_pinned'))}">${IC.lamp(22)}</button></div>
+    <button class="ib tbbtn" id="tbRec" aria-label="${esc(t('f_recent'))}">${IC.recent}</button><button class="sbtn pri tbadd" id="tbAdd">${IC.plus.replace('width="26" height="26"', 'width="18" height="18"')}${esc(t('btn_new'))}</button><button class="ib tbbtn tbpin hidden" id="tbPin" aria-label="${esc(t('f_pinned'))}">${IC.lamp(22)}</button></div>
     <div class="tiles" id="chips"></div></div>
   <div class="vtabs hidden" id="vtabs"></div><div id="banner"></div><div class="counter hidden" id="counter"></div>
   <div class="selbar hidden" id="selbar"></div>
@@ -476,7 +477,7 @@ function viewBooks(main) {
   bindMobBar();
   const q = $('#q');
   let qt; q.oninput = () => { clearTimeout(qt); qt = setTimeout(() => { UI.q = q.value; refreshList(); renderTabs(); const w = $('#tw'); if (w) w.scrollTop = 0; }, 120); };
-  $('#fab').onclick = () => addRecord();
+  $('#fab').onclick = () => addRecord(); { const ta = $('#tbAdd'); if (ta) ta.onclick = () => addRecord(); }
   ensureTab(); renderTabs(); renderChips();
   $('#tbRec').onclick = () => { UI.filter = UI.filter === 'recent' ? 'all' : 'recent'; renderChips(); refreshList(); const w = $('#tw'); if (w) w.scrollTop = 0; };
   $('#tbPin').onclick = () => { UI.filter = UI.filter === 'pin' ? 'all' : 'pin'; renderChips(); refreshList(); const w = $('#tw'); if (w) w.scrollTop = 0; };

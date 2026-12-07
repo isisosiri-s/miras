@@ -1,8 +1,9 @@
 'use strict';
 /* Gazna UI part 2: trash, columns, settings, import/export, Excel import, sync */
 
+function pageDeep() { if (UI._pgUp != null) { const v = UI._pgUp; UI._pgUp = null; return v; } return !!UI.routeParent; } // screens opened from another screen: PC has no back gesture
 function pageShell(main, title, inner, right) {
-  main.innerHTML = `${mobBar(title, true)}<div class="pageh"><h2>${esc(title)}</h2>${right || ''}</div><div class="page"><div class="pagein" id="pg">${inner}</div></div>`;
+  main.innerHTML = `${mobBar(title, true, pageDeep())}<div class="pageh"><h2>${esc(title)}</h2>${right || ''}</div><div class="page"><div class="pagein" id="pg">${inner}</div></div>`;
   bindMobBar();
 }
 const rowSwitch = (id, title, sub, on, dis) => `<button class="setrow" id="${id}"><div class="tt">${title}${sub ? `<div class="ss">${sub}</div>` : ''}</div><span class="sw ${on ? 'on' : ''} ${dis ? 'dis' : ''}"></span></button>`;

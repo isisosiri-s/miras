@@ -92,13 +92,12 @@ function viewReports(main) {
   return repViewMonth(main, f, m);
 }
 function repShell(main, title, inner, addLabel, onAdd, up) {
-  const right = `${up ? `<button class="sbtn only-wide" id="rpUp" aria-label="${esc(t('close'))}">${IC.back}</button>` : ''}${onAdd ? `<button class="sbtn pri only-wide" id="rpAddW">${IC.plus.replace('width="26" height="26"', 'width="18" height="18"')}${esc(addLabel)}</button>` : ''}`;
-  pageShell(main, title, inner, right);
+  const right = `${onAdd ? `<button class="sbtn pri only-wide" id="rpAddW">${IC.plus.replace('width="26" height="26"', 'width="18" height="18"')}${esc(addLabel)}</button>` : ''}`;
+  UI._pgUp = !!up; pageShell(main, title, inner, right);
   if (onAdd) {
     main.insertAdjacentHTML('beforeend', `<button class="fab only-narrow" id="rpFab" aria-label="${esc(addLabel)}">${IC.plus}</button>`);
     $('#rpFab').onclick = onAdd; $('#rpAddW').onclick = onAdd;
   }
-  if (up) $('#rpUp').onclick = () => history.back();
 }
 function repEnter(patch) { Object.assign(UI.rep, patch); renderRoute(); animRoute('routefwd'); const p = $('.page'); if (p) p.scrollTop = 0; }
 
