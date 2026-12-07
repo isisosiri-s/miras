@@ -343,9 +343,9 @@ html.land .cardbody>.fld:has(textarea,.scanrow){flex-basis:100%}
 @media (max-width:899px){#tw::after{content:'';display:block;height:88px;flex:none}}
 .colstabs{overflow-x:auto;scrollbar-width:none}.colstabs::-webkit-scrollbar{display:none}
 /* 1.3.0: report selection bar like the main list, picker with a fixed bottom button */
-.rpselbar{position:sticky;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--border);padding-bottom:env(safe-area-inset-bottom)}
-.rpselbar .selact{position:static;border:0;bottom:auto;padding:6px 12px 10px}
-.rpselbar .selall{white-space:nowrap}
+#rpSelBar{position:fixed;left:0;right:0;bottom:0;z-index:12;margin:0;padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+#rpRows.sel{padding-bottom:96px}
+@media (min-width:900px){#rpSelBar{position:sticky}#rpRows.sel{padding-bottom:0}}
 .page:has(.rp-pick){overflow:hidden;display:flex;flex-direction:column}
 .pagein:has(.rp-pick){width:100%;flex:1;min-height:0;display:flex;flex-direction:column;padding-bottom:0}
 .rp-pick{flex:1;min-height:0;display:flex;flex-direction:column}
