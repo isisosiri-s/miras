@@ -33,7 +33,7 @@ Object.assign(IC, {
 // ---- burger menu: a drawer from the left (opens only by tapping ☰: no edge swipe, it would fight Android's back gesture) ----
 async function openMenu(warm) {
   if ($('.drawer')) return;
-  const items = [['books', 'nav_books', 'all'], ...(H.repOn !== false ? [['reports', 'nav_reports', 'report']] : []), ['stats', 'nav_stats', 'stats'], ['ie', 'nav_import', 'imp'], ['sync', 'nav_sync', 'sync'], ['trash', 'nav_trash', 'trashn'], ['settings', 'nav_settings', 'gear']];
+  const items = [['books', 'nav_books', 'all'], ...(H.repOn !== false ? [['reports', 'nav_reports', 'report']] : []), ['stats', 'nav_stats', 'stats'], ['ie', 'nav_import', 'imp'], ['trash', 'nav_trash', 'trashn'], ['settings', 'nav_settings', 'gear']];
   const wrap = document.createElement('div'); wrap.className = 'drawerwrap';
   wrap.innerHTML = `<div class="dscrim"></div><aside class="drawer" role="dialog" aria-label="${esc(t('menu_btn'))}">
     <div class="dhead"><img src="icon.svg" alt="" width="44" height="44"><b>Gazna</b><button class="themebtn" id="dTheme" aria-label="${esc(t('theme_switch'))}">${H.theme === 'dark' ? IC.sun : IC.moon}</button></div>
@@ -96,7 +96,7 @@ async function colFilterList() {
   window.loadSavedUi = function () {
     try {
       const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (!o || Date.now() - (o.ts || 0) > 7 * 86400000) return null;
-      if (!['books', 'stats', 'reports', 'trash', 'columns', 'settings', 'ie', 'backup', 'sync'].includes(o.route)) o.route = 'books';
+      if (!['books', 'stats', 'reports', 'trash', 'columns', 'settings', 'ie', 'backup'].includes(o.route)) o.route = 'books';
       if (!['all', 'scanned', 'not', 'rest', 'notrest', 'recent', 'pin'].includes(o.filter)) o.filter = 'all';
       if (o.filter === 'scanned' || o.filter === 'not') { if (H.scan === false || H.scanUi === false) o.filter = 'all'; }
       if ((o.filter === 'rest' || o.filter === 'notrest') && !(H.rest && H.restUi)) o.filter = 'all';
@@ -214,7 +214,7 @@ window.Bench = (() => {
     S('Новая запись: открыть и закрыть', async () => { addRecord(); await sleep(700); await closeCard(true); await sleep(400); });
     S('Окно: диалог', async () => { const p = ask({ title: 'Проверка', text: 'Диалог', buttons: [{ label: 'OK', v: true, cls: 'b1' }] }); await sleep(450); const b = document.querySelector('.mb .btn'); if (b) b.click(); await p; await sleep(300); });
     S('Окно: уведомление', async () => { toast('Проверка уведомления', 900); await sleep(1100); });
-    for (const r of ['stats', 'trash', 'columns', 'settings', 'ie', 'backup', 'sync']) S('Экран: ' + r, async () => { goRoute(r); await sleep(450); }, 150);
+    for (const r of ['stats', 'trash', 'columns', 'settings', 'ie', 'backup']) S('Экран: ' + r, async () => { goRoute(r); await sleep(450); }, 150);
     S('Настройки: переключатель «Отчёты»', async () => { goRoute('settings'); await sleep(450); const b = $('#sRep'); if (b) { b.click(); await sleep(400); const b2 = $('#sRep'); if (b2) b2.click(); await sleep(400); } }, 150);
     S('Настройки: размер шрифта', async () => { const f0 = H.font; const b = $('#sFont button[data-v="l"]'); if (b) { b.click(); await sleep(500); const b2 = $('#sFont button[data-v="' + f0 + '"]'); if (b2) b2.click(); await sleep(500); } }, 200);
     S('Настройки: анимации', async () => { const b = $('#sAnim button[data-v="1"]'), b0 = $('#sAnim button[data-v="' + origAnim + '"]'); if (b) { b.click(); await sleep(400); } const bb = $('#sAnim button[data-v="' + (origAnim || animLevel()) + '"]'); if (bb) { bb.click(); await sleep(400); } }, 150);
