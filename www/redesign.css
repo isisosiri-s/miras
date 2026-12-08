@@ -371,3 +371,6 @@ html.pc .vtrow .vtab,html.pc .vtrow .vtab.on{flex:1 1 0;padding:0 12px}
   .fab{display:none!important}
 }
 @media (min-width:900px){.tbadd{order:20;margin-left:auto}.pagein .vtrow{width:100%}}
+/* 1.3.5 main list tabs use the same container as Columns / Reports / Statistics (scrolls sideways, active tab never glued to the edge); the container margin comes from .vtabs */
+.vtabs .colstabs{margin:0}
+.vtabs .vtab .vn{flex:none}

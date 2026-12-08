@@ -433,8 +433,9 @@ function renderTabs() {
   let hint = '';
   if (hasQ && !n[UI.tab]) { const o = l.find(x => x !== UI.tab && n[x]); if (o !== undefined) hint = `<button class="vhint" data-ty="${o}" type="button">${esc(t('found_in', { n: n[o], tab: tabName(o) }))}</button>`; }
   el.className = 'vtabs';
-  el.innerHTML = `<div class="vtrow">${l.map(ty => `<button class="vtab${ty === UI.tab ? ' on' : ''}" data-ty="${ty}" type="button"><span class="vl">${esc(tabName(ty))}</span><b class="vn">${fmtInt(n[ty] || 0)}</b></button>`).join('')}</div>${hint}`;
+  el.innerHTML = `<div class="vtrow colstabs">${l.map(ty => `<button class="vtab${ty === UI.tab ? ' on' : ''}" data-ty="${ty}" type="button"><span class="vl">${esc(tabName(ty))}</span><b class="vn">${fmtInt(n[ty] || 0)}</b></button>`).join('')}</div>${hint}`;
   $$('[data-ty]', el).forEach(b => b.onclick = () => switchTab(b.dataset.ty, { top: true }));
+  { const row = el.querySelector('.vtrow'), on = row && row.querySelector('.vtab.on'); if (on && row.scrollWidth > row.clientWidth) row.scrollLeft = Math.max(0, on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2); } // a narrow screen: the row scrolls, keep the open tab in view
 }
 function computeList() {
   const cf = UI.colf || {};
@@ -609,7 +610,6 @@ function flipHdr(p) { if (animLevel() < 2) return; p.classList.remove('hdrflip')
 const LAND_SHORT = '(max-height:520px),(max-height:660px) and (max-width:899px)';
 function onListScroll() {
   const v = UI.vr; if (v.raf || v.drag) return; // while the slider is held it draws the rows itself
-  window.Diag && Diag.mark('scroll');
   v.raf = requestAnimationFrame(now => {
     const tw0 = $('#tw');
     if (tw0) {
@@ -669,7 +669,7 @@ function bindRail() {
     const now = performance.now();
     if (i === lastI) return;
     if (now < nextR) { clearTimeout(tTrail); tTrail = setTimeout(() => { if (ty !== null && !raf) raf = requestAnimationFrame(frame); }, nextR - now); return; }
-    lastI = i; window.Diag && Diag.mark('rail');
+    lastI = i;
     tw.scrollTop = k * maxS; renderWindow(false);
     nextR = now + Math.max(80, (performance.now() - now) * 1.5);
   };
@@ -683,7 +683,6 @@ function bindRail() {
     // top the row window up in small steps instead of one big rebuild (one 180 ms frame on a weak phone)
     upT.forEach(clearTimeout); upT = [6, 8].map((n, i) => setTimeout(() => { if (UI.vr.drag) return; VBUF = n; VMARGIN = Math.max(1, Math.round(n / 3)); renderWindow('idle'); }, 120 + i * 140));
   }; r.addEventListener('pointerup', up); r.addEventListener('pointercancel', up);
-  UI.railBench = { down: y => { r.classList.add('on'); UI.vr.drag = true; lastI = -1; rb0 = null; nextR = 0; VBUF = 2; VMARGIN = 1; go({ clientY: y }); }, move: y => go({ clientY: y }), up }; // used by the built-in smoothness test (synthetic pointers cannot be captured)
   const jb = $('#jmpbtn');
   if (jb) jb.onclick = () => { const mx = tw.scrollHeight - tw.clientHeight; tw.scrollTop = jb.dataset.dir === 'up' ? 0 : mx; jb.classList.remove('on'); };
   window.addEventListener('resize', updateRail);
@@ -1050,7 +1049,6 @@ function bindCombo(root, key) {
 }
 const bindCombos = root => ['loc', 'lang', 'author'].forEach(k => bindCombo(root, k));
 async function openCard(uuid, draftVals, silentRerender, presetType) {
-  window.Diag && Diag.mark('card');
   if (UI.card && !silentRerender) {
     if (UI.card.uuid === uuid && !!uuid) return;
     const ok = await confirmLeaveCard(); if (!ok) return;
@@ -1263,9 +1261,8 @@ async function doLock() {
   // the search text and the selection are not kept; the place in every kind, the filters and the screen are
   UI.lockState = { route: UI.route, tab: UI.tab, tabs, q: '', filter: UI.filter, colf: Object.assign({}, UI.colf || {}), rep: UI.rep ? Object.assign({}, UI.rep, { sel: null, selOff: null, pick: null, gq: '' }) : null, scroll: tw ? tw.scrollTop : 0 };
   await Auth.lockNow();
-  // everything that could show data goes away: drawer, dialogs, the smoothness test window
-  document.querySelectorAll('.drawerwrap,.mb,#benchShield,.benchpill,.benchres').forEach(e => e.remove());
-  if (window.Bench && Bench.abort) try { Bench.abort(); } catch (_) { }
+  // everything that could show data goes away: drawer, dialogs
+  document.querySelectorAll('.drawerwrap,.mb').forEach(e => e.remove());
   UI.card = null; UI.sel.clear(); UI.selMode = false; UI.route = 'books'; UI.q = ''; UI.filter = 'all'; UI.colf = {}; UI.listKey = ''; UI.layers = []; UI.routeLayer = null; UI.tabs = {}; UI.imp = null;
   if (UI.rep) { UI.rep.sel = null; UI.rep.selOff = null; UI.rep.pick = null; UI.rep.gq = ''; }
   TR.sel.clear();
