@@ -3,7 +3,6 @@
 
 const IC = {
   back: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
-  sync: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 21v-5h5"/></svg>',
   menu: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>',
   search: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8a7a66" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
   // default colours follow the theme (--ok / --bad) instead of fixed hex values
@@ -52,7 +51,7 @@ function logoSvg(sz) {
 
 const UI = {
   route: 'books', card: null, sel: new Set(), selMode: false, q: '', filter: 'all', shown: 150,
-  list: [], listKey: '', layers: [], ignorePop: 0, imp: null, sync: null, routeLayer: null, wide: false,
+  list: [], listKey: '', layers: [], ignorePop: 0, imp: null, routeLayer: null, wide: false,
   tab: null, tabs: {}, // open kind tab and the filter / sort / place each tab remembers
 };
 const appEl = () => $('#app');
@@ -284,7 +283,7 @@ function showSetup() {
 }
 
 // ---------- shell ----------
-const NAV = [['books', 'nav_books', 'book'], ['stats', 'nav_stats', 'stats'], ['reports', 'nav_reports', 'report'], ['trash', 'nav_trash', 'trashn'], ['columns', 'nav_columns', 'cols'], ['ie', 'nav_import', 'imp'], ['backup', 'nav_backup', 'backup'], ['sync', 'nav_sync', 'sync'], ['settings', 'nav_settings', 'gear']];
+const NAV = [['books', 'nav_books', 'book'], ['stats', 'nav_stats', 'stats'], ['reports', 'nav_reports', 'report'], ['trash', 'nav_trash', 'trashn'], ['columns', 'nav_columns', 'cols'], ['ie', 'nav_import', 'imp'], ['backup', 'nav_backup', 'backup'], ['settings', 'nav_settings', 'gear']];
 function mountShell() {
   UI.route = 'books'; UI.routeLayer = null; UI.card = null;
   ensureTab(); UI.sort = loadSortOf(UI.tab);
@@ -315,7 +314,7 @@ function goRoute(r, from) {
 }
 function renderRoute() {
   const main = $('#main'); if (!main) return;
-  const views = { books: viewBooks, stats: viewStats, reports: viewReports, trash: viewTrash, columns: viewColumns, settings: viewSettings, ie: viewIE, backup: viewBackup, sync: viewSync, import: viewImport };
+  const views = { books: viewBooks, stats: viewStats, reports: viewReports, trash: viewTrash, columns: viewColumns, settings: viewSettings, ie: viewIE, backup: viewBackup, import: viewImport };
   UI.selMode = UI.selMode && UI.route === 'books';
   (views[UI.route] || viewBooks)(main);
 }
@@ -1266,7 +1265,7 @@ async function doLock() {
   // everything that could show data goes away: drawer, dialogs, the smoothness test window
   document.querySelectorAll('.drawerwrap,.mb,#benchShield,.benchpill,.benchres').forEach(e => e.remove());
   if (window.Bench && Bench.abort) try { Bench.abort(); } catch (_) { }
-  UI.card = null; UI.sel.clear(); UI.selMode = false; UI.route = 'books'; UI.q = ''; UI.filter = 'all'; UI.colf = {}; UI.listKey = ''; UI.layers = []; UI.routeLayer = null; UI.tabs = {}; UI.sync = null; UI.imp = null;
+  UI.card = null; UI.sel.clear(); UI.selMode = false; UI.route = 'books'; UI.q = ''; UI.filter = 'all'; UI.colf = {}; UI.listKey = ''; UI.layers = []; UI.routeLayer = null; UI.tabs = {}; UI.imp = null;
   if (UI.rep) { UI.rep.sel = null; UI.rep.selOff = null; UI.rep.pick = null; UI.rep.gq = ''; }
   TR.sel.clear();
   showLock();

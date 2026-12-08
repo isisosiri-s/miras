@@ -520,26 +520,3 @@ function cellText(c, r) {
 const KINDS = ['text', 'number', 'check', 'list', 'date'];
 const KIND_LABEL = { text: 'type_text', number: 'type_number', check: 'type_check', list: 'type_list', date: 'type_date' };
 
-// ---------- sync / merge helpers (version vectors) ----------
-function vvCmp(a, b) {
-  a = a || {}; b = b || {};
-  let aGE = true, bGE = true;
-  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
-    const x = a[k] || 0, y = b[k] || 0;
-    if (x < y) aGE = false; if (y < x) bGE = false;
-  }
-  if (aGE && bGE) return 0;   // equal
-  if (aGE) return 1;          // a dominates
-  if (bGE) return -1;         // b dominates
-  return 2;                   // concurrent
-}
-function vvJoin(a, b) { const o = { ...(a || {}) }; for (const k in (b || {})) o[k] = Math.max(o[k] || 0, b[k]); return o; }
-function renumberIds() {
-  let changed = 0;
-  for (const ty of ['', ...TYPES]) {
-    const sorted = DB.records.filter(r => tyOf(r) === ty).sort((x, y) => (x.created - y.created) || (x.uuid < y.uuid ? -1 : 1));
-    let i = 1;
-    for (const r of sorted) { if (r.id !== i && r.id != null) changed++; r.id = i++; }
-  }
-  DB._byUuid = null; return changed;
-}
