@@ -77,3 +77,15 @@ async function boot() {
   hideSplash();
 }
 boot();
+
+// 1.3.7: every kind-tab row (columns, import/export, statistics, reports, pick-from-list) opens scrolled so the active tab is fully visible
+(() => {
+  const reveal = row => {
+    const on = row.querySelector('.vtab.on'); if (!on) return;
+    if (row.scrollWidth > row.clientWidth + 1) row.scrollLeft = Math.max(0, on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2);
+    row.dataset.rv = '1';
+  };
+  let q = 0;
+  const run = () => { q = 0; document.querySelectorAll('.colstabs:not([data-rv])').forEach(reveal); };
+  new MutationObserver(() => { if (!q) q = requestAnimationFrame(run); }).observe(document.documentElement, { childList: true, subtree: true });
+})();
