@@ -20,7 +20,7 @@ async function afterUnlock() {
   if (ls) {
     UI.q = ls.q || ''; UI.filter = ls.filter; UI.colf = ls.colf || {}; if (ls.rep) Object.assign(UI.rep, ls.rep);
     // every kind keeps its own place and filter; the list is built straight at the saved place (no jump from the top)
-    if (ls.tabs) for (const k in ls.tabs) { const st = tabState(k === 'null' ? '' : k); st.filter = ls.tabs[k].filter || 'all'; st.scroll = ls.tabs[k].scroll || 0; }
+    if (ls.tabs) for (const k in ls.tabs) { const st = tabState(k === 'null' ? '' : k); st.filter = ls.tabs[k].filter || 'all'; st.scroll = ls.tabs[k].scroll || 0; st.sq = UI.q; }
     if (ls.tab != null) UI.tab = ls.tab;
     ensureTab(); const st = tabState(UI.tab); UI.filter = ls.route === 'books' ? (ls.filter || st.filter) : st.filter; UI.pendingScroll = ls.tabs && ls.tabs[UI.tab] ? ls.tabs[UI.tab].scroll : ls.scroll;
   }

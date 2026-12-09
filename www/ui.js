@@ -307,13 +307,19 @@ function goRoute(r, from) {
   if (UI.card) closeCard(false).then(ok => { if (ok) goRoute(r, from); });
   else {
     if (!UI.routeLayer) {
-      UI.routeLayer = pushLayer({ onBack: () => { if (UI.route === 'reports' && repBack()) return false; if (UI.routeParent && UI.routeParent !== UI.route) { UI.route = UI.routeParent; UI.routeParent = null; renderRoute(); animRoute('routeback'); return false; } UI.route = 'books'; UI.routeLayer = null; renderRoute(); return true; } });
+      UI.routeLayer = pushLayer({ onBack: () => { if (UI.route === 'reports' && repBack()) return false; if (UI.routeParent && UI.routeParent !== UI.route) { const par = UI.routeParent; UI.route = par; UI.routeParent = null; renderRoute(); animRoute('routeback'); const pg = $('.page'), ps = UI._pgScroll && UI._pgScroll[par]; if (pg && ps) pg.scrollTop = ps; return false; } UI.route = 'books'; UI.routeLayer = null; renderRoute(); return true; } });
     }
-    UI.routeParent = from || null; UI.route = r; renderRoute(); animRoute();
+    if (from) { const pg = $('.page'); (UI._pgScroll = UI._pgScroll || {})[from] = pg ? pg.scrollTop : 0; } // the screen we came from keeps its place for the way back
+    UI.routeParent = from || null; UI.route = r; renderRoute(); animRoute(from ? 'routefwd' : 'routein');
   }
 }
 function renderRoute() {
   const main = $('#main'); if (!main) return;
+  { // the list is rebuilt when the person comes back from another screen: remember its place when it goes away and put it back when it returns
+    const tw0 = $('#tw');
+    if (tw0) { const cur = tabState(UI.tab); cur.scroll = tw0.scrollTop; cur.sq = UI.q; if (UI.route !== 'books') UI._fromList = true; }
+    if (UI.route === 'books' && UI._fromList) { UI._fromList = false; const cur = tabState(UI.tab); if (!UI.pendingScroll) UI.pendingScroll = cur.sq === UI.q ? (cur.scroll || 0) : 0; }
+  }
   const views = { books: viewBooks, stats: viewStats, reports: viewReports, trash: viewTrash, columns: viewColumns, settings: viewSettings, ie: viewIE, backup: viewBackup, import: viewImport };
   UI.selMode = UI.selMode && UI.route === 'books';
   (views[UI.route] || viewBooks)(main);
@@ -400,13 +406,13 @@ function ensureFilter() {
 function switchTab(ty, opts = {}) {
   if (ty === UI.tab) return;
   const tw = $('#tw'), cur = tabState(UI.tab);
-  cur.filter = UI.filter; cur.colf = UI.colf || {}; cur.scroll = tw ? tw.scrollTop : 0;
+  cur.filter = UI.filter; cur.colf = UI.colf || {}; cur.scroll = tw ? tw.scrollTop : 0; cur.sq = UI.q;
   if (UI.selMode || UI.sel.size) clearSel(false, true);
   const dir = tabList().indexOf(ty) - tabList().indexOf(UI.tab);
   UI.tab = ty; ensureTab();
   const st = tabState(ty); UI.filter = st.filter; UI.colf = st.colf; UI.sort = loadSortOf(ty);
   UI.listKey = ''; UI._srch = null; UI._tcKey = '';
-  if (UI.vr) UI.vr.want = opts.top ? 0 : st.scroll || 0;
+  if (UI.vr) UI.vr.want = opts.top ? 0 : (st.sq === UI.q ? st.scroll || 0 : 0); // every kind keeps its own place (only while the search text is the same as when it was left)
   renderTabs(); refreshList();
   const w = $('#tw'); if (w) tabAnim(w, dir);
 }
@@ -434,7 +440,7 @@ function renderTabs() {
   if (hasQ && !n[UI.tab]) { const o = l.find(x => x !== UI.tab && n[x]); if (o !== undefined) hint = `<button class="vhint" data-ty="${o}" type="button">${esc(t('found_in', { n: n[o], tab: tabName(o) }))}</button>`; }
   el.className = 'vtabs';
   el.innerHTML = `<div class="vtrow colstabs">${l.map(ty => `<button class="vtab${ty === UI.tab ? ' on' : ''}" data-ty="${ty}" type="button"><span class="vl">${esc(tabName(ty))}</span><b class="vn">${fmtInt(n[ty] || 0)}</b></button>`).join('')}</div>${hint}`;
-  $$('[data-ty]', el).forEach(b => b.onclick = () => switchTab(b.dataset.ty, { top: true }));
+  $$('[data-ty]', el).forEach(b => b.onclick = () => switchTab(b.dataset.ty, { top: false }));
   { const row = el.querySelector('.vtrow'), on = row && row.querySelector('.vtab.on'); if (on && row.scrollWidth > row.clientWidth) row.scrollLeft = Math.max(0, on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2); } // a narrow screen: the row scrolls, keep the open tab in view
 }
 function computeList() {
@@ -675,14 +681,29 @@ function bindRail() {
   };
   let upT = [];
   const go = e => { ty = e.clientY; if (!raf) raf = requestAnimationFrame(frame); };
-  r.addEventListener('pointerdown', e => { e.preventDefault(); r.setPointerCapture(e.pointerId); r.classList.add('on'); UI.vr.drag = true; lastI = -1; rb0 = null; nextR = 0; VBUF = 2; VMARGIN = 1; go(e); });
-  r.addEventListener('pointermove', e => { if (r.classList.contains('on')) go(e); });
+  // the slider wakes up only when the finger really moves along it (vertically): a swipe from the screen edge (system "back" gesture) must not move the list
+  let pd = null; const EDGE = 24;
+  const begin = e => { try { r.setPointerCapture(e.pointerId); } catch (_) { } r.classList.add('on'); UI.vr.drag = true; lastI = -1; rb0 = null; nextR = 0; VBUF = 2; VMARGIN = 1; go(e); };
+  r.addEventListener('pointerdown', e => { e.preventDefault(); pd = { id: e.pointerId, x: e.clientX, y: e.clientY, edge: e.pointerType === 'touch' && e.clientX > window.innerWidth - EDGE }; });
+  r.addEventListener('pointermove', e => {
+    if (r.classList.contains('on')) { go(e); return; }
+    if (!pd || pd.id !== e.pointerId) return;
+    const dx = e.clientX - pd.x, dy = e.clientY - pd.y;
+    if (Math.abs(dy) > 6 && Math.abs(dy) > Math.abs(dx) * 1.5) { pd = null; begin(e); }
+    else if (Math.abs(dx) > 10) pd = null; // sideways swipe: not for the slider
+  });
+  const tapJump = p => { // a short tap on the track (not at the very screen edge) still jumps there
+    const rb = r.getBoundingClientRect(), mx = tw.scrollHeight - tw.clientHeight;
+    tw.scrollTop = Math.max(0, Math.min(1, (p.y - rb.top - RAIL_TH / 2) / (rb.height - RAIL_TH))) * mx; renderWindow(false); updateRail();
+  };
   const up = () => {
     clearTimeout(tTrail); if (ty !== null && lastK !== null) { tw.scrollTop = lastK * maxS; renderWindow(false); }
     r.classList.remove('on'); ty = null; if (raf) { cancelAnimationFrame(raf); raf = 0; } UI.vr.drag = false; rb0 = null; updateRail();
     // top the row window up in small steps instead of one big rebuild (one 180 ms frame on a weak phone)
     upT.forEach(clearTimeout); upT = [6, 8].map((n, i) => setTimeout(() => { if (UI.vr.drag) return; VBUF = n; VMARGIN = Math.max(1, Math.round(n / 3)); renderWindow('idle'); }, 120 + i * 140));
-  }; r.addEventListener('pointerup', up); r.addEventListener('pointercancel', up);
+  };
+  r.addEventListener('pointerup', e => { if (!r.classList.contains('on')) { const p = pd; pd = null; if (p && !p.edge && p.id === e.pointerId) tapJump(p); return; } up(); });
+  r.addEventListener('pointercancel', () => { pd = null; if (r.classList.contains('on')) up(); });
   const jb = $('#jmpbtn');
   if (jb) jb.onclick = () => { const mx = tw.scrollHeight - tw.clientHeight; tw.scrollTop = jb.dataset.dir === 'up' ? 0 : mx; jb.classList.remove('on'); };
   window.addEventListener('resize', updateRail);
@@ -1263,7 +1284,7 @@ async function doLock() {
   await Auth.lockNow();
   // everything that could show data goes away: drawer, dialogs
   document.querySelectorAll('.drawerwrap,.mb').forEach(e => e.remove());
-  UI.card = null; UI.sel.clear(); UI.selMode = false; UI.route = 'books'; UI.q = ''; UI.filter = 'all'; UI.colf = {}; UI.listKey = ''; UI.layers = []; UI.routeLayer = null; UI.tabs = {}; UI.imp = null;
+  UI._fromList = false; UI.card = null; UI.sel.clear(); UI.selMode = false; UI.route = 'books'; UI.q = ''; UI.filter = 'all'; UI.colf = {}; UI.listKey = ''; UI.layers = []; UI.routeLayer = null; UI.tabs = {}; UI.imp = null;
   if (UI.rep) { UI.rep.sel = null; UI.rep.selOff = null; UI.rep.pick = null; UI.rep.gq = ''; }
   TR.sel.clear();
   showLock();

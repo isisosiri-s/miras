@@ -84,7 +84,8 @@ function bindColDrag(main) {
     const up = () => {
       cancelAnimationFrame(raf); h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
       if (to !== from) { moveColumnTo(row.dataset.k, to); UI.listKey = ''; }
-      viewColumns(main); const p2 = $('.page', main); if (p2) p2.scrollTop = page.scrollTop;
+      const keep = page.scrollTop; // read BEFORE the screen is rebuilt: the old page element is gone afterwards and reads 0 (that was the jump to the top)
+      viewColumns(main); const p2 = $('.page', main); if (p2) p2.scrollTop = keep;
     };
     h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up); raf = requestAnimationFrame(tick);
   });
