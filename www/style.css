@@ -4,14 +4,14 @@
   --ok:#147A33;--okbg:#E4F4E8;--on-ok:#fff;--bad:#B3261E;--badbg:#FBE9E7;--warnbg:#FFF3CD;--warnbd:#E0C36B;--warntx:#5C4300;
   --chipon:#5B3A1E;--chipon-text:#fff;--side:#3E2412;--side-text:#EADFCB;--shadow:0 10px 30px rgba(43,33,24,.28);
   /* --outline: borders of controls (inputs, switches, empty circles) — at least 3:1 against every surface */
-  --outline:#8C7A63;--bd-l:#E8D9F0;--bd-b:#D8E8F0;--bd-o:#E4E0D6;--bd-text:#2B2118;
+  --outline:#8C7A63;--bd-l:#E8D9F0;--bd-b:#D8E8F0;--bd-o:#E4E0D6;--bd-p:#D9EBD8;--bd-f:#F2DDCB;--bd-text:#2B2118;
 }
 :root[data-theme=dark]{
   --bg:#1C1712;--surface:#262019;--surface2:#30281F;--border:#47392A;--text:#EFE6D6;--muted:#B5A58C;
   --bar:#3A2515;--bar-text:#F3E9D6;--accent:#B8802F;--accent-text:#1C1208;--chip:#3A2F22;--row-hl:#32281C;--row-sel:#3B2F1E;
   --ok:#4CC26D;--okbg:#1E3324;--on-ok:#1C1208;--bad:#F06A60;--badbg:#3B2220;--warnbg:#3D3317;--warnbd:#8A7326;--warntx:#F0DC9A;
   --chipon:#B8802F;--chipon-text:#1C1208;--side:#150F0A;--side-text:#D8CBB3;--shadow:0 10px 30px rgba(0,0,0,.5);
-  --outline:#8A7760;--bd-l:#4A3A55;--bd-b:#2F4452;--bd-o:#4A443A;--bd-text:#F3E9D6;
+  --outline:#8A7760;--bd-l:#4A3A55;--bd-b:#2F4452;--bd-o:#4A443A;--bd-p:#38503A;--bd-f:#5A4332;--bd-text:#F3E9D6;
 }
 html{font-size:16px}html[data-font=s]{font-size:14px}html[data-font=l]{font-size:18.5px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -400,7 +400,7 @@ html.lite #rows.listin .tr,html.lite .routefwd,html.lite .routeback{animation-du
 
 /* 1.1.29 reports: four kind tiles (no totals card), "other" badge */
 .rp-cards{display:grid!important;grid-template-columns:repeat(2,1fr);gap:8px}
-@media (min-width:700px){.rp-cards{grid-template-columns:repeat(4,1fr)}}
+@media (min-width:700px){.rp-cards{grid-template-columns:repeat(3,1fr)}}
 .rp-row .bd.o,.rp-pr .bd.o{background:#E4E0D6;color:#2B2118}
 [data-theme=dark] .rp-row .bd.o,[data-theme=dark] .rp-pr .bd.o{background:#4A443A;color:#F3E9D6}
 

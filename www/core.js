@@ -163,8 +163,11 @@ const BUILTIN_COLS = [
 ];
 const BUILTIN_KEYS = new Set(BUILTIN_COLS.map(c => c.key));
 const FIELD_KEYS = ['inv', 'title', 'author', 'lang', 'date', 'type', 'pages', 'loc', 'scanned', 'restored', 'note', 'comment'];
-// record kinds: manuscript, lithograph ('printed') and book. A record without a kind ('') is shown on the "no kind" tab until one is set.
-const TYPES = ['manuscript', 'printed', 'book'];
+// record kinds: manuscript, lithograph ('printed'), book, publication (Neşir) and folklore. Inventory number is optional for every kind. A record without a kind ('') is shown on the "no kind" tab until one is set.
+const TYPES = ['manuscript', 'printed', 'book', 'publication', 'folklore'];
+const NONMS = TYPES.filter(k => k !== 'manuscript');
+const mkCols = f => { const o = {}; for (const k of TYPES) o[k] = f(k); return o; };
+const zeroTs = () => mkCols(() => 0);
 const hasInvType = ty => ty !== 'book';
 
 // hidden by default: ID, kind, note, comment, restoration; books also have no inventory number
@@ -191,8 +194,8 @@ const H = { // header: not encrypted
 };
 const DB = { // data: only in memory while unlocked
   records: [], draft: null, rev: 0, reports: [], repTomb: {}, repOrd: 0,
-  colsBy: { manuscript: defaultColumns('manuscript'), printed: defaultColumns('printed'), book: defaultColumns('book') },
-  colsTsBy: { manuscript: 0, printed: 0, book: 0 }, ct: 'manuscript',
+  colsBy: mkCols(defaultColumns),
+  colsTsBy: zeroTs(), ct: 'manuscript',
   _dk: null, _rawDK: null, _pw: null, _byUuid: null, _invMap: null, _invRev: -1, unlocked: false,
 };
 // DB.columns / DB.colsTs always mean the column setup of the kind in DB.ct (the open tab or the column screen tab)
@@ -200,17 +203,17 @@ Object.defineProperty(DB, 'columns', { get() { return this.colsBy[this.ct]; }, s
 Object.defineProperty(DB, 'colsTs', { get() { return this.colsTsBy[this.ct]; }, set(v) { this.colsTsBy[this.ct] = v; }, enumerable: false });
 function withType(ty, fn) { const p = DB.ct; DB.ct = TYPES.includes(ty) ? ty : 'manuscript'; try { return fn(); } finally { DB.ct = p; } }
 function resetColumns() {
-  DB.colsBy = { manuscript: defaultColumns('manuscript'), printed: defaultColumns('printed'), book: defaultColumns('book') };
-  DB.colsTsBy = { manuscript: 0, printed: 0, book: 0 }; DB.ct = 'manuscript';
+  DB.colsBy = mkCols(defaultColumns);
+  DB.colsTsBy = zeroTs(); DB.ct = 'manuscript';
 }
 // kinds the person works with (device setting); a kind that has records can't be off
 const typeOn = ty => !!(H.types ? H.types[ty] : ty === 'manuscript');
 const enabledTypes = () => TYPES.filter(typeOn);
 function syncTypes() {
-  if (!H.types) H.types = { manuscript: true, printed: false, book: false };
+  if (!H.types) H.types = mkCols(k => k === 'manuscript');
   let ch = false;
   for (const r of DB.records) { const ty = r.type; if (ty && TYPES.includes(ty) && !H.types[ty]) { H.types[ty] = true; ch = true; } }
-  if (!H.types.manuscript && !H.types.printed && !H.types.book) { H.types.manuscript = true; ch = true; }
+  if (!TYPES.some(k => H.types[k])) { H.types.manuscript = true; ch = true; }
   if (ch) saveHeader();
 }
 
@@ -251,7 +254,7 @@ function onSaveError(e) {
 function persistObj() {
   // manuscript columns stay in the old place; the other kinds are new keys
   return { v: 2, records: DB.records, columns: DB.colsBy.manuscript, colsTs: DB.colsTsBy.manuscript,
-    colsBy: { printed: DB.colsBy.printed, book: DB.colsBy.book }, colsTsBy: { printed: DB.colsTsBy.printed, book: DB.colsTsBy.book },
+    colsBy: Object.fromEntries(NONMS.map(k => [k, DB.colsBy[k]])), colsTsBy: Object.fromEntries(NONMS.map(k => [k, DB.colsTsBy[k]])),
     draft: DB.draft, reports: DB.reports, repTomb: DB.repTomb, repOrd: DB.repOrd };
 }
 async function writeData() {
@@ -281,10 +284,12 @@ function loadDataObj(o) {
   DB.repTomb = o.repTomb && typeof o.repTomb === 'object' ? o.repTomb : {}; DB.repOrd = o.repOrd || 0;
   const old = (o.v || 1) < 2 || !o.colsBy;
   const cb = o.colsBy || {}, ctb = o.colsTsBy || {};
-  DB.colsBy = { manuscript: fixCols(o.columns, 'manuscript'), printed: null, book: null };
-  DB.colsTsBy = { manuscript: o.colsTs || 0, printed: ctb.printed || 0, book: ctb.book || 0 };
-  DB.colsBy.printed = cb.printed ? fixCols(cb.printed, 'printed') : cloneCols(DB.colsBy.manuscript, 'printed');
-  DB.colsBy.book = cb.book ? fixCols(cb.book, 'book') : cloneCols(DB.colsBy.manuscript, 'book');
+  DB.colsBy = { manuscript: fixCols(o.columns, 'manuscript') };
+  DB.colsTsBy = { manuscript: o.colsTs || 0 };
+  for (const k of NONMS) {
+    DB.colsTsBy[k] = ctb[k] || 0;
+    DB.colsBy[k] = cb[k] ? fixCols(cb[k], k) : (k === 'publication' || k === 'folklore' ? defaultColumns(k) : cloneCols(DB.colsBy.manuscript, k));
+  }
   DB.ct = 'manuscript';
   DB._migrated = false;
   if (old) migrateTo2();
@@ -318,7 +323,7 @@ const Auth = {
   async setup(pin) {
     H.setupDone = true; H.lock = { fails: 0, until: 0 }; delete H.rec;
     DB.records = []; resetColumns(); DB.draft = null; DB.reports = []; DB.repTomb = {}; DB.repOrd = 0; DB.unlocked = true;
-    H.types = { manuscript: true, printed: true, book: true }; H.repOn = true;
+    H.types = mkCols(() => true); H.repOn = true;
     if (pin) {
       const raw = crypto.getRandomValues(new Uint8Array(32));
       H.pw = await wrapRaw(pin, raw); H.enc = true; H.pinLen = pin.length;

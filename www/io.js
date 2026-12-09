@@ -206,7 +206,7 @@ function matchHeader(h) {
 }
 const LANGS_ALL = ['ru', 'tk', 'en'];
 
-const sheetType = n => { const x = norm(n); return !x ? null : TYPE_MS.test(x) ? 'manuscript' : /(литограф|lithograph|dasbasma|das basma|chap|печат)/.test(x) ? 'printed' : /(книг|kitap|book)/.test(x) ? 'book' : null; };
+const sheetType = n => { const x = norm(n); return !x ? null : TYPE_MS.test(x) ? 'manuscript' : /(литограф|lithograph|dasbasma|das basma|chap|печат)/.test(x) ? 'printed' : /(книг|kitap|book)/.test(x) ? 'book' : /(издани|нешир|nesir|publication|izdan)/.test(x) ? 'publication' : /(фольклор|folklor|halk dored)/.test(x) ? 'folklore' : null; };
 function parseWorkbook(buf) {
   const wb = XLSX.read(buf, { type: 'array', cellDates: true });
   const get = n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '', blankrows: false }).filter(r => r.some(c => cellStr(c) !== ''));
@@ -224,7 +224,7 @@ function parseWorkbook(buf) {
   return out;
 }
 const TYPE_MS = /(рукопис|golyazma|manuscript|ркп|manuskript|handschrift)/;
-function toType(s) { const n = norm(s); if (!n) return ''; if (TYPE_MS.test(n)) return 'manuscript'; if (/(литограф|lithograph|dasbasma|das basma|печат|^cap|printed|tipograf)/.test(n)) return 'printed'; if (/(книг|kitap|book|livre|buch)/.test(n)) return 'book'; return null; }
+function toType(s) { const n = norm(s); if (!n) return ''; if (TYPE_MS.test(n)) return 'manuscript'; if (/(литограф|lithograph|dasbasma|das basma|печат|^cap|printed|tipograf)/.test(n)) return 'printed'; if (/(книг|kitap|book|livre|buch)/.test(n)) return 'book'; if (/(фольклор|folklor|halk dored)/.test(n)) return 'folklore'; if (/(издани|нешир|nesir|publication|izdan)/.test(n)) return 'publication'; return null; }
 
 function buildImportPlan(rows, fileName) {
   rows = rows.filter(r => r.some(c => cellStr(c) !== ''));
@@ -274,7 +274,7 @@ const importTy = (x, def) => x.vals.type || def || 'manuscript';
 function importSkip(x, def) {
   const ty = importTy(x, def), v = x.vals;
   if (H.types && !H.types[ty]) return 'off';
-  if (hasInvType(ty)) return v.inv ? null : 'noinv';
+  if (hasInvType(ty)) return v.inv || v.title || v.author ? null : 'noinv'; // inventory number is optional: only an empty row is skipped
   return v.title ? null : 'notitle';
 }
 function detectImportDups(plan, rv, defTy) {
@@ -284,13 +284,14 @@ function detectImportDups(plan, rv, defTy) {
     const ik = ty + '|' + (hasInvType(ty) ? invKey(v.inv) : ''); const nk = v.title && norm(v.title).length >= 2 ? ty + '|' + norm(v.title) + '|' + norm(v.author || '') : null;
     let d = null;
     // byInv: the inventory number itself is taken, so "add" is not allowed (it would create a second record with the same number)
-    if (hasInvType(ty) && seenInv.has(ik)) d = { row: i, kind: 'file', other: seenInv.get(ik), byInv: true };
-    else if (nk && seenName.has(nk)) d = { row: i, kind: 'file', other: seenName.get(nk) };
+    const noInv = hasInvType(ty) && !v.inv; // no inventory number: rows of the same file are never merged by name
+    if (hasInvType(ty) && v.inv && seenInv.has(ik)) d = { row: i, kind: 'file', other: seenInv.get(ik), byInv: true };
+    else if (nk && !noInv && seenName.has(nk)) d = { row: i, kind: 'file', other: seenName.get(nk) };
     else {
-      const ex = hasInvType(ty) ? findByInv(v.inv, undefined, ty) : null; if (ex) d = { row: i, kind: 'exact', uuid: ex.uuid, id: ex.id, byInv: true };
+      const ex = hasInvType(ty) && v.inv ? findByInv(v.inv, undefined, ty) : null; if (ex) d = { row: i, kind: 'exact', uuid: ex.uuid, id: ex.id, byInv: true };
       else if (nk) { const en = findByName(v.title, v.author, undefined, ty); if (en) d = { row: i, kind: 'name', uuid: en.uuid, id: en.id }; }
     }
-    if (d) { d.act = 'skip'; dups.push(d); } else { if (hasInvType(ty)) seenInv.set(ik, i); if (nk) seenName.set(nk, i); }
+    if (d) { d.act = 'skip'; dups.push(d); } else { if (hasInvType(ty) && v.inv) seenInv.set(ik, i); if (nk && !noInv) seenName.set(nk, i); }
   });
   return { dups, skipped };
 }
@@ -298,6 +299,14 @@ function applyImport(plan, rv, dups, defTy) {
   const stats = { added: 0, updated: 0, skipped: 0, cols: 0, by: {} };
   const bump = (ty, k) => { const o = stats.by[ty] || (stats.by[ty] = { added: 0, updated: 0 }); o[k]++; };
   const usedTy = [...new Set(rv.filter(x => !importSkip(x, defTy)).map(x => importTy(x, defTy)))];
+  // a built-in column that the file fills (note, comment, restoration, scan ...) is switched on for every kind the file feeds
+  for (const ty of usedTy) {
+    for (const c of plan.cols) {
+      const key = c.target; if (!key || key === 'new' || key === 'ignore' || key === 'id' || key === 'type' || (key === 'inv' && !hasInvType(ty))) continue;
+      const col = (DB.colsBy[ty] || []).find(x => x.key === key && x.b); if (!col || !col.hidden) continue;
+      if (rv.some((x, i) => !importSkip(x, defTy) && importTy(x, defTy) === ty && x.vals[key] !== undefined && x.vals[key] !== '' && x.vals[key] !== false)) col.hidden = false;
+    }
+  }
   // new columns
   const newCols = [];
   for (const c of plan.cols) {
@@ -329,7 +338,7 @@ function applyImport(plan, rv, dups, defTy) {
       stats.updated++; bump(ty, 'updated'); continue;
     }
     // last guard: never create a second record with an inventory number that already exists (in the archive or added just now)
-    if (hasInvType(ty) && findByInv(v.inv, undefined, ty)) { stats.skipped++; continue; }
+    if (hasInvType(ty) && v.inv && findByInv(v.inv, undefined, ty)) { stats.skipped++; continue; }
     if (nids[ty] === undefined) nids[ty] = maxId(ty) + 1;
     const r = newRecord({ ...fullVals(i), type: ty }, base + i, nids[ty]++); created.set(i, r); stats.added++; bump(ty, 'added');
   }

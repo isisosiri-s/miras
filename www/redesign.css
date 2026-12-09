@@ -374,3 +374,8 @@ html.pc .vtrow .vtab,html.pc .vtrow .vtab.on{flex:1 1 0;padding:0 12px}
 /* 1.3.5 main list tabs use the same container as Columns / Reports / Statistics (scrolls sideways, active tab never glued to the edge); the container margin comes from .vtabs */
 .vtabs .colstabs{margin:0}
 .vtabs .vtab .vn{flex:none}
+.srail.on .sbub.empty{display:none}
+
+/* 1.3.7 colours of the Publication and Folklore badges */
+.bd.p,.trrow .bd.p,.rp-row .bd.p,.rp-pr .bd.p,.cardty .bd.p{background:var(--bd-p);color:var(--bd-text)}
+.bd.f,.trrow .bd.f,.rp-row .bd.f,.rp-pr .bd.f,.cardty .bd.f{background:var(--bd-f);color:var(--bd-text)}

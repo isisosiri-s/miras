@@ -2,7 +2,7 @@
 /* Gazna — reports: folders (e.g. 2026) -> months -> rows. The archive is only read, never changed. */
 
 UI.rep = { f: null, m: null, pick: null };
-const REP_KINDS = ['manuscript', 'printed', 'book', 'other'];
+const REP_KINDS = [...TYPES, 'other'];
 // reports only read the list; the single hand-typed kind is "other" and always counts as scanned. Rows taken from the list keep a link to the record (ref)
 const repManual = k => k === 'other';
 const repKindLabel = k => (k === 'other' ? t('rep_k_other') : t('type_' + k));
@@ -19,7 +19,7 @@ function repLiveMonth(f, m) {
 }
 // change stamps and delete markers: they let two devices merge reports
 const repTomb = id => { DB.repTomb[id] = Date.now(); };
-const repBadge = k => (k === 'printed' ? 'l' : k === 'book' ? 'b' : k === 'other' ? 'o' : '');
+const repBadge = k => (k === 'printed' ? 'l' : k === 'book' ? 'b' : k === 'publication' ? 'p' : k === 'folklore' ? 'f' : k === 'other' ? 'o' : '');
 
 function repBack() {
   const R = UI.rep;
@@ -36,14 +36,14 @@ function repLeavesOf(v) { const n = typeof v === 'number' ? v : parseNum(String(
 function repRec(row) {
   if (repManual(row.kind)) return null;
   if (row.ref) { const r = byUuid().get(row.ref); return r && isLive(r) ? r : null; }
-  return row.inv && (row.kind === 'manuscript' || row.kind === 'printed') ? findByInv(row.inv, undefined, row.kind) : null;
+  return row.inv && TYPES.includes(row.kind) && hasInvType(row.kind) ? findByInv(row.inv, undefined, row.kind) : null;
 }
 function repRowTitle(row) { const r = repRec(row); return (r && r.title) || row.title || ''; }
 function repRowScanned(row) { if (repManual(row.kind)) return true; // "other" in a report always counts as scanned
   const r = repRec(row); return !!(r && r.scanned); }
 // totals for one month or (array) for a whole folder; books always count as scanned
 function repStats(m) {
-  const s = { n: 0, l: 0, sn: 0, sl: 0, rest: 0, by: { manuscript: { n: 0, l: 0 }, printed: { n: 0, l: 0 }, book: { n: 0, l: 0 }, other: { n: 0, l: 0 } } };
+  const s = { n: 0, l: 0, sn: 0, sl: 0, rest: 0, by: Object.fromEntries(REP_KINDS.map(k => [k, { n: 0, l: 0 }])) };
   for (const mo of (Array.isArray(m) ? m : [m])) for (const row of mo.rows) {
     const l = repLeavesOf(row.leaves); s.n++; s.l += l;
     const b = s.by[row.kind] || s.by.manuscript; b.n++; b.l += l;
@@ -314,9 +314,11 @@ function repPickHtml(R, m) {
   if (!list.length) return `<div class="empty">${esc(t('rep_none'))}</div>`;
   return list.map(r => {
     const here = repHere(m, r), where = here ? `${repMonthName(m.m)}` : repWhere(r, m);
-    const note = where ? ` · ${esc(t('rep_in_report', { m: where }))}` : '';
-    const id = hasInvType(r.type) ? `${esc(t('rep_inv'))} ${esc(r.inv)}` : esc(r.author || '');
-    return `<div class="rp-pr${R.sel.has(r.uuid) ? ' on' : ''}" data-u="${r.uuid}"><span class="chk${R.sel.has(r.uuid) ? ' on' : ''}">✓</span><span class="bd rpbd ${repBadge(r.type)}">${esc(repKindLabel(r.type))}</span><div class="rp-t"><b>${esc(r.title || '–')}</b><span>${id}${r.pages !== '' && r.pages != null ? ` · ${esc(fmtNum(repLeavesOf(r.pages)))} ${esc(t('rep_leaves').toLowerCase())}` : ''}${note}</span></div></div>`;
+    const parts = [];
+    if (hasInvType(r.type)) { if (r.inv) parts.push(`${esc(t('rep_inv'))} ${esc(r.inv)}`); } else if (r.author) parts.push(esc(r.author)); // no inventory number: nothing is written
+    if (r.pages !== '' && r.pages != null) parts.push(`${esc(fmtNum(repLeavesOf(r.pages)))} ${esc(t('rep_leaves').toLowerCase())}`);
+    if (where) parts.push(esc(t('rep_in_report', { m: where })));
+    return `<div class="rp-pr${R.sel.has(r.uuid) ? ' on' : ''}" data-u="${r.uuid}"><span class="chk${R.sel.has(r.uuid) ? ' on' : ''}">✓</span><span class="bd rpbd ${repBadge(r.type)}">${esc(repKindLabel(r.type))}</span><div class="rp-t"><b>${esc(r.title || '–')}</b><span>${parts.join(' · ')}</span></div></div>`;
   }).join('');
 }
 function repViewPick(main, f, m) {

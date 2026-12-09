@@ -645,6 +645,11 @@ function updateRail() { // layout reads wait for the frame: after a list rewrite
   if (UI._railRaf) return;
   UI._railRaf = requestAnimationFrame(() => { UI._railRaf = 0; updateRailNow(); });
 }
+// the bubble shows the inventory number of the row under the thumb (empty when that record has none); the list stays ordered by ID
+function setRailBub(bub, idx) {
+  const l = UI.list || [], r = l[Math.max(0, Math.min(l.length - 1, idx))], txt = r && r.inv ? String(r.inv).replace(/\s+/g, ' ').trim() : '';
+  if (bub.textContent !== txt) bub.textContent = txt; bub.classList.toggle('empty', !txt);
+}
 function updateRailNow() {
   const tw = $('#tw'), r = $('#srail'), th = $('#sthumb'); if (!tw || !r) return;
   const max = tw.scrollHeight - tw.clientHeight;
@@ -656,7 +661,7 @@ function updateRailNow() {
   const k = Math.max(0, Math.min(1, tw.scrollTop / max));
   th.style.height = RAIL_TH + 'px'; th.style.transform = `translateY(${k * (rh - RAIL_TH)}px)`;
   const bub = $('#sbub'); if (bub) bub.style.transform = `translateY(${k * (rh - RAIL_TH) + RAIL_TH / 2 - 17}px)`;
-  if (r.classList.contains('on') && bub) { const n = UI.list.length, i = Math.min(n, Math.max(1, Math.round(k * (n - 1)) + 1)); bub.textContent = '№ ' + fmtInt(i); }
+  if (r.classList.contains('on') && bub) { const n = UI.list.length; setRailBub(bub, Math.round(k * Math.max(0, n - 1))); }
 }
 function bindRail() {
   const tw = $('#tw'), r = $('#srail'); if (!tw || !r) return;
@@ -671,7 +676,7 @@ function bindRail() {
     const n = (UI.list || []).length, i = Math.round(k * Math.max(0, n - 1)), y = k * (rb0.height - RAIL_TH);
     const th = $('#sthumb'), bub = $('#sbub');
     if (th) th.style.transform = `translateY(${y}px)`;
-    if (bub) { bub.style.transform = `translateY(${y + RAIL_TH / 2 - 17}px)`; if (i !== lastI) bub.textContent = '№ ' + fmtInt(Math.min(n, i + 1)); }
+    if (bub) { bub.style.transform = `translateY(${y + RAIL_TH / 2 - 17}px)`; if (i !== lastI) setRailBub(bub, i); }
     const now = performance.now();
     if (i === lastI) return;
     if (now < nextR) { clearTimeout(tTrail); tTrail = setTimeout(() => { if (ty !== null && !raf) raf = requestAnimationFrame(frame); }, nextR - now); return; }
@@ -875,7 +880,7 @@ async function massChangeType() {
   let ok = 0, bad = 0;
   for (const r of rs) {
     if (tyOf(r) === to) continue;
-    if (hasInvType(to) && (!r.inv || findByInv(r.inv, r.uuid, to))) { bad++; continue; }
+    if (hasInvType(to) && r.inv && findByInv(r.inv, r.uuid, to)) { bad++; continue; }
     updateRecord(r, { type: to, id: maxId(to) + 1 }); ok++;
   }
   syncTypes(); UI._st = null; UI.listKey = ''; clearSel();
@@ -1223,8 +1228,9 @@ function saveCardCore() {
   const ie = $('#invErr', host), iEl = $('#f_inv', host);
   if (!ty) { toast(t('card_no_type')); const b = $('#f_type', host); if (b) b.focus(); return false; }
   if (hasInvType(ty) && iEl) {
-    if (!inv) { ie.classList.remove('hidden'); ie.textContent = t('err_inv_req'); iEl.classList.add('err'); iEl.focus(); return false; }
-    const ex = findByInv(inv, UI.card.uuid, ty);
+    // the inventory number is optional; a card needs the number or a title
+    if (!inv && !(vals.title || '').trim()) { ie.classList.remove('hidden'); ie.textContent = t('err_inv_or_title'); iEl.classList.add('err'); iEl.focus(); return false; }
+    const ex = inv ? findByInv(inv, UI.card.uuid, ty) : null;
     if (ex) { ie.classList.remove('hidden'); ie.textContent = t('err_inv_dup', { id: ex.id }); iEl.classList.add('err'); iEl.focus(); return false; }
     vals.inv = inv;
   } else if (!((vals.title || '').trim())) { const te = $('#f_title', host); toast(t('err_title_req')); if (te) te.focus(); return false; }
