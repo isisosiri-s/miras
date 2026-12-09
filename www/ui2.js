@@ -91,7 +91,7 @@ function bindColDrag(main) {
   });
 }
 function viewColumns(main) {
-  const sc0 = main.querySelector('.page') ? main.querySelector('.page').scrollTop : 0;
+  const sc0 = main.querySelector('.page') && main.querySelector('.colrow') ? main.querySelector('.page').scrollTop : 0; // keep the scroll only when this very screen is redrawn, not the one we came from (Settings)
   // every kind has its own column setup: tabs on top, DB.ct decides which one the helpers work on
   const et = enabledTypes(); if (!et.includes(UI.colTab)) UI.colTab = et.includes(UI.tab) ? UI.tab : et[0];
   DB.ct = UI.colTab;
