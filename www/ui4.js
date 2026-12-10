@@ -241,6 +241,9 @@ function repViewMonth(main, f, m) {
     if (swallow) { swallow = false; return; }
     const r = e.target.closest('.rp-row'); if (!r) return;
     if (R.sel) { const id = r.dataset.id; if (R.sel.has(id)) R.sel.delete(id); else R.sel.add(id); syncSel(); return; }
+    const row = m.rows.find(x => x.id === r.dataset.id); if (!row) return;
+    if (repManual(row.kind)) { repRowDlg(f, m, row); return; } // "Other" rows live only in the report: edited here
+    repOpenRecord(row, r); // every other kind: the record is edited in its card, in the main list
   });
   repDrag(box, '.rp-row', ids => {
     const by = new Map(m.rows.map(r => [r.id, r])), next = ids.map(i => by.get(i)).filter(Boolean);
@@ -250,6 +253,24 @@ function repViewMonth(main, f, m) {
     const el = $(`.rp-row[data-id="${R.hl}"]`, box); R.hl = null;
     if (el) setTimeout(() => { el.scrollIntoView({ block: 'center' }); el.classList.add('hl'); setTimeout(() => el.classList.remove('hl'), 2200); }, 60);
   }
+}
+
+// tap on a report row: go to the main list (the kind tab of the record) and open its card; closing the card brings the person back to the same report place
+function repOpenRecord(row, el) {
+  const rec = repRec(row), ty = rec && tyOf(rec);
+  if (!rec || !ty) { toast(t('rep_rec_gone')); return; }
+  const pg = $('.page'); UI._repRet = { y: pg ? pg.scrollTop : 0, id: row.id };
+  UI.route = 'books'; renderRoute(); animRoute('routefwd'); // the route layer stays on the history stack: "back" from the list goes on as before
+  openCard(rec.uuid).then(() => {
+    if (!UI.card || UI.card.uuid !== rec.uuid) { repReturn(); return; } // the card did not open (e.g. the person refused to leave another card)
+    const l = computeList(), i = l.findIndex(x => x.uuid === rec.uuid); if (i >= 0) scrollToIndex(i, true);
+  });
+}
+// back to the report the card was opened from (same folder, month and scroll)
+function repReturn() {
+  const rr = UI._repRet; UI._repRet = null; if (!rr || UI.route !== 'books') return;
+  UI.route = 'reports'; renderRoute(); animRoute('routeback');
+  const pg = $('.page'); if (pg) pg.scrollTop = rr.y;
 }
 
 // drag an item (row or folder) by its handle, like the columns screen: the DOM is never reordered while dragging,
@@ -285,12 +306,19 @@ function repDrag(box, sel, onDone, idKey) {
 }
 
 // add one hand-typed row: only "other" (everything else is taken from the list)
-function repRowDlg(f, m0) {
+function repRowDlg(f, m0, row0) {
   const live = () => repLiveMonth(f, m0);
-  const html = `<div><div class="lbl">${esc(t('rep_title'))}</div><input class="inp" id="rpTitle" autocomplete="off" maxlength="120"></div>
-    <div><div class="lbl">${esc(t('rep_leaves'))}</div><input class="inp" id="rpLeaves" inputmode="decimal" autocomplete="off"></div>`;
+  const lv0 = row0 && row0.leaves !== '' && row0.leaves != null ? String(row0.leaves).replace('.', ',') : '';
+  const html = `<div><div class="lbl">${esc(t('rep_title'))}</div><input class="inp" id="rpTitle" autocomplete="off" maxlength="120" value="${esc(row0 ? row0.title || '' : '')}"></div>
+    <div><div class="lbl">${esc(t('rep_leaves'))}</div><input class="inp" id="rpLeaves" inputmode="decimal" autocomplete="off" value="${esc(lv0)}"></div>`;
   const read = mb => { const lv = $('#rpLeaves', mb).value.trim(), n = lv === '' ? '' : parseNum(lv); return { kind: 'other', inv: '', title: $('#rpTitle', mb).value.trim(), leaves: n === null ? '' : n, scanned: true }; };
   const prepare = mb => { const v = read(mb); if (!v.title) { toast(t('rep_title_need')); $('#rpTitle', mb).focus(); return null; } if (!live()) { toast(t('rep_gone'), 4000); return null; } return v; };
+  if (row0) { // edit a hand-typed row in place (these rows exist only in the report)
+    return ask({
+      title: t('rep_edit_row'), html,
+      buttons: [{ label: t('btn_cancel'), v: null, cls: 'b2' }, { label: t('btn_save'), cls: 'b1', check: mb => { const v = prepare(mb); if (!v) return false; mb._v = v; return true; }, v: mb => mb._v }],
+    }).then(v => { if (!v || typeof v !== 'object') return; const m = live(); const r = m && m.rows.find(x => x.id === row0.id); if (!r) { toast(t('rep_gone'), 4000); return; } r.title = v.title; r.leaves = v.leaves; r.ts = Date.now(); scheduleSave(); repRerender(); });
+  }
   return ask({
     title: t('rep_k_other'), html,
     buttons: [{ label: t('btn_cancel'), v: null, cls: 'b2' },

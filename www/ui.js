@@ -1182,7 +1182,7 @@ function closeCardUI() {
     } else { host.classList.remove('closing'); host.innerHTML = ''; }
   }
   const sh = $('#shell'); if (sh) sh.classList.remove('hascard');
-  refreshListRowsOnly();
+  if (UI._repRet) repReturn(); else refreshListRowsOnly();
 }
 // lamp in the card header: pin / unpin the open record at once (independent of the Save button; shared by sync)
 function togglePin() {
@@ -1290,7 +1290,7 @@ async function doLock() {
   await Auth.lockNow();
   // everything that could show data goes away: drawer, dialogs
   document.querySelectorAll('.drawerwrap,.mb').forEach(e => e.remove());
-  UI._fromList = false; UI.card = null; UI.sel.clear(); UI.selMode = false; UI.route = 'books'; UI.q = ''; UI.filter = 'all'; UI.colf = {}; UI.listKey = ''; UI.layers = []; UI.routeLayer = null; UI.tabs = {}; UI.imp = null;
+  UI._fromList = false; UI._repRet = null; UI.card = null; UI.sel.clear(); UI.selMode = false; UI.route = 'books'; UI.q = ''; UI.filter = 'all'; UI.colf = {}; UI.listKey = ''; UI.layers = []; UI.routeLayer = null; UI.tabs = {}; UI.imp = null;
   if (UI.rep) { UI.rep.sel = null; UI.rep.selOff = null; UI.rep.pick = null; UI.rep.gq = ''; }
   TR.sel.clear();
   showLock();
