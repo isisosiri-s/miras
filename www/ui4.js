@@ -38,6 +38,8 @@ function repRec(row) {
   if (row.ref) { const r = byUuid().get(row.ref); return r && isLive(r) ? r : null; }
   return row.inv && TYPES.includes(row.kind) && hasInvType(row.kind) ? findByInv(row.inv, undefined, row.kind) : null;
 }
+// leaves of a row: a row taken from the list reads the live record (the number saved in the row is only a fallback), so a change in the card shows up in every total
+function repRowLeavesRaw(row) { const r = repRec(row); return r ? r.pages : row.leaves; }
 function repRowTitle(row) { const r = repRec(row); return (r && r.title) || row.title || ''; }
 function repRowScanned(row) { if (repManual(row.kind)) return true; // "other" in a report always counts as scanned
   const r = repRec(row); return !!(r && r.scanned); }
@@ -45,7 +47,7 @@ function repRowScanned(row) { if (repManual(row.kind)) return true; // "other" i
 function repStats(m) {
   const s = { n: 0, l: 0, sn: 0, sl: 0, rest: 0, by: Object.fromEntries(REP_KINDS.map(k => [k, { n: 0, l: 0 }])) };
   for (const mo of (Array.isArray(m) ? m : [m])) for (const row of mo.rows) {
-    const l = repLeavesOf(row.leaves); s.n++; s.l += l;
+    const l = repLeavesOf(repRowLeavesRaw(row)); s.n++; s.l += l;
     const b = s.by[row.kind] || s.by.manuscript; b.n++; b.l += l;
     if (repRowScanned(row)) { s.sn++; s.sl += l; }
     const r = repRec(row); if (r && r.restored) s.rest++;
@@ -189,7 +191,7 @@ function repViewMonths(main, f) {
 function repRowHtml(row) {
   const rec = repRec(row), sc = repRowScanned(row), title = repRowTitle(row);
   const sub = repManual(row.kind) ? t('rep_manual') : `${row.inv ? `${t('rep_inv')} ${esc(row.inv)}` : esc(rec && rec.author || '')}${rec ? '' : `${row.inv || (rec && rec.author) ? ' · ' : ''}${t('rep_not_in_archive')}`}`;
-  const lv = row.leaves === '' || row.leaves == null ? '–' : fmtNum(repLeavesOf(row.leaves));
+  const lr = repRowLeavesRaw(row), lv = lr === '' || lr == null ? '–' : fmtNum(repLeavesOf(lr));
   return `<div class="rp-row" data-id="${row.id}"><span class="rp-h" aria-hidden="true">${IC.drag}</span><span class="chk">✓</span><span class="bd rpbd ${repBadge(row.kind)}">${esc(repKindLabel(row.kind))}</span><div class="rp-t"><b>${esc(title) || '–'}</b><span>${sub}</span></div><div class="rp-q">${lv}<i>${esc(t('rep_leaves').toLowerCase())}</i></div><span class="sc ${sc ? 'y' : 'n'}">✓</span></div>`;
 }
 function repViewMonth(main, f, m) {
@@ -259,7 +261,7 @@ function repViewMonth(main, f, m) {
 function repOpenRecord(row, el) {
   const rec = repRec(row), ty = rec && tyOf(rec);
   if (!rec || !ty) { toast(t('rep_rec_gone')); return; }
-  const pg = $('.page'); UI._repRet = { y: pg ? pg.scrollTop : 0, id: row.id };
+  const pg = $('.page'); UI._repRet = { y: pg ? pg.scrollTop : 0, id: row.id, f: UI.rep.f, m: UI.rep.m };
   UI.route = 'books'; renderRoute(); animRoute('routefwd'); // the route layer stays on the history stack: "back" from the list goes on as before
   openCard(rec.uuid).then(() => {
     if (!UI.card || UI.card.uuid !== rec.uuid) { repReturn(); return; } // the card did not open (e.g. the person refused to leave another card)
@@ -269,8 +271,20 @@ function repOpenRecord(row, el) {
 // back to the report the card was opened from (same folder, month and scroll)
 function repReturn() {
   const rr = UI._repRet; UI._repRet = null; if (!rr || UI.route !== 'books') return;
-  UI.route = 'reports'; renderRoute(); animRoute('routeback');
-  const pg = $('.page'); if (pg) pg.scrollTop = rr.y;
+  UI.route = 'reports'; if (rr.moved) UI.rep.hl = rr.id; // paged to another row with ‹ ›: scroll to and flash the row the card was closed on
+  renderRoute(); animRoute('routeback');
+  const pg = $('.page'); if (pg && !rr.moved) pg.scrollTop = rr.y;
+}
+// ‹ › in a card opened from a report: only the rows of that month, in the report's order; rows without a record in the list (hand-typed "Other", records gone) are skipped
+function repNavRows() {
+  const rr = UI._repRet; if (!rr || !rr.f) return null;
+  const m = repMonthOf(repFolder(rr.f), rr.m); if (!m) return [];
+  return m.rows.filter(r => { const rec = repRec(r); return rec && tyOf(rec); });
+}
+function repNeighbour(dir) {
+  const rows = repNavRows(); if (!rows) return null;
+  const i = rows.findIndex(r => r.id === UI._repRet.id), row = i < 0 ? null : rows[i + dir];
+  return row ? { row, rec: repRec(row) } : null;
 }
 
 // drag an item (row or folder) by its handle, like the columns screen: the DOM is never reordered while dragging,

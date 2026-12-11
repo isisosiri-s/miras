@@ -58,8 +58,7 @@ document.addEventListener('keydown', e => {
   else if (ctrl && code === 'KeyD') { e.preventDefault(); if (UI.card && !UI.card.isNew) togglePin(); }
   else if (ctrl && code === 'KeyB') { e.preventDefault(); openMenu(); }
   else if (e.altKey && !ctrl && (code === 'ArrowDown' || code === 'ArrowUp') && UI.card && !UI.card.isNew) {
-    e.preventDefault(); const l = computeList(), i = l.findIndex(r => r.uuid === UI.card.uuid), n = l[i + (code === 'ArrowDown' ? 1 : -1)];
-    if (n) { scrollToIndex(i + (code === 'ArrowDown' ? 1 : -1), false); openCard(n.uuid); }
+    e.preventDefault(); cardNav(code === 'ArrowDown' ? 1 : -1); // same neighbours as the ‹ › buttons (the report's month when opened from a report)
   }
   else if (code === 'Escape' && UI.route === 'reports' && UI.rep.sel && !$('.modal') && !typing) { e.preventDefault(); history.back(); }
   else if (code === 'Escape' && UI.card && (!typing || inCard)) { e.preventDefault(); closeCard(false); }

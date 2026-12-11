@@ -1300,10 +1300,11 @@ function autoBio() { if (document.hidden) return; UI.bioPending = false; const b
 document.addEventListener('visibilitychange', () => { if (!document.hidden && UI.bioPending) setTimeout(autoBio, 350); });
 
 // previous / next record of the list the card was opened from (same search, filters and order)
-function cardNeighbour(dir) { if (!UI.card || UI.card.isNew) return null; const l = computeList(), i = l.findIndex(r => r.uuid === UI.card.uuid); const r = i < 0 ? null : l[i + dir]; return r || null; }
+function cardNeighbour(dir) { if (!UI.card || UI.card.isNew) return null; if (UI._repRet) { const n = repNeighbour(dir); return n ? n.rec : null; } const l = computeList(), i = l.findIndex(r => r.uuid === UI.card.uuid); const r = i < 0 ? null : l[i + dir]; return r || null; }
 function updateCardNav() { const p = $('#cPrev'), n = $('#cNxt'); if (p) p.classList.toggle('dis', !cardNeighbour(-1)); if (n) n.classList.toggle('dis', !cardNeighbour(1)); }
 async function cardNav(dir) {
   const r = cardNeighbour(dir); if (!r) return;
+  const rn = UI._repRet ? repNeighbour(dir) : null; // opened from a report: the next row of the same month
   await openCard(r.uuid); // asks "save changes?" itself when the card was edited
-  if (UI.card && UI.card.uuid === r.uuid) { const l = computeList(), i = l.findIndex(x => x.uuid === r.uuid); if (i >= 0 && UI.route === 'books') scrollToIndex(i, false); const b = $('#cBody'); if (b) b.scrollTop = 0; }
+  if (UI.card && UI.card.uuid === r.uuid) { if (rn && UI._repRet) { UI._repRet.id = rn.row.id; UI._repRet.moved = true; } const l = computeList(), i = l.findIndex(x => x.uuid === r.uuid); if (i >= 0 && UI.route === 'books') scrollToIndex(i, false); const b = $('#cBody'); if (b) b.scrollTop = 0; }
 }
