@@ -283,7 +283,8 @@ function repNavRows() {
 }
 function repNeighbour(dir) {
   const rows = repNavRows(); if (!rows) return null;
-  const i = rows.findIndex(r => r.id === UI._repRet.id), row = i < 0 ? null : rows[i + dir];
+  // the current position comes from the open card itself (openCard sets UI.card before it draws the ‹ › state); the stored row id only catches up after the card is open
+  const cu = UI.card && UI.card.uuid, i = rows.findIndex(r => cu ? repRec(r).uuid === cu : r.id === UI._repRet.id), row = i < 0 ? null : rows[i + dir];
   return row ? { row, rec: repRec(row) } : null;
 }
 

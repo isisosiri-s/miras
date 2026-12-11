@@ -620,8 +620,9 @@ html.pc #rows .tr.pin:hover>span{background:#FFE8AD}
 .cardhead .lamp{color:var(--bar-text);opacity:.75}
 .cardhead .lamp.on{color:#FFC13B;opacity:1}
 .cardhead .lamp.on .lampsvg{fill:#FFC13B;filter:drop-shadow(0 0 5px rgba(255,193,59,.9))}
-#cardhost.pinned .cardbody{background:#FFFBEA;box-shadow:inset 0 0 40px 6px rgba(255,185,60,.5)}
-:root[data-theme=dark] #cardhost.pinned .cardbody{background:#2E2410;box-shadow:inset 0 0 40px 6px rgba(255,185,60,.28)}
+/* edge glow as static gradients: a 40px blurred inset shadow over the whole card lagged the slide in/out on weak phones */
+#cardhost.pinned .cardbody{background:linear-gradient(90deg,rgba(255,185,60,.34),transparent 46px) left/100% 100% no-repeat,linear-gradient(270deg,rgba(255,185,60,.34),transparent 46px) right/100% 100% no-repeat,linear-gradient(180deg,rgba(255,185,60,.34),transparent 46px) top/100% 100% no-repeat,linear-gradient(0deg,rgba(255,185,60,.34),transparent 46px) bottom/100% 100% no-repeat,#FFFBEA}
+:root[data-theme=dark] #cardhost.pinned .cardbody{background:linear-gradient(90deg,rgba(255,185,60,.12),transparent 46px) left/100% 100% no-repeat,linear-gradient(270deg,rgba(255,185,60,.12),transparent 46px) right/100% 100% no-repeat,linear-gradient(180deg,rgba(255,185,60,.12),transparent 46px) top/100% 100% no-repeat,linear-gradient(0deg,rgba(255,185,60,.12),transparent 46px) bottom/100% 100% no-repeat,#2E2410}
 
 .sidemenu{position:fixed;z-index:60;min-width:210px;background:var(--surface);border:1px solid var(--outline);border-radius:8px;box-shadow:var(--shadow);padding:4px;animation:ddIn .12s ease-out}
 .sidemenu button{display:flex;align-items:center;gap:10px;width:100%;height:36px;padding:0 10px;border-radius:6px;text-align:left;color:var(--text)}
