@@ -357,7 +357,7 @@ select.inp{appearance:auto}
 .rp-item.drag{position:relative;z-index:8;box-shadow:0 6px 18px rgba(0,0,0,.28);opacity:.97}
 .rp-row,.rp-item{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .rp-row .chk{display:none}
-#rpRows.sel .rp-h{display:none}#rpRows.sel .chk{display:flex}
+#rpRows.sel .rp-h{order:99;width:22px;visibility:hidden}#rpRows.sel .rp-row.on .rp-h{visibility:visible}#rpRows.sel .chk{display:flex}
 .rp-row.on{background:var(--row-sel)}
 .rp-row.hl{animation:rphl 2.2s ease-out}
 @keyframes rphl{0%,60%{background:var(--row-sel);box-shadow:0 0 0 2px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}

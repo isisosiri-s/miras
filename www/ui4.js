@@ -99,7 +99,19 @@ function repShell(main, title, inner, addLabel, onAdd, up) {
   if (onAdd) {
     main.insertAdjacentHTML('beforeend', `<button class="fab only-narrow" id="rpFab" aria-label="${esc(addLabel)}">${IC.plus}</button>`);
     $('#rpFab').onclick = onAdd; $('#rpAddW').onclick = onAdd;
+    repFabScroll();
   }
+}
+// the + button steps aside while scrolling down and comes back when scrolling up or after a pause (same as the main list; animation level 2+)
+function repFabScroll() {
+  const pg = $('.page'), fab = $('#rpFab'); if (!pg || !fab) return;
+  const born = Date.now(); let last = pg.scrollTop, tm = 0;
+  pg.addEventListener('scroll', () => {
+    const st = pg.scrollTop;
+    if (Date.now() - born < 200) { last = st; return; } // the scroll position restored after a redraw is not the person scrolling
+    if (animLevel() >= 2) { const d = st - last; if (Math.abs(d) > 10) { fab.classList.toggle('fabhide', d > 0 && st > 160); last = st; } }
+    clearTimeout(tm); tm = setTimeout(() => fab.classList.remove('fabhide'), 1000);
+  }, { passive: true });
 }
 function repEnter(patch) { Object.assign(UI.rep, patch); renderRoute(); animRoute('routefwd'); const p = $('.page'); if (p) p.scrollTop = 0; }
 
@@ -195,7 +207,7 @@ function repRowHtml(row) {
   return `<div class="rp-row" data-id="${row.id}"><span class="rp-h" aria-hidden="true">${IC.drag}</span><span class="chk">✓</span><span class="bd rpbd ${repBadge(row.kind)}">${esc(repKindLabel(row.kind))}</span><div class="rp-t"><b>${esc(title) || '–'}</b><span>${sub}</span></div><div class="rp-q">${lv}<i>${esc(t('rep_leaves').toLowerCase())}</i></div><span class="sc ${sc ? 'y' : 'n'}">✓</span></div>`;
 }
 function repViewMonth(main, f, m) {
-  const R = UI.rep; R.sel = null; R.selOff = null;
+  const R = UI.rep, keepSel = R.keepSel; R.keepSel = null; R.sel = null; R.selOff = null;
   const s = repStats(m);
   const card = k => `<div class="rp-c"><div class="l">${esc(t('rep_c_' + k))}</div><div class="v">${s.by[k].n}</div><div class="s">${fmtNum(s.by[k].l)} ${esc(t('rep_leaves').toLowerCase())}</div></div>`;
   const inner = `<div class="rp-cards">${REP_KINDS.map(card).join('')}</div>
@@ -247,10 +259,12 @@ function repViewMonth(main, f, m) {
     if (repManual(row.kind)) { repRowDlg(f, m, row); return; } // "Other" rows live only in the report: edited here
     repOpenRecord(row, r); // every other kind: the record is edited in its card, in the main list
   });
+  // in selection mode the handle of a selected row drags the whole selected group at once
   repDrag(box, '.rp-row', ids => {
     const by = new Map(m.rows.map(r => [r.id, r])), next = ids.map(i => by.get(i)).filter(Boolean);
     if (next.length === m.rows.length && next.some((r, i) => r !== m.rows[i])) { m.rows = next; m.ordTs = Date.now(); scheduleSave(); }
-  });
+  }, undefined, () => R.sel);
+  if (keepSel) { R.sel = new Set([...keepSel].filter(id => m.rows.some(r => r.id === id))); syncSel(); }
   if (R.hl) {
     const el = $(`.rp-row[data-id="${R.hl}"]`, box); R.hl = null;
     if (el) setTimeout(() => { el.scrollIntoView({ block: 'center' }); el.classList.add('hl'); setTimeout(() => el.classList.remove('hl'), 2200); }, 60);
@@ -289,8 +303,10 @@ function repNeighbour(dir) {
 }
 
 // drag an item (row or folder) by its handle, like the columns screen: the DOM is never reordered while dragging,
-// the dragged item follows the finger by transform and its neighbours slide aside; onDone gets the new id order
-function repDrag(box, sel, onDone, idKey) {
+// the dragged item follows the finger by transform and its neighbours slide aside; onDone gets the new id order.
+// group() may return the set of selected ids: dragging the handle of one of several selected rows moves them all together
+// (they gather under the finger, the others slide aside, on release the group lands as one block in the original order)
+function repDrag(box, sel, onDone, idKey, group) {
   const key = idKey || 'id';
   box.addEventListener('pointerdown', e => {
     const h = e.target.closest('.rp-h'); if (!h) return;
@@ -298,24 +314,59 @@ function repDrag(box, sel, onDone, idKey) {
     const items = [...box.querySelectorAll(sel)], from = items.indexOf(row); if (from < 0) return;
     const page = $('.page'); const tops = items.map(o => o.offsetTop), hs = items.map(o => o.offsetHeight), pitch = items.length > 1 ? tops[1] - tops[0] : hs[0];
     const st0 = page.scrollTop, y0 = e.clientY; let y = y0, to = from, raf = 0, spd = 0;
+    const sset = group ? group() : null, keep = sset && sset.size ? new Set(sset) : null;
+    const finish = ids => { if (keep) UI.rep.keepSel = keep; onDone(ids); repRerender(); };
     h.setPointerCapture(e.pointerId); row.classList.add('drag');
-    const apply = () => {
-      const dy = y - y0 + (page.scrollTop - st0); row.style.transform = `translateY(${dy}px)`;
-      const mid = tops[from] + hs[from] / 2 + dy; let nt = from;
-      for (let i = 0; i < items.length; i++) if (mid >= tops[i] && mid < tops[i] + hs[i]) { nt = i; break; }
-      if (mid < tops[0]) nt = 0; else if (mid >= tops[items.length - 1] + hs[items.length - 1]) nt = items.length - 1;
-      if (nt === to) return; to = nt;
-      items.forEach((o, i) => { if (o === row) return; const sh = from < to && i > from && i <= to ? -pitch : from > to && i < from && i >= to ? pitch : 0; o.style.transition = 'transform .15s'; o.style.transform = sh ? `translateY(${sh}px)` : ''; });
-    };
     const tick = () => { if (spd) { page.scrollTop += spd; apply(); } raf = requestAnimationFrame(tick); };
     const mv = ev => { y = ev.clientY; const r = page.getBoundingClientRect(); spd = y < r.top + 64 ? -8 : y > r.bottom - 64 ? 8 : 0; apply(); };
-    const up = () => {
-      cancelAnimationFrame(raf); h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
-      row.classList.remove('drag');
-      const ids = items.map(x => x.dataset[key]); const [mvd] = ids.splice(from, 1); ids.splice(to, 0, mvd);
-      items.forEach(o => { o.style.transform = ''; o.style.transition = ''; });
-      if (to !== from) { onDone(ids); repRerender(); }
-    };
+    let apply, up;
+    if (sset && sset.size > 1 && sset.has(row.dataset[key])) {
+      // ---- group drag ----
+      const gap = items.length > 1 ? tops[1] - tops[0] - hs[0] : 7, slot = items.map((_, i) => hs[i] + gap), mids = items.map((_, i) => tops[i] + hs[i] / 2);
+      const gi = [], ni = []; items.forEach((o, i) => (sset.has(o.dataset[key]) ? gi : ni).push(i));
+      const inBlock = new Map(); let acc = 0; gi.forEach(i => { inBlock.set(i, acc); acc += slot[i]; });
+      let p = ni.filter(i => i < from).length; // where the block goes among the other rows
+      const finalTops = pp => { const order = ni.slice(0, pp).concat(gi, ni.slice(pp)), ft = []; let t = tops[0]; order.forEach(i => { ft[i] = t; t += slot[i]; }); return ft; };
+      gi.forEach(i => items[i].classList.add('drag'));
+      const slideOthers = () => { const ft = finalTops(p); ni.forEach(i => { const o = items[i], d = ft[i] - tops[i]; o.style.transition = 'transform .15s'; o.style.transform = d ? `translateY(${d}px)` : ''; }); };
+      const place = anim => {
+        const dy = y - y0 + (page.scrollTop - st0), top0 = tops[from] + dy - inBlock.get(from);
+        gi.forEach(i => { const o = items[i]; o.style.transition = anim ? 'transform .18s' : 'none'; o.style.transform = `translateY(${top0 + inBlock.get(i) - tops[i]}px)`; });
+      };
+      apply = () => {
+        const dy = y - y0 + (page.scrollTop - st0), mid = tops[from] + hs[from] / 2 + dy, np = ni.filter(i => mids[i] < mid).length;
+        if (np !== p) { p = np; slideOthers(); }
+        place(false);
+      };
+      place(true); setTimeout(() => { if (items[from].classList.contains('drag')) place(false); }, 200); // the group gathers under the finger
+      up = () => {
+        cancelAnimationFrame(raf); h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+        const order = ni.slice(0, p).concat(gi, ni.slice(p)), ids = order.map(i => items[i].dataset[key]), ft = finalTops(p);
+        const same = order.every((i, k) => i === k);
+        gi.forEach(i => { const o = items[i]; o.style.transition = 'transform .15s'; o.style.transform = same ? '' : `translateY(${ft[i] - tops[i]}px)`; });
+        setTimeout(() => {
+          items.forEach(o => { o.classList.remove('drag'); o.style.transform = ''; o.style.transition = ''; });
+          if (!same) finish(ids); else if (keep) { /* nothing moved: selection stays as it is */ }
+        }, 170);
+      };
+    } else {
+      // ---- one item ----
+      apply = () => {
+        const dy = y - y0 + (page.scrollTop - st0); row.style.transform = `translateY(${dy}px)`;
+        const mid = tops[from] + hs[from] / 2 + dy; let nt = from;
+        for (let i = 0; i < items.length; i++) if (mid >= tops[i] && mid < tops[i] + hs[i]) { nt = i; break; }
+        if (mid < tops[0]) nt = 0; else if (mid >= tops[items.length - 1] + hs[items.length - 1]) nt = items.length - 1;
+        if (nt === to) return; to = nt;
+        items.forEach((o, i) => { if (o === row) return; const sh = from < to && i > from && i <= to ? -pitch : from > to && i < from && i >= to ? pitch : 0; o.style.transition = 'transform .15s'; o.style.transform = sh ? `translateY(${sh}px)` : ''; });
+      };
+      up = () => {
+        cancelAnimationFrame(raf); h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+        row.classList.remove('drag');
+        const ids = items.map(x => x.dataset[key]); const [mvd] = ids.splice(from, 1); ids.splice(to, 0, mvd);
+        items.forEach(o => { o.style.transform = ''; o.style.transition = ''; });
+        if (to !== from) finish(ids);
+      };
+    }
     h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up); raf = requestAnimationFrame(tick);
   });
 }
