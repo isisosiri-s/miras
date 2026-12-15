@@ -206,6 +206,13 @@ function repRowHtml(row) {
   const lr = repRowLeavesRaw(row), lv = lr === '' || lr == null ? '–' : fmtNum(repLeavesOf(lr));
   return `<div class="rp-row" data-id="${row.id}"><span class="rp-h" aria-hidden="true">${IC.drag}</span><span class="chk">✓</span><span class="bd rpbd ${repBadge(row.kind)}">${esc(repKindLabel(row.kind))}</span><div class="rp-t"><b>${esc(title) || '–'}</b><span>${sub}</span></div><div class="rp-q">${lv}<i>${esc(t('rep_leaves').toLowerCase())}</i></div><span class="sc ${sc ? 'y' : 'n'}">✓</span></div>`;
 }
+// records behind the selected report rows (each once)
+function repSelRecs(m, sel) { const seen = new Set(); return m.rows.filter(r => sel.has(r.id)).map(repRec).filter(r => r && !seen.has(r.uuid) && seen.add(r.uuid)); }
+// columns offered in the dialog: those every selected kind has (for one kind this is the main list's set)
+function repSelCols(recs) {
+  const kinds = [...new Set(recs.map(tyOf))], per = kinds.map(k => withType(k, () => liveCols().filter(c => c.kind !== 'id' && c.kind !== 'type')));
+  return per[0].filter(c => per.every(l => l.some(x => x.key === c.key)));
+}
 function repViewMonth(main, f, m) {
   const R = UI.rep, keepSel = R.keepSel; R.keepSel = null; R.sel = null; R.selOff = null;
   const s = repStats(m);
@@ -213,7 +220,7 @@ function repViewMonth(main, f, m) {
   const inner = `<div class="rp-cards">${REP_KINDS.map(card).join('')}</div>
     <div class="rp-tools"><button class="btn b2" id="rpSort">${IC.sort}${esc(t('rep_sort_type'))}</button><button class="btn b2" id="rpSel">${IC.select}${esc(t('rep_select'))}</button><button class="btn b1" id="rpArc">${IC.plus.replace('width="26" height="26"', 'width="18" height="18"')}${esc(t('rep_from_archive'))}</button></div>
     <div id="rpRows">${m.rows.length ? m.rows.map(repRowHtml).join('') : `<div class="empty">${esc(t('rep_list_empty'))}</div>`}</div>
-    <div class="rp-bar rpselbar hidden" id="rpSelBar"><button class="btn b2" id="rpSCancel">${esc(t('btn_cancel'))}</button><button class="btn b2" id="rpSAll"></button><button class="btn bad" id="rpSDel"></button></div>`;
+    <div class="rp-bar rpselbar hidden" id="rpSelBar"><button class="btn b2" id="rpSCancel">${esc(t('btn_cancel'))}</button><button class="btn b2" id="rpSAll"></button><button class="btn b2" id="rpSEdit">${esc(t('sel_edit'))}</button><button class="btn bad" id="rpSDel"></button></div>`;
   repShell(main, `${f.name} · ${repMonthName(m.m)}`, inner, t('rep_add'), () => repRowDlg(f, m), true);
   $('#rpArc').onclick = () => { UI.rep.pick = { sel: new Set(), q: '', tab: enabledTypes().includes(UI.tab) ? UI.tab : enabledTypes()[0] }; renderRoute(); animRoute(); const p = $('.page'); if (p) p.scrollTop = 0; };
   $('#rpSort').onclick = () => { m.rows = m.rows.map((r, i) => [r, i]).sort((a, b) => REP_KINDS.indexOf(a[0].kind) - REP_KINDS.indexOf(b[0].kind) || a[1] - b[1]).map(x => x[0]); m.ordTs = Date.now(); scheduleSave(); repRerender(); };
@@ -229,11 +236,17 @@ function repViewMonth(main, f, m) {
     $$('.rp-row', box).forEach(el => { const c = R.sel.has(el.dataset.id); el.classList.toggle('on', c); el.querySelector('.chk').classList.toggle('on', c); });
     $('#rpSAll').textContent = R.sel.size && R.sel.size === m.rows.length ? t('rep_sel_none') : t('rep_sel_all');
     $('#rpSDel').textContent = t('rep_del_n', { n: R.sel.size }); $('#rpSDel').disabled = !R.sel.size;
+    $('#rpSEdit').disabled = !repSelRecs(m, R.sel).length;
   };
   R.selOff = () => { R.sel = null; syncSel(); };
   $('#rpSel').onclick = () => { if (!m.rows.length) return; R.sel = new Set(); syncSel(); };
   $('#rpSCancel').onclick = () => history.back();
   $('#rpSAll').onclick = () => { R.sel = R.sel.size === m.rows.length ? new Set() : new Set(m.rows.map(r => r.id)); syncSel(); };
+  // the same "change value" dialog as in the main list; it writes into the records of the selected rows (manual «Прочее» rows have none)
+  $('#rpSEdit').onclick = () => {
+    const recs = repSelRecs(m, R.sel); if (!recs.length) return;
+    massChange({ recs, cols: repSelCols(recs), done: () => { R.sel = null; R.selOff = null; repRerender(); } });
+  };
   $('#rpSDel').onclick = async () => {
     const n = R.sel.size; if (!n) return;
     if (!(await confirmDlg(t('rep_del_rows', { n }), t('btn_delete'), true))) return;

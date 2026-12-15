@@ -918,20 +918,21 @@ function readInput(c, root) {
   if (c.kind === 'number') { if (v === '') return ''; const n = parseNum(v); return n === null ? v : n; }
   return v;
 }
-async function massChange() {
-  const cols = liveCols().filter(c => c.kind !== 'id');
-  if (!UI.sel.size) return;
+// ext (reports): { recs, cols, done } — the same dialog for the records of the selected report rows
+async function massChange(ext) {
+  const cols = ext ? ext.cols : liveCols().filter(c => c.kind !== 'id');
+  if (ext ? !ext.recs.length : !UI.sel.size) return;
   const opts = cols.map(c => `<option value="${c.key}">${esc(colName(c))}</option>`).join('');
   let cur = cols[0];
   const draw = m => { $('#chgin', m).innerHTML = fieldInputHtml(cur, cur.kind === 'check' ? false : '', 'f_' + cur.key, { label: colName(cur) }); bindCheckButtons(m); };
   const res = await ask({
     title: t('chg_title'), html: `<div class="fld"><div class="lbl">${t('chg_col')}</div><select class="inp" id="chgcol">${opts}</select></div><div class="fld"><div class="lbl">${t('chg_val')}</div><div id="chgin"></div></div>`,
-    onMount: m => { draw(m); $('#chgcol', m).onchange = e => { cur = colDef(e.target.value); draw(m); }; },
+    onMount: m => { draw(m); $('#chgcol', m).onchange = e => { cur = cols.find(c => c.key === e.target.value); draw(m); }; },
     buttons: [{ label: t('btn_cancel'), v: null }, { label: t('chg_apply'), cls: 'b1', v: m => ({ key: cur.key, val: readInput(cur, m) }) }],
   });
   if (!res) return;
-  const rs = selRecords(); rs.forEach(r => updateRecord(r, { [res.key]: res.val }));
-  toast(t('mass_done', { n: rs.length })); clearSel();
+  const rs = ext ? ext.recs : selRecords(); rs.forEach(r => updateRecord(r, { [res.key]: res.val }));
+  toast(t('mass_done', { n: rs.length })); if (ext) ext.done(); else clearSel();
 }
 
 // ---------- card ----------
