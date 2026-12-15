@@ -502,8 +502,10 @@ async function repFromList(sel, done) {
   });
   if (!pick || !pick.m) return;
   const r = await repAddRecs(pick.f, pick.m, recs);
-  if (done) done();
+  // the result dialog goes first and the selection is cleared after it closes: clearSel() pops a history entry asynchronously,
+  // and a dialog opened in the meantime lost its own entry, so the next Back left the app
   await repAddResult(r, recs.length);
+  if (done) done();
 }
 
 // ---------- "In reports" block of the record card ----------

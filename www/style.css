@@ -694,3 +694,4 @@ html[data-anim="1"] .spin{animation:spin .8s linear infinite!important}
 .chg-list{max-height:30vh;overflow:auto;margin-top:8px;border:1px solid var(--border);border-radius:10px}
 .chg-row{display:flex;justify-content:space-between;gap:10px;padding:6px 10px;font-size:.88rem;border-bottom:1px solid var(--border)}.chg-row:last-child{border-bottom:0}
 .chg-row b{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chg-row span{color:var(--muted,#888);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.selbar .selact .sb.dis{opacity:.45}

@@ -407,7 +407,6 @@ function switchTab(ty, opts = {}) {
   if (ty === UI.tab) return;
   const tw = $('#tw'), cur = tabState(UI.tab);
   cur.filter = UI.filter; cur.colf = UI.colf || {}; cur.scroll = tw ? tw.scrollTop : 0; cur.sq = UI.q;
-  if (UI.selMode || UI.sel.size) clearSel(false, true);
   const dir = tabList().indexOf(ty) - tabList().indexOf(UI.tab);
   UI.tab = ty; ensureTab();
   const st = tabState(ty); UI.filter = st.filter; UI.colf = st.colf; UI.sort = loadSortOf(ty);
@@ -453,7 +452,7 @@ function computeList() {
   const S = UI._srch; let l;
   if (toks.length && S && S.rev === DB.rev && S.base === base && S.nq && nq.startsWith(S.nq) && S.list) l = S.list.slice(); // typing one more letter: narrow the previous result instead of scanning all records
   else l = DB.records.filter(r => isLive(r) && tyOf(r) === UI.tab);
-  { const sig = base + '|' + UI.q; if (UI._selSig !== sig) { UI._selSig = sig; if (UI.sel.size) UI.sel.clear(); } } // the search / filter changed: hidden records must not stay selected
+  { const sig = base + '|' + UI.q; if (UI._selSig !== sig) { const sameTab = UI._selSigTab === UI.tab; UI._selSig = sig; UI._selSigTab = UI.tab; if (UI.sel.size && sameTab) UI.sel.clear(); } } // the search / filter changed inside a tab: hidden records must not stay selected; opening another kind tab keeps the selection (it is shared by all kinds)
   if (UI.filter === 'scanned') l = l.filter(r => r.scanned); else if (UI.filter === 'not') l = l.filter(r => !r.scanned);
   else if (UI.filter === 'pin') l = l.filter(r => r.pin);
   else if (UI.filter === 'rest') l = l.filter(r => r.restored); else if (UI.filter === 'notrest') l = l.filter(r => !r.restored);
@@ -833,6 +832,8 @@ function clearSel(fromBack, noRefresh) {
   if (UI.selLayer && !fromBack) { const l = UI.selLayer; UI.selLayer = null; dropLayer(l); } else UI.selLayer = null;
   if (!noRefresh) refreshList();
 }
+// every record of the open tab (as filtered / searched) is selected: «select all» then works as «clear» for this tab only
+function selAllOn() { const l = computeList(); return l.length > 0 && l.every(r => UI.sel.has(r.uuid)); }
 function toggleSel(u) {
   if (UI.sel.has(u)) UI.sel.delete(u); else UI.sel.add(u);
   if (!isWide() && UI.sel.size === 0 && UI.selMode) { clearSel(); return; }
@@ -855,11 +856,11 @@ function renderSelbar() {
   if (s.parentElement) s.parentElement.classList.toggle('selmode', on);
   if (!on) { s.classList.add('hidden'); s.innerHTML = ''; return; }
   s.classList.remove('hidden');
-  const rs = selRecords(), allPin = rs.length && rs.every(r => r.pin);
-  s.innerHTML = `<div class="selhead"><button class="selx" id="sbX" aria-label="${esc(t('close'))}">${IC.close}</button><span class="selcnt">${t('sel_count', { n: UI.sel.size })}</span><button class="selall" id="sbAll">${t('sel_all')} (${fmtInt(computeList().length)})</button></div>
-    <div class="selact">${scanUiOn() ? `<button class="sb pri" id="sbMark">${IC.scanI(22)}<span>${esc(t('col_scan'))}</span></button>` : ''}${restUiOn() ? `<button class="sb" id="sbRest">${IC.wrench(22)}<span>${esc(t('col_rest'))}</span></button>` : ''}<button class="sb" id="sbPin">${IC.lamp(22)}<span>${allPin ? t('pin_off') : t('pin_on')}</span></button><button class="sb" id="sbChg">${IC.edit}<span>${esc(t('sel_edit'))}</span></button>${H.repOn !== false ? `<button class="sb" id="sbRep">${IC.report}<span>${esc(t('sel_to_rep'))}</span></button>` : ''}${enabledTypes().length > 1 ? `<button class="sb" id="sbTy">${IC.tag(22)}<span>${esc(t('col_type'))}</span></button>` : ''}<button class="sb del" id="sbDel">${IC.trash}<span>${t('btn_delete')}</span></button></div>`;
+  const rs = selRecords(), allPin = rs.length && rs.every(r => r.pin), mixed = new Set(rs.map(tyOf)).size > 1;
+  s.innerHTML = `<div class="selhead"><button class="selx" id="sbX" aria-label="${esc(t('close'))}">${IC.close}</button><span class="selcnt">${t('sel_count', { n: UI.sel.size })}</span><button class="selall" id="sbAll">${t(selAllOn() ? 'sel_none' : 'sel_all')} (${fmtInt(computeList().length)})</button></div>
+    <div class="selact">${scanUiOn() ? `<button class="sb pri" id="sbMark">${IC.scanI(22)}<span>${esc(t('col_scan'))}</span></button>` : ''}${restUiOn() ? `<button class="sb" id="sbRest">${IC.wrench(22)}<span>${esc(t('col_rest'))}</span></button>` : ''}<button class="sb" id="sbPin">${IC.lamp(22)}<span>${allPin ? t('pin_off') : t('pin_on')}</span></button><button class="sb${mixed ? ' dis' : ''}" id="sbChg">${IC.edit}<span>${esc(t('sel_edit'))}</span></button>${H.repOn !== false ? `<button class="sb" id="sbRep">${IC.report}<span>${esc(t('sel_to_rep'))}</span></button>` : ''}${enabledTypes().length > 1 ? `<button class="sb" id="sbTy">${IC.tag(22)}<span>${esc(t('col_type'))}</span></button>` : ''}<button class="sb del" id="sbDel">${IC.trash}<span>${t('btn_delete')}</span></button></div>`;
   const rb = $('#sbRest'); if (rb) rb.onclick = () => { const r2 = selRecords().filter(r => !r.restored); r2.forEach(r => updateRecord(r, { restored: true })); toast(t('mass_done', { n: r2.length })); clearSel(); };
-  $('#sbAll').onclick = () => { computeList().forEach(r => UI.sel.add(r.uuid)); UI.selMode = true; refreshList(); };
+  $('#sbAll').onclick = () => { const l = computeList(); if (selAllOn()) l.forEach(r => UI.sel.delete(r.uuid)); else l.forEach(r => UI.sel.add(r.uuid)); UI.selMode = true; if (!UI.sel.size && !isWide()) { clearSel(); return; } refreshList(); };
   $('#sbX').onclick = () => clearSel();
   $('#sbPin').onclick = () => { const rs = selRecords(), on = !rs.every(r => r.pin); rs.forEach(r => updateRecord(r, { pin: on })); toast(t(on ? 'pin_done' : 'unpin_done', { n: rs.length })); clearSel(); };
   const mb = $('#sbMark'); if (mb) mb.onclick = () => { const rs = selRecords().filter(r => !r.scanned); rs.forEach(r => updateRecord(r, { scanned: true })); toast(t('mass_done', { n: rs.length })); clearSel(); };
@@ -867,7 +868,7 @@ function renderSelbar() {
     const rs = selRecords(); if (!rs.length) return;
     if (await confirmDlg(t('confirm_del', { n: rs.length }), t('btn_delete'), true)) { trashRecords(rs); toast(t('toast_trashed', { n: rs.length })); clearSel(); }
   };
-  $('#sbChg').onclick = () => massChange();
+  $('#sbChg').onclick = () => { if (new Set(selRecords().map(tyOf)).size > 1) { toast(t('chg_mixed'), 3200); return; } massChange(); };
   { const rb2 = $('#sbRep'); if (rb2) rb2.onclick = () => repFromList(selRecords(), () => clearSel()); }
   const ty = $('#sbTy'); if (ty) ty.onclick = () => massChangeType();
 }
@@ -921,7 +922,8 @@ function readInput(c, root) {
 }
 // ext (reports): { recs, cols, done } — the same dialog for the records of the selected report rows
 async function massChange(ext) {
-  const cols = ext ? ext.cols : liveCols().filter(c => c.kind !== 'id');
+  const selTy = ext ? null : tyOf(selRecords()[0] || {});
+  const cols = ext ? ext.cols : withType(selTy, () => liveCols().filter(c => c.kind !== 'id'));
   if (ext ? !ext.recs.length : !UI.sel.size) return;
   const opts = cols.map(c => `<option value="${c.key}">${esc(colName(c))}</option>`).join('');
   let cur = cols[0];
