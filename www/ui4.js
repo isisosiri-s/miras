@@ -449,9 +449,8 @@ function repViewPick(main, f, m) {
   };
   $('#rpPAdd').onclick = () => repPickAdd(f, m, R);
 }
-async function repPickAdd(f, m0, R) {
-  const recs = [...R.sel].map(u => byUuid().get(u)).filter(r => r && isLive(r) && tyOf(r)).sort((a, b) => a.id - b.id);
-  if (!recs.length) return;
+// adds records to a month: already there -> skipped, listed in another month -> asked; returns the counts
+async function repAddRecs(f, m0, recs) {
   let added = 0, sc = 0, ns = 0, skipped = 0;
   for (const rec of recs) {
     const m = repLiveMonth(f, m0); // re-resolved after every prompt: a sync may have replaced the month
@@ -467,9 +466,44 @@ async function repPickAdd(f, m0, R) {
     added++; if (rec.scanned) sc++; else ns++;
   }
   scheduleSave();
-  UI.rep.pick = null; renderRoute();
+  return { added, sc, ns, skipped };
+}
+async function repAddResult(r, total) {
   const p = x => `<p>${x}</p>`;
-  await ask({ title: t('rep_result', { a: added, n: recs.length }), center: true, html: p(esc(t('rep_res_scan', { a: sc, b: ns }))) + (skipped ? `<p class="rp-s">${esc(t('rep_skipped', { n: skipped }))}</p>` : ''), buttons: [{ label: t('ok'), v: true, cls: 'b1' }] });
+  await ask({ title: t('rep_result', { a: r.added, n: total }), center: true, html: p(esc(t('rep_res_scan', { a: r.sc, b: r.ns }))) + (r.skipped ? `<p class="rp-s">${esc(t('rep_skipped', { n: r.skipped }))}</p>` : ''), buttons: [{ label: t('ok'), v: true, cls: 'b1' }] });
+}
+async function repPickAdd(f, m0, R) {
+  const recs = [...R.sel].map(u => byUuid().get(u)).filter(r => r && isLive(r) && tyOf(r)).sort((a, b) => a.id - b.id);
+  if (!recs.length) return;
+  const r = await repAddRecs(f, m0, recs);
+  UI.rep.pick = null; renderRoute();
+  await repAddResult(r, recs.length);
+}
+// "To report" in the selection bar of the main list: pick a year folder and one of its months, then add the selected records
+async function repFromList(sel, done) {
+  const recs = sel.filter(r => r && isLive(r) && tyOf(r)).sort((a, b) => a.id - b.id);
+  if (!recs.length) return;
+  const folders = DB.reports.filter(f => f.months.length);
+  if (!folders.length) { await ask({ title: t('rep_to_none'), center: true, html: `<p>${esc(t('rep_to_none_text'))}</p>`, buttons: [{ label: t('ok'), v: true, cls: 'b1' }] }); return; }
+  const pick = await ask({
+    title: t('rep_to_title', { n: recs.length }),
+    html: `<div class="fld"><div class="lbl">${esc(t('rep_to_folder'))}</div><select class="inp" id="rtF">${folders.map(f => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></div><div class="lbl">${esc(t('rep_pick_month'))}</div><div class="rp-months" id="rtM"></div>`,
+    buttons: [{ label: t('btn_cancel'), v: null, cls: 'b2' }],
+    onMount: (mb, finish) => {
+      const sel = $('#rtF', mb), box = $('#rtM', mb);
+      sel.value = folders[folders.length - 1].id; // the newest folder by default
+      const draw = () => {
+        const f = folders.find(x => x.id === sel.value); if (!f) return;
+        box.innerHTML = [...f.months].sort((a, b) => a.m - b.m).map(m => `<button type="button" class="rp-mo" data-m="${m.id}">${esc(repMonthName(m.m))}</button>`).join('');
+        $$('[data-m]', box).forEach(b => b.onclick = () => finish({ f, m: f.months.find(x => x.id === b.dataset.m) }));
+      };
+      sel.onchange = draw; draw();
+    },
+  });
+  if (!pick || !pick.m) return;
+  const r = await repAddRecs(pick.f, pick.m, recs);
+  if (done) done();
+  await repAddResult(r, recs.length);
 }
 
 // ---------- "In reports" block of the record card ----------

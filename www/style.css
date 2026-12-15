@@ -691,3 +691,6 @@ html[data-anim="1"] .spin{animation:spin .8s linear infinite!important}
 .chips.fl,.selbar.fl{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 24px);mask-image:linear-gradient(90deg,transparent 0,#000 24px)}
 .chips.fr,.selbar.fr{-webkit-mask-image:linear-gradient(270deg,transparent 0,#000 24px);mask-image:linear-gradient(270deg,transparent 0,#000 24px)}
 .chips.fl.fr,.selbar.fl.fr{-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 24px,#000 calc(100% - 24px),transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 24px,#000 calc(100% - 24px),transparent 100%)}
+.chg-list{max-height:30vh;overflow:auto;margin-top:8px;border:1px solid var(--border);border-radius:10px}
+.chg-row{display:flex;justify-content:space-between;gap:10px;padding:6px 10px;font-size:.88rem;border-bottom:1px solid var(--border)}.chg-row:last-child{border-bottom:0}
+.chg-row b{flex:none;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chg-row span{color:var(--muted,#888);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

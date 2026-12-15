@@ -857,7 +857,7 @@ function renderSelbar() {
   s.classList.remove('hidden');
   const rs = selRecords(), allPin = rs.length && rs.every(r => r.pin);
   s.innerHTML = `<div class="selhead"><button class="selx" id="sbX" aria-label="${esc(t('close'))}">${IC.close}</button><span class="selcnt">${t('sel_count', { n: UI.sel.size })}</span><button class="selall" id="sbAll">${t('sel_all')} (${fmtInt(computeList().length)})</button></div>
-    <div class="selact">${scanUiOn() ? `<button class="sb pri" id="sbMark">${IC.scanI(22)}<span>${esc(t('col_scan'))}</span></button>` : ''}${restUiOn() ? `<button class="sb" id="sbRest">${IC.wrench(22)}<span>${esc(t('col_rest'))}</span></button>` : ''}<button class="sb" id="sbPin">${IC.lamp(22)}<span>${allPin ? t('pin_off') : t('pin_on')}</span></button><button class="sb" id="sbChg">${IC.edit}<span>${esc(t('sel_edit'))}</span></button>${enabledTypes().length > 1 ? `<button class="sb" id="sbTy">${IC.tag(22)}<span>${esc(t('col_type'))}</span></button>` : ''}<button class="sb del" id="sbDel">${IC.trash}<span>${t('btn_delete')}</span></button></div>`;
+    <div class="selact">${scanUiOn() ? `<button class="sb pri" id="sbMark">${IC.scanI(22)}<span>${esc(t('col_scan'))}</span></button>` : ''}${restUiOn() ? `<button class="sb" id="sbRest">${IC.wrench(22)}<span>${esc(t('col_rest'))}</span></button>` : ''}<button class="sb" id="sbPin">${IC.lamp(22)}<span>${allPin ? t('pin_off') : t('pin_on')}</span></button><button class="sb" id="sbChg">${IC.edit}<span>${esc(t('sel_edit'))}</span></button>${H.repOn !== false ? `<button class="sb" id="sbRep">${IC.report}<span>${esc(t('sel_to_rep'))}</span></button>` : ''}${enabledTypes().length > 1 ? `<button class="sb" id="sbTy">${IC.tag(22)}<span>${esc(t('col_type'))}</span></button>` : ''}<button class="sb del" id="sbDel">${IC.trash}<span>${t('btn_delete')}</span></button></div>`;
   const rb = $('#sbRest'); if (rb) rb.onclick = () => { const r2 = selRecords().filter(r => !r.restored); r2.forEach(r => updateRecord(r, { restored: true })); toast(t('mass_done', { n: r2.length })); clearSel(); };
   $('#sbAll').onclick = () => { computeList().forEach(r => UI.sel.add(r.uuid)); UI.selMode = true; refreshList(); };
   $('#sbX').onclick = () => clearSel();
@@ -868,6 +868,7 @@ function renderSelbar() {
     if (await confirmDlg(t('confirm_del', { n: rs.length }), t('btn_delete'), true)) { trashRecords(rs); toast(t('toast_trashed', { n: rs.length })); clearSel(); }
   };
   $('#sbChg').onclick = () => massChange();
+  { const rb2 = $('#sbRep'); if (rb2) rb2.onclick = () => repFromList(selRecords(), () => clearSel()); }
   const ty = $('#sbTy'); if (ty) ty.onclick = () => massChangeType();
 }
 // move the selected records to another kind: the ones that cannot go (inventory number taken / missing) stay and are counted
@@ -931,8 +932,44 @@ async function massChange(ext) {
     buttons: [{ label: t('btn_cancel'), v: null }, { label: t('chg_apply'), cls: 'b1', v: m => ({ key: cur.key, val: readInput(cur, m) }) }],
   });
   if (!res) return;
-  const rs = ext ? ext.recs : selRecords(); rs.forEach(r => updateRecord(r, { [res.key]: res.val }));
-  toast(t('mass_done', { n: rs.length })); if (ext) ext.done(); else clearSel();
+  const rs = ext ? ext.recs : selRecords();
+  const col = cols.find(c => c.key === res.key);
+  const changed = await applyMassValue(rs, col, res.val);
+  if (changed === null) return; // cancelled in the "already filled" question: nothing is written, the selection stays
+  toast(t('mass_done', { n: changed })); if (ext) ext.done(); else clearSel();
+}
+// the glue between an old and a new value in "add next to": «Шкаф 1 - Шкаф 2»
+const CHG_SEP = ' - ';
+const chgParts = v => String(v).split(CHG_SEP).map(x => x.trim().toLowerCase());
+// Writes one value into the records. A record whose field is already filled with something else raises ONE question for all of
+// them: replace / add next to (text only) / skip. Returns how many records changed, or null when the person cancelled.
+async function applyMassValue(rs, col, val) {
+  const key = col.key, txt = col.kind === 'text', num = col.kind === 'number';
+  const nv = (txt || num) ? String(val == null ? '' : val).trim() : '';
+  const has = r => String(r[key] == null ? '' : r[key]).trim();
+  // only text / number fields can be "already filled"; clearing a field (empty new value) is never a conflict
+  const clash = (txt || num) && nv !== '' ? rs.filter(r => has(r) !== '' && has(r).toLowerCase() !== nv.toLowerCase()) : [];
+  let mode = 'rep';
+  if (clash.length) {
+    const rows = clash.map(r => `<div class="chg-row"><b>${esc(r.inv || r.title || '–')}</b><span>${esc(has(r))}</span></div>`).join('');
+    mode = await ask({
+      title: t('chg_fill_title'), dismiss: false,
+      html: `<p>${esc(t('chg_fill_text', { a: clash.length, n: rs.length, col: colName(col), v: nv }))}</p><div class="chg-list">${rows}</div>`,
+      buttons: [{ label: t('btn_cancel'), v: null, cls: 'b2' }, { label: t('chg_skip'), v: 'skip', cls: 'b2' }, ...(txt ? [{ label: t('chg_add'), v: 'add', cls: 'b2' }] : []), { label: t('chg_replace'), v: 'rep', cls: 'b1' }],
+    });
+    if (!mode) return null;
+  }
+  let n = 0;
+  for (const r of rs) {
+    const old = has(r);
+    if (old !== '' && old.toLowerCase() === nv.toLowerCase() && (txt || num)) continue; // already exactly that
+    if (old !== '' && (txt || num) && nv !== '') {
+      if (mode === 'skip') continue;
+      if (mode === 'add' && txt) { if (chgParts(old).includes(nv.toLowerCase())) continue; updateRecord(r, { [key]: old + CHG_SEP + nv }); n++; continue; }
+    }
+    updateRecord(r, { [key]: val }); n++;
+  }
+  return n;
 }
 
 // ---------- card ----------
