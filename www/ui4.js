@@ -38,6 +38,9 @@ function repRec(row) {
   if (row.ref) { const r = byUuid().get(row.ref); return r && isLive(r) ? r : null; }
   return row.inv && TYPES.includes(row.kind) && hasInvType(row.kind) ? findByInv(row.inv, undefined, row.kind) : null;
 }
+// kind and inventory number of a row: a row taken from the list reads the live record, so a change in the card (kind, inventory number) shows up in the report; the values saved in the row are only a fallback
+function repRowKind(row) { const r = repRec(row); return r ? tyOf(r) : row.kind; }
+function repRowInv(row) { const r = repRec(row); return r ? (hasInvType(tyOf(r)) ? (r.inv || '') : '') : (row.inv || ''); }
 // leaves of a row: a row taken from the list reads the live record (the number saved in the row is only a fallback), so a change in the card shows up in every total
 function repRowLeavesRaw(row) { const r = repRec(row); return r ? r.pages : row.leaves; }
 function repRowTitle(row) { const r = repRec(row); return (r && r.title) || row.title || ''; }
@@ -48,7 +51,7 @@ function repStats(m) {
   const s = { n: 0, l: 0, sn: 0, sl: 0, rest: 0, by: Object.fromEntries(REP_KINDS.map(k => [k, { n: 0, l: 0 }])) };
   for (const mo of (Array.isArray(m) ? m : [m])) for (const row of mo.rows) {
     const l = repLeavesOf(repRowLeavesRaw(row)); s.n++; s.l += l;
-    const b = s.by[row.kind] || s.by.manuscript; b.n++; b.l += l;
+    const b = s.by[repRowKind(row)] || s.by.manuscript; b.n++; b.l += l;
     if (repRowScanned(row)) { s.sn++; s.sl += l; }
     const r = repRec(row); if (r && r.restored) s.rest++;
   }
@@ -59,7 +62,8 @@ const repKey = s => norm(s).replace(/[^\p{L}\p{N}]+/gu, '');
 function repSearchInv(q) {
   const k = repKey(q), out = []; if (!k) return { out, more: false };
   for (const f of DB.reports) for (const m of [...f.months].sort((a, b) => a.m - b.m)) for (const row of m.rows) {
-    if (!(row.inv && repKey(row.inv).includes(k)) && !repKey(repRowTitle(row)).includes(k)) continue;
+    const inv = repRowInv(row);
+    if (!(inv && repKey(inv).includes(k)) && !repKey(repRowTitle(row)).includes(k)) continue;
     if (out.length >= 100) return { out, more: true };
     out.push({ f, m, row });
   }
@@ -68,7 +72,7 @@ function repSearchInv(q) {
 function repHitsHtml(q) {
   const { out, more } = repSearchInv(q);
   if (!out.length) return `<div class="empty">${esc(t('rep_g_none'))}</div>`;
-  return out.map(({ f, m, row }) => `<div class="rp-pr" data-hit="1" data-f="${f.id}" data-m="${m.id}" data-id="${row.id}"><span class="bd rpbd ${repBadge(row.kind)}">${esc(repKindLabel(row.kind))}</span><div class="rp-t"><b>${esc(repRowTitle(row)) || '–'}</b><span>${esc(t('rep_inv'))} ${esc(row.inv)} · ${esc(f.name)} · ${esc(repMonthName(m.m))}</span></div><span class="sc ${repRowScanned(row) ? 'y' : 'n'}">✓</span></div>`).join('') + (more ? `<div class="rp-hint">${esc(t('rep_g_more', { n: 100 }))}</div>` : '');
+  return out.map(({ f, m, row }) => `<div class="rp-pr" data-hit="1" data-f="${f.id}" data-m="${m.id}" data-id="${row.id}"><span class="bd rpbd ${repBadge(repRowKind(row))}">${esc(repKindLabel(repRowKind(row)))}</span><div class="rp-t"><b>${esc(repRowTitle(row)) || '–'}</b><span>${esc(t('rep_inv'))} ${esc(repRowInv(row))} ·${esc(f.name)} · ${esc(repMonthName(m.m))}</span></div><span class="sc ${repRowScanned(row) ? 'y' : 'n'}">✓</span></div>`).join('') + (more ? `<div class="rp-hint">${esc(t('rep_g_more', { n: 100 }))}</div>` : '');
 }
 // is this record already listed in a month? (books by link, manuscripts/lithographs by inventory number)
 const repSame = (row, rec) => !repManual(row.kind) && (row.ref ? row.ref === rec.uuid : (hasInvType(tyOf(rec)) && row.kind === tyOf(rec) && !!invKey(rec.inv) && invKey(row.inv) === invKey(rec.inv)));
@@ -201,10 +205,10 @@ function repViewMonths(main, f) {
 
 // ---------- level 3: the report ----------
 function repRowHtml(row) {
-  const rec = repRec(row), sc = repRowScanned(row), title = repRowTitle(row);
-  const sub = repManual(row.kind) ? t('rep_manual') : `${row.inv ? `${t('rep_inv')} ${esc(row.inv)}` : esc(rec && rec.author || '')}${rec ? '' : `${row.inv || (rec && rec.author) ? ' · ' : ''}${t('rep_not_in_archive')}`}`;
+  const rec = repRec(row), sc = repRowScanned(row), title = repRowTitle(row), inv = repRowInv(row), kind = repRowKind(row);
+  const sub = repManual(row.kind) ? t('rep_manual') : `${inv ? `${t('rep_inv')} ${esc(inv)}` : esc(rec && rec.author || '')}${rec ? '' : `${inv || (rec && rec.author) ? ' · ' : ''}${t('rep_not_in_archive')}`}`;
   const lr = repRowLeavesRaw(row), lv = lr === '' || lr == null ? '–' : fmtNum(repLeavesOf(lr));
-  return `<div class="rp-row" data-id="${row.id}"><span class="rp-h" aria-hidden="true">${IC.drag}</span><span class="chk">✓</span><span class="bd rpbd ${repBadge(row.kind)}">${esc(repKindLabel(row.kind))}</span><div class="rp-t"><b>${esc(title) || '–'}</b><span>${sub}</span></div><div class="rp-q">${lv}<i>${esc(t('rep_leaves').toLowerCase())}</i></div><span class="sc ${sc ? 'y' : 'n'}">✓</span></div>`;
+  return `<div class="rp-row" data-id="${row.id}"><span class="rp-h" aria-hidden="true">${IC.drag}</span><span class="chk">✓</span><span class="bd rpbd ${repBadge(kind)}">${esc(repKindLabel(kind))}</span><div class="rp-t"><b>${esc(title) || '–'}</b><span>${sub}</span></div><div class="rp-q">${lv}<i>${esc(t('rep_leaves').toLowerCase())}</i></div><span class="sc ${sc ? 'y' : 'n'}">✓</span></div>`;
 }
 // records behind the selected report rows (each once)
 function repSelRecs(m, sel) { const seen = new Set(); return m.rows.filter(r => sel.has(r.id)).map(repRec).filter(r => r && !seen.has(r.uuid) && seen.add(r.uuid)); }
@@ -223,7 +227,7 @@ function repViewMonth(main, f, m) {
     <div class="rp-bar rpselbar hidden" id="rpSelBar"><button class="btn b2" id="rpSCancel">${esc(t('btn_cancel'))}</button><button class="btn b2" id="rpSAll"></button><button class="btn b2" id="rpSEdit">${esc(t('sel_edit'))}</button><button class="btn bad" id="rpSDel"></button></div>`;
   repShell(main, `${f.name} · ${repMonthName(m.m)}`, inner, t('rep_add'), () => repRowDlg(f, m), true);
   $('#rpArc').onclick = () => { UI.rep.pick = { sel: new Set(), q: '', tab: enabledTypes().includes(UI.tab) ? UI.tab : enabledTypes()[0] }; renderRoute(); animRoute(); const p = $('.page'); if (p) p.scrollTop = 0; };
-  $('#rpSort').onclick = () => { m.rows = m.rows.map((r, i) => [r, i]).sort((a, b) => REP_KINDS.indexOf(a[0].kind) - REP_KINDS.indexOf(b[0].kind) || a[1] - b[1]).map(x => x[0]); m.ordTs = Date.now(); scheduleSave(); repRerender(); };
+  $('#rpSort').onclick = () => { m.rows = m.rows.map((r, i) => [r, i]).sort((a, b) => REP_KINDS.indexOf(repRowKind(a[0])) - REP_KINDS.indexOf(repRowKind(b[0])) || a[1] - b[1]).map(x => x[0]); m.ordTs = Date.now(); scheduleSave(); repRerender(); };
   const box = $('#rpRows'), bar = $('#rpSelBar');
   // selection mode (in place, so the scroll position stays)
   const syncSel = () => {

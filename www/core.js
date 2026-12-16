@@ -279,6 +279,17 @@ function fixCols(cols, ty) {
   for (const b of BUILTIN_COLS) if (!out.find(c => c.key === b.key)) out.push({ key: b.key, b: 1, kind: b.kind, names: null, hidden: defaultHidden(b.key, ty), opts: [], mts: 0 });
   return out;
 }
+// older report rows taken from the list found their record only by kind + inventory number; tie each to its record once, here,
+// so a later change of the inventory number in the card does not cut the row from its record (it is saved with the next save)
+function linkReportRows() {
+  try {
+    for (const f of DB.reports) for (const m of (f.months || [])) for (const row of (m.rows || [])) {
+      if (row.ref || row.kind === 'other' || !row.inv || !hasInvType(row.kind)) continue;
+      const r = findByInv(row.inv, undefined, row.kind);
+      if (r) row.ref = r.uuid;
+    }
+  } catch (e) { console.error('linkReportRows', e); }
+}
 function loadDataObj(o) {
   DB.records = o.records || []; DB.draft = o.draft || null; DB.reports = Array.isArray(o.reports) ? o.reports : [];
   DB.repTomb = o.repTomb && typeof o.repTomb === 'object' ? o.repTomb : {}; DB.repOrd = o.repOrd || 0;
@@ -294,6 +305,7 @@ function loadDataObj(o) {
   DB._migrated = false;
   if (old) migrateTo2();
   DB._byUuid = null; DB.rev++;
+  linkReportRows();
 }
 // first start of the version with kinds: the old scan / restoration switches become column visibility, the ID column goes away,
 // lithographs get their own numbering from 1 (manuscript numbers stay as they are)
