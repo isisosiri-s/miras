@@ -34,7 +34,7 @@ function viewTrash(main) {
   const items = DB.records.filter(r => r.del && !r.purged).sort((a, b) => b.del - a.del);
   for (const u of [...TR.sel]) if (!items.some(r => r.uuid === u)) TR.sel.delete(u);
   const n = TR.sel.size;
-  const rows = items.map(r => { const on = TR.sel.has(r.uuid); return `<div class="trrow${on ? ' sel' : ''}" data-u="${r.uuid}"><b class="cb ${on ? 'on' : ''}" data-cb="1">${on ? IC.ok(14, 'currentColor') : ''}</b>${trKindBadge(r)}<div class="nm"><b>${esc(trMain(r))}</b><span>ID ${r.id} · ${t('trash_days', { n: trashDaysLeft(r) })}</span></div>
+  const rows = items.map(r => { const on = TR.sel.has(r.uuid); return `<div class="trrow${on ? ' sel' : ''}" data-u="${r.uuid}"><b class="cb ${on ? 'on' : ''}" data-cb="1">${on ? IC.ok(14, 'currentColor') : ''}</b>${trKindBadge(r)}<div class="nm"><b>${esc(trMain(r))}</b><span>${t('trash_days', { n: trashDaysLeft(r) })}</span></div>
     <div class="ta"><button class="sbtn" data-act="restore">${t('trash_restore')}</button><button class="ib" style="color:var(--bad)" data-act="forever" aria-label="${esc(t('trash_forever'))}">${IC.trash}</button></div></div>`; }).join('');
   const bar = !items.length ? '' : n
     ? `<div class="trbar"><span class="cnt">${t('sel_count', { n })}</span><button class="sbtn" id="trSelAll">${t('sel_all')}</button><button class="sbtn" id="trRestoreSel">${t('trash_restore')}</button><button class="sbtn bad" id="trForeverSel">${IC.trash} ${t('trash_forever')}</button><button class="ib" id="trNone" aria-label="${esc(t('sel_none'))}">${IC.close}</button></div>`
@@ -356,7 +356,10 @@ function viewImport(main) {
     const v = I.rv[d.row].vals; const kindT = d.kind === 'exact' ? t('imp_dup_kind_exact') : d.kind === 'name' ? t('imp_dup_kind_name') : t('imp_dup_kind_file');
     // same inventory number: only skip / update (in the archive) — "add" would duplicate the number
     const acts = (d.kind === 'file' ? (d.byInv ? ['skip'] : ['skip', 'add']) : (d.byInv ? ['skip', 'update'] : ['skip', 'update', 'add'])).map(a => `<button data-k="${k}" data-a="${a}" class="${d.act === a ? 'on' : ''}">${t('imp_' + a)}</button>`).join('');
-    return `<div class="dup"><div class="h"><span>${esc(v.inv)} · ${esc(v.title || '')}</span><span style="color:var(--bad)">${d.uuid && byUuid().get(d.uuid) ? esc(recRef(byUuid().get(d.uuid))) : ''}</span></div><div class="s">${kindT}</div><div class="acts">${acts}</div></div>`;
+    // right side = what the record already in the list shows differently from the file row: its title when the inventory number matched, its inventory number when title+author matched (nothing for a book without number)
+    const exr = d.uuid ? byUuid().get(d.uuid) : null, qo = LANG === 'en' ? '“' : '«', qc = LANG === 'en' ? '”' : '»';
+    const side = !exr ? '' : d.kind === 'exact' ? (exr.title ? qo + exr.title + qc : '') : ((hasInvType(tyOf(exr)) && exr.inv) ? t('ref_inv', { inv: exr.inv }) : '');
+    return `<div class="dup"><div class="h"><span>${esc(v.inv)} · ${esc(v.title || '')}</span><span style="color:var(--bad)">${esc(side)}</span></div><div class="s">${kindT}</div><div class="acts">${acts}</div></div>`;
   }).join('');
   const canAdd = I.rv.length - I.skipped.length - I.dups.filter(d => d.act !== 'add').length;
   const et = enabledTypes();
