@@ -80,12 +80,20 @@ boot();
 
 // 1.3.7: every kind-tab row (columns, import/export, statistics, reports, pick-from-list) opens scrolled so the active tab is fully visible
 (() => {
+  // 1.3.19: a row that scrolls sideways fades at the edge that has more tabs behind it
+  const fade = row => {
+    const more = row.scrollWidth > row.clientWidth + 1;
+    row.classList.toggle('fade-r', more && row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
+    row.classList.toggle('fade-l', more && row.scrollLeft > 1);
+  };
   const reveal = row => {
     const on = row.querySelector('.vtab.on'); if (!on) return;
     if (row.scrollWidth > row.clientWidth + 1) row.scrollLeft = Math.max(0, on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2);
     row.dataset.rv = '1';
+    fade(row); row.addEventListener('scroll', () => fade(row), { passive: true });
   };
   let q = 0;
   const run = () => { q = 0; document.querySelectorAll('.colstabs:not([data-rv])').forEach(reveal); };
   new MutationObserver(() => { if (!q) q = requestAnimationFrame(run); }).observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener('resize', () => document.querySelectorAll('.colstabs[data-rv]').forEach(fade));
 })();
