@@ -990,6 +990,8 @@ function cardColsOf() {
 }
 const cardTitleOf = (isNew, type) => t((isNew ? 'card_new' : 'card_title') + (TYPES.includes(type) ? '_' + type : ''));
 const kindWord = ty => t('kind_' + (ty || 'none')); // lower-case noun for messages: manuscript / lithograph / book / record
+// how a record is named in duplicate messages: its inventory number, or its title when it has none (never the hidden ID)
+const recRef = r => (hasInvType(tyOf(r)) && r.inv) ? t('ref_inv', { inv: r.inv }) : '«' + (r.title || t('title_untitled')) + '»';
 // "+" on a kind tab opens a new card of that kind at once; the question is only asked on the "no kind" tab (and never with one kind enabled)
 async function addRecord() {
   const en = enabledTypes();
@@ -1200,10 +1202,10 @@ function checkDups() {
   const ie = $('#invErr', host), iEl = $('#f_inv', host);
   const ty = UI.card.ty;
   const ex = inv.trim() && hasInvType(ty) ? findByInv(inv, UI.card.uuid, ty) : null;
-  if (ie) { ie.classList.toggle('hidden', !ex); if (ex) ie.textContent = t('err_inv_dup', { id: ex.id }); if (iEl) iEl.classList.toggle('err', !!ex); }
+  if (ie) { ie.classList.toggle('hidden', !ex); if (ex) ie.textContent = t('err_inv_dup', { t: ex.title || t('title_untitled') }); if (iEl) iEl.classList.toggle('err', !!ex); }
   const title = ($('#f_title', host) || {}).value || '', author = ($('#f_author', host) || {}).value || '';
   const dn = findByName(title, author, UI.card.uuid, ty); const w = $('#dupWarn', host);
-  if (w) { w.classList.toggle('hidden', !dn); if (dn) $('span', w).textContent = t('card_dup', { kind: kindWord(tyOf(dn)), id: dn.id }); }
+  if (w) { w.classList.toggle('hidden', !dn); if (dn) $('span', w).textContent = t('card_dup', { kind: kindWord(tyOf(dn)), ref: (hasInvType(tyOf(dn)) && dn.inv) ? ' (' + t('ref_inv', { inv: dn.inv }) + ')' : '' }); }
 }
 async function confirmLeaveCard() {
   if (!cardDirty()) return true;
@@ -1271,7 +1273,7 @@ function saveCardCore() {
     // the inventory number is optional; a card needs the number or a title
     if (!inv && !(vals.title || '').trim()) { ie.classList.remove('hidden'); ie.textContent = t('err_inv_or_title'); iEl.classList.add('err'); iEl.focus(); return false; }
     const ex = inv ? findByInv(inv, UI.card.uuid, ty) : null;
-    if (ex) { ie.classList.remove('hidden'); ie.textContent = t('err_inv_dup', { id: ex.id }); iEl.classList.add('err'); iEl.focus(); return false; }
+    if (ex) { ie.classList.remove('hidden'); ie.textContent = t('err_inv_dup', { t: ex.title || t('title_untitled') }); iEl.classList.add('err'); iEl.focus(); return false; }
     vals.inv = inv;
   } else if (!((vals.title || '').trim())) { const te = $('#f_title', host); toast(t('err_title_req')); if (te) te.focus(); return false; }
   if (UI.card.isNew) vals.type = ty;

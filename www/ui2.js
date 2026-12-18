@@ -25,7 +25,7 @@ async function restoreChecked(rs) {
   const bad = rs.filter(r => trDup(r));
   if (bad.length) {
     const w = bad[0], ex = trDup(w);
-    const go = await ask({ title: t('rest_dup_title', { kind: kindWord(tyOf(w)) }), text: bad.length === 1 ? t('rest_dup_text', { t: w.title || w.inv || '', id: ex.id, kind: kindWord(tyOf(ex)) }) : t('rest_dup_many', { n: bad.length }), dismiss: false, buttons: [{ label: t('rep_skip'), v: false, cls: 'b2' }, { label: t('rest_anyway'), v: true, cls: 'b1' }] });
+    const go = await ask({ title: t('rest_dup_title', { kind: kindWord(tyOf(w)) }), text: bad.length === 1 ? t('rest_dup_text', { t: w.title || w.inv || '', ref: recRef(ex), kind: kindWord(tyOf(ex)) }) : t('rest_dup_many', { n: bad.length }), dismiss: false, buttons: [{ label: t('rep_skip'), v: false, cls: 'b2' }, { label: t('rest_anyway'), v: true, cls: 'b1' }] });
     if (!go) rs = rs.filter(r => !bad.includes(r));
   }
   restoreRecords(rs); return rs.length;
@@ -360,7 +360,7 @@ function viewImport(main) {
     const v = I.rv[d.row].vals; const kindT = d.kind === 'exact' ? t('imp_dup_kind_exact') : d.kind === 'name' ? t('imp_dup_kind_name') : t('imp_dup_kind_file');
     // same inventory number: only skip / update (in the archive) — "add" would duplicate the number
     const acts = (d.kind === 'file' ? (d.byInv ? ['skip'] : ['skip', 'add']) : (d.byInv ? ['skip', 'update'] : ['skip', 'update', 'add'])).map(a => `<button data-k="${k}" data-a="${a}" class="${d.act === a ? 'on' : ''}">${t('imp_' + a)}</button>`).join('');
-    return `<div class="dup"><div class="h"><span>${esc(v.inv)} · ${esc(v.title || '')}</span><span style="color:var(--bad)">${d.id ? 'ID ' + d.id : ''}</span></div><div class="s">${kindT}</div><div class="acts">${acts}</div></div>`;
+    return `<div class="dup"><div class="h"><span>${esc(v.inv)} · ${esc(v.title || '')}</span><span style="color:var(--bad)">${d.uuid && byUuid().get(d.uuid) ? esc(recRef(byUuid().get(d.uuid))) : ''}</span></div><div class="s">${kindT}</div><div class="acts">${acts}</div></div>`;
   }).join('');
   const canAdd = I.rv.length - I.skipped.length - I.dups.filter(d => d.act !== 'add').length;
   const et = enabledTypes();
