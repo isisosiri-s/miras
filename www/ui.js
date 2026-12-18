@@ -991,7 +991,7 @@ function cardColsOf() {
 const cardTitleOf = (isNew, type) => t((isNew ? 'card_new' : 'card_title') + (TYPES.includes(type) ? '_' + type : ''));
 const kindWord = ty => t('kind_' + (ty || 'none')); // lower-case noun for messages: manuscript / lithograph / book / record
 // how a record is named in duplicate messages: its inventory number, or its title when it has none (never the hidden ID)
-const recRef = r => (hasInvType(tyOf(r)) && r.inv) ? t('ref_inv', { inv: r.inv }) : '«' + (r.title || t('title_untitled')) + '»';
+const recRef = r => (hasInvType(tyOf(r)) && r.inv) ? t('ref_inv', { inv: r.inv }) : (LANG === 'en' ? '“' : '«') + (r.title || t('title_untitled')) + (LANG === 'en' ? '”' : '»');
 // "+" on a kind tab opens a new card of that kind at once; the question is only asked on the "no kind" tab (and never with one kind enabled)
 async function addRecord() {
   const en = enabledTypes();
