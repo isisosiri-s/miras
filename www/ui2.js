@@ -233,10 +233,6 @@ async function viewSettings(main) {
   main.querySelector('.page').scrollTop = sc;
   const again = () => viewSettings(main);
   $$('#sLang button', main).forEach(b => b.onclick = async () => { await setLang(b.dataset.v); });
-  $$('#sTheme button', main).forEach(b => b.onclick = async () => {
-    if (b.dataset.v === H.theme) return;
-    await window.switchTheme(b.dataset.v); again();
-  });
   $$('#sAnim button', main).forEach(b => b.onclick = async () => { H.anim = +b.dataset.v; applyPrefs(); await saveHeader(); again(); });
   $$('#sFont button', main).forEach(b => b.onclick = async () => { H.font = b.dataset.v; applyPrefs(); await saveHeader(); again(); });
   TYPES.forEach(k => { const el = $('#sTy_' + k, main); if (el) el.onclick = async () => {
