@@ -408,8 +408,6 @@ html:not(.pc) .vtrow.drag .vtab.on:not(.dnear),html:not(.pc) .vtrow.drag .vtab.o
 html:not(.pc) .vtrow.hasp .vtab .vl{display:inline-block;transition:color .2s ease,transform .2s ease}
 html:not(.pc) .vtrow.drag .vtab.dnear .vl{transform:scale(1.12)}
 html:not(.pc) .vtrow.mv .vtab.on,html:not(.pc) .vtrow.mv .vtab.on .vl{color:var(--muted)}
-@keyframes tabfade{from{opacity:.4}to{opacity:1}}
-html:not(.pc) #tw.tabfade{animation:tabfade .2s ease-out}
 /* animation levels: 1 = no extra motion or shadow (the pill still follows the finger), 3 = stronger shadow and a bigger lift; dark theme gets a black shadow */
 html[data-anim="1"] .vtrow>.vpill{transition:none!important}
 html[data-anim="1"] .vtrow .vtab .vl{transition:none!important;transform:none!important}
