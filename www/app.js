@@ -124,7 +124,7 @@ boot();
         pill.style.left = (p - W * .15) + 'px'; pill.style.width = (W * 1.3) + 'px';
         const c = p + W / 2; let best = tab, bd = 1e9;
         for (const t of tabs) { const d = Math.abs(t.offsetLeft + t.offsetWidth / 2 - c); if (d < bd) { bd = d; best = t; } }
-        if (best !== near) { near.classList.remove('dnear'); best.classList.add('dnear'); near = best; try { navigator.vibrate && navigator.vibrate(6); } catch (_) { /* ignore */ } }
+        if (best !== near) { near.classList.remove('dnear'); best.classList.add('dnear'); near = best; }
         const vr = row.getBoundingClientRect(); if (ev.clientX > vr.right - 30) row.scrollLeft += 8; else if (ev.clientX < vr.left + 30) row.scrollLeft -= 8;
       };
       const end = (ev, cancel) => {
