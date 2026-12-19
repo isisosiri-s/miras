@@ -97,9 +97,14 @@ boot();
       row.insertBefore(p, row.firstChild); row.classList.add('hasp');
       const lv = typeof animLevel === 'function' ? animLevel() : 2;
       if (prev && lv > 1 && prev.k !== on.dataset.ty && Date.now() - prev.t < 600000 && (prev.L !== L || prev.W !== W)) {
-        p.style.left = prev.L + 'px'; p.style.width = prev.W + 'px'; void p.offsetWidth;
-        p.style.transition = 'left .3s cubic-bezier(.3,.8,.3,1),width .3s cubic-bezier(.3,.8,.3,1)';
-        p.style.left = L + 'px'; p.style.width = W + 'px';
+        // liquid-glass move: the pill stretches over both kinds, rises a little and turns translucent on the way, then settles into the new kind
+        const l0 = Math.min(prev.L, L) - 5, r0 = Math.max(prev.L + prev.W, L + W) + 5;
+        const ease = 'cubic-bezier(.3,.8,.3,1)';
+        if (p.animate) p.animate([
+          { left: prev.L + 'px', width: prev.W + 'px', transform: 'scale(1,1)', opacity: 1, boxShadow: '0 0 0 rgba(0,0,0,0)', offset: 0 },
+          { left: l0 + 'px', width: (r0 - l0) + 'px', transform: 'scale(1,1.2)', opacity: .62, boxShadow: '0 6px 16px rgba(43,33,24,.28)', offset: .4, easing: ease },
+          { left: L + 'px', width: W + 'px', transform: 'scale(1,1)', opacity: 1, boxShadow: '0 0 0 rgba(0,0,0,0)', offset: 1 }
+        ], { duration: 460, easing: ease });
       }
     } catch (_) { /* the pill is decoration only */ }
   };
