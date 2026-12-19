@@ -88,10 +88,11 @@ boot();
   };
   // 1.3.20 phone/tablet: the active pill slides from the previous kind to the new one (the row is rebuilt on every switch, so the last position is remembered per row)
   const lastPill = new Map();
+  const pillKey = row => row.id || (row.closest('.vtabs') ? 'main' : 'row');
   const slide = (row, on) => {
     try {
       if (document.documentElement.classList.contains('pc')) return;
-      const key = row.id || (row.closest('.vtabs') ? 'main' : 'row'), L = on.offsetLeft, W = on.offsetWidth, prev = lastPill.get(key);
+      const key = pillKey(row), L = on.offsetLeft, W = on.offsetWidth, prev = lastPill.get(key);
       lastPill.set(key, { L, W, k: on.dataset.ty, t: Date.now() });
       const p = document.createElement('i'); p.className = 'vpill'; p.style.left = L + 'px'; p.style.width = W + 'px';
       row.insertBefore(p, row.firstChild); row.classList.add('hasp');
@@ -102,12 +103,45 @@ boot();
         const ease = 'cubic-bezier(.3,.8,.3,1)';
         if (p.animate) p.animate([
           { left: prev.L + 'px', width: prev.W + 'px', transform: 'scale(1,1)', opacity: 1, boxShadow: '0 0 0 rgba(0,0,0,0)', offset: 0 },
-          { left: l0 + 'px', width: (r0 - l0) + 'px', transform: 'scale(1,1.2)', opacity: .62, boxShadow: '0 6px 16px rgba(43,33,24,.28)', offset: .4, easing: ease },
+          { left: l0 + 'px', width: (r0 - l0) + 'px', transform: 'scale(1,1.1)', opacity: .62, boxShadow: '0 6px 16px rgba(43,33,24,.28)', offset: .4, easing: ease },
           { left: L + 'px', width: W + 'px', transform: 'scale(1,1)', opacity: 1, boxShadow: '0 0 0 rgba(0,0,0,0)', offset: 1 }
         ], { duration: 460, easing: ease });
       }
     } catch (_) { /* the pill is decoration only */ }
   };
+  // 1.3.21 phone/tablet: hold the active pill and drag it along the row; the stretched pill follows the finger and the kind switches once, on release, to the nearest one
+  document.addEventListener('pointerdown', e => {
+    try {
+      if (document.documentElement.classList.contains('pc') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      const tab = e.target.closest && e.target.closest('.vtab.on'), row = tab && tab.closest('.colstabs.hasp'), pill = row && row.querySelector('.vpill'); if (!pill) return;
+      const x0 = e.clientX, tabs = [...row.querySelectorAll('.vtab')], W = tab.offsetWidth, L0 = tab.offsetLeft, sx = row.scrollLeft;
+      let drag = false, near = tab;
+      const mv = ev => {
+        const dx = ev.clientX - x0;
+        if (!drag) { if (Math.abs(dx) < 6) return; drag = true; row.classList.add('drag'); tab.classList.add('dnear'); pill.getAnimations().forEach(a => a.cancel()); pill.style.transition = ''; try { row.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ } }
+        const first = tabs[0], last = tabs[tabs.length - 1];
+        const p = Math.max(first.offsetLeft, Math.min(last.offsetLeft + last.offsetWidth - W, L0 + dx + (row.scrollLeft - sx)));
+        pill.style.left = (p - W * .15) + 'px'; pill.style.width = (W * 1.3) + 'px';
+        const c = p + W / 2; let best = tab, bd = 1e9;
+        for (const t of tabs) { const d = Math.abs(t.offsetLeft + t.offsetWidth / 2 - c); if (d < bd) { bd = d; best = t; } }
+        if (best !== near) { near.classList.remove('dnear'); best.classList.add('dnear'); near = best; try { navigator.vibrate && navigator.vibrate(6); } catch (_) { /* ignore */ } }
+        const vr = row.getBoundingClientRect(); if (ev.clientX > vr.right - 30) row.scrollLeft += 8; else if (ev.clientX < vr.left + 30) row.scrollLeft -= 8;
+      };
+      const end = (ev, cancel) => {
+        window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cn);
+        if (!drag) return;
+        const swallow = c => { c.preventDefault(); c.stopPropagation(); }; window.addEventListener('click', swallow, { capture: true, once: true }); setTimeout(() => window.removeEventListener('click', swallow, true), 400);
+        const go = !cancel && near !== tab, to = go ? near : tab;
+        row.classList.remove('drag');
+        pill.style.transition = 'left .18s ease,width .18s ease,transform .18s ease,opacity .18s ease,box-shadow .18s ease';
+        pill.style.left = to.offsetLeft + 'px'; pill.style.width = to.offsetWidth + 'px';
+        if (go) { lastPill.set(pillKey(row), { L: to.offsetLeft, W: to.offsetWidth, k: to.dataset.ty, t: Date.now() }); setTimeout(() => { if (row.isConnected) to.click(); }, 180); }
+        setTimeout(() => tabs.forEach(t => t.classList.remove('dnear')), 200);
+      };
+      const up = ev => end(ev, false), cn = ev => end(ev, true);
+      window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', cn);
+    } catch (_) { /* dragging is an extra, the tap still works */ }
+  });
   const reveal = row => {
     const on = row.querySelector('.vtab.on'); if (!on) return;
     if (row.scrollWidth > row.clientWidth + 1) row.scrollLeft = Math.max(0, on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2);
