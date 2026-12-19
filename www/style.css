@@ -375,7 +375,7 @@ input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:tex
 @keyframes fadeOut{to{opacity:0}}
 @keyframes slideDown{to{transform:translateY(100%);opacity:.6}}
 @keyframes sinkOut{to{opacity:0;transform:translateY(10px)}}
-@keyframes rowIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes rowIn{from{opacity:.6}to{opacity:1}} /* never from 0: a frame of empty list on every kind switch / search looked like a flash */
 @keyframes routeFwd{from{opacity:0;transform:translateX(22px)}to{opacity:1;transform:none}}
 @keyframes routeBack{from{opacity:0;transform:translateX(-22px)}to{opacity:1;transform:none}}
 @keyframes barSlide{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
@@ -656,7 +656,7 @@ html.themefade #rows *,html.themefade #th *{transition:none!important}
 .dd-list.up{transform-origin:bottom center}
 @keyframes ddIn{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
 /* level 3 only */
-@keyframes rowWave{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes rowWave{from{opacity:.35;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
 html[data-anim="3"] #rows.listin .tr:nth-child(-n+10){animation:rowWave .42s cubic-bezier(.2,.9,.3,1.1) both}
 html[data-anim="3"] #rows.listin .tr:nth-child(1){animation-delay:0ms}
 html[data-anim="3"] #rows.listin .tr:nth-child(2){animation-delay:30ms}
