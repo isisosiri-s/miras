@@ -120,9 +120,9 @@ boot();
         if (!drag) { if (Math.abs(dx) < 6) return; drag = true; row.classList.add('drag'); tab.classList.add('dnear'); pill.getAnimations().forEach(a => a.cancel()); pill.style.transition = ''; try { row.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ } }
         const first = tabs[0], last = tabs[tabs.length - 1];
         const p = Math.max(first.offsetLeft, Math.min(last.offsetLeft + last.offsetWidth - W, L0 + dx + (row.scrollLeft - sx)));
-        pill.style.left = (p - W * .15) + 'px'; pill.style.width = (W * 1.3) + 'px';
         const c = p + W / 2; let best = tab, bd = 1e9;
         for (const t of tabs) { const d = Math.abs(t.offsetLeft + t.offsetWidth / 2 - c); if (d < bd) { bd = d; best = t; } }
+        const pw = Math.max(W, best.offsetWidth) * 1.12; pill.style.left = (c - pw / 2) + 'px'; pill.style.width = pw + 'px'; // as wide as the kind under it, so no label sticks out
         if (best !== near) { near.classList.remove('dnear'); best.classList.add('dnear'); near = best; }
         const vr = row.getBoundingClientRect(); if (ev.clientX > vr.right - 30) row.scrollLeft += 8; else if (ev.clientX < vr.left + 30) row.scrollLeft -= 8;
       };
