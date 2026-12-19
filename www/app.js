@@ -122,10 +122,10 @@ boot();
         const dx = ev.clientX - x0;
         if (!drag) { if (Math.abs(dx) < 6) return; drag = true; row.classList.add('drag'); tab.classList.add('dnear'); pill.getAnimations().forEach(a => a.cancel()); pill.style.transition = ''; try { row.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ } }
         const first = tabs[0], last = tabs[tabs.length - 1];
-        const p = Math.max(first.offsetLeft, Math.min(last.offsetLeft + last.offsetWidth - W, L0 + dx + (row.scrollLeft - sx)));
-        const c = p + W / 2; let best = tab, bd = 1e9;
+        // the pill centre travels between the centre of the first and of the last kind (not by the width of the grabbed one), so it reaches the last wide kind exactly
+        const c = Math.max(first.offsetLeft + first.offsetWidth / 2, Math.min(last.offsetLeft + last.offsetWidth / 2, L0 + W / 2 + dx + (row.scrollLeft - sx))); let best = tab, bd = 1e9;
         for (const t of tabs) { const d = Math.abs(t.offsetLeft + t.offsetWidth / 2 - c); if (d < bd) { bd = d; best = t; } }
-        const pw = Math.max(W, best.offsetWidth) * 1.12; pill.style.left = (c - pw / 2) + 'px'; pill.style.width = pw + 'px'; // as wide as the kind under it, so no label sticks out
+        const pw = Math.max(W, best.offsetWidth) * 1.12, pl = Math.max(first.offsetLeft, Math.min(last.offsetLeft + last.offsetWidth - pw, c - pw / 2)); pill.style.left = pl + 'px'; pill.style.width = pw + 'px'; // as wide as the kind under it, so no label sticks out
         if (best !== near) { near.classList.remove('dnear'); best.classList.add('dnear'); near = best; }
         const vr = row.getBoundingClientRect(); if (ev.clientX > vr.right - 30) row.scrollLeft += 8; else if (ev.clientX < vr.left + 30) row.scrollLeft -= 8;
       };
