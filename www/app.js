@@ -100,19 +100,13 @@ boot();
       row.insertBefore(p, row.firstChild); row.classList.add('hasp');
       const lv = typeof animLevel === 'function' ? animLevel() : 2;
       if (prev && lv > 1 && prev.k !== on.dataset.ty && Date.now() - prev.t < 600000 && (prev.L !== L || prev.W !== W)) {
-        // liquid-glass move: the pill stretches over both kinds, rises a little and turns translucent on the way, then settles into the new kind
-        const l0 = Math.min(prev.L, L) - 5, r0 = Math.max(prev.L + prev.W, L + W) + 5;
-        const out = 'cubic-bezier(.3,.8,.3,1)', spring = 'cubic-bezier(.34,1.45,.64,1)';
-        const flat = '0 0 0 rgba(0,0,0,0),inset 0 0 0 0 rgba(255,255,255,0),inset 0 0 0 0 rgba(255,255,255,0)';
-        const dark = document.documentElement.dataset.theme === 'dark', sh = lv >= 3 ? '0 10px 26px ' + (dark ? 'rgba(0,0,0,.6)' : 'rgba(40,20,0,.34)') : '0 6px 16px ' + (dark ? 'rgba(0,0,0,.5)' : 'rgba(43,33,24,.28)');
-        const glass = sh + ',inset 0 0 0 1px rgba(255,255,255,' + (dark ? '.3' : '.45') + '),inset 0 1px 0 rgba(255,255,255,' + (dark ? '.4' : '.6') + ')';
+        // a tap: the pill just glides to the new kind (no stretch, no bounce; the stretched glass look is only for dragging)
         if (p.animate) p.animate([
-          { left: prev.L + 'px', width: prev.W + 'px', transform: 'scale(1,1)', opacity: 1, boxShadow: flat, offset: 0, easing: out },
-          { left: l0 + 'px', width: (r0 - l0) + 'px', transform: lv >= 3 ? 'scale(1,1.14)' : 'scale(1,1.1)', opacity: .62, boxShadow: glass, offset: .4, easing: spring },
-          { left: L + 'px', width: W + 'px', transform: 'scale(1,1)', opacity: 1, boxShadow: flat, offset: 1 }
-        ], { duration: 520 });
+          { left: prev.L + 'px', width: prev.W + 'px' },
+          { left: L + 'px', width: W + 'px' }
+        ], { duration: 260, easing: 'cubic-bezier(.3,.8,.3,1)' });
         // the new label turns light only when the pill is half way, so the colour follows the pill
-        row.classList.add('mv'); setTimeout(() => row.classList.remove('mv'), 200);
+        row.classList.add('mv'); setTimeout(() => row.classList.remove("mv"), 130);
         if (key === 'main') fadeList();
       }
     } catch (_) { /* the pill is decoration only */ }
@@ -141,7 +135,7 @@ boot();
         const swallow = c => { if (!c.isTrusted) return; c.preventDefault(); c.stopPropagation(); window.removeEventListener('click', swallow, true); }; window.addEventListener('click', swallow, true); setTimeout(() => window.removeEventListener('click', swallow, true), 400); // only the real finger click is swallowed, never our own to.click()
         const go = !cancel && near !== tab, to = go ? near : tab;
         row.classList.remove('drag');
-        pill.style.transition = 'left .24s cubic-bezier(.34,1.45,.64,1),width .24s cubic-bezier(.34,1.45,.64,1),transform .18s ease,opacity .18s ease,box-shadow .18s ease';
+        pill.style.transition = 'left .22s cubic-bezier(.3,.8,.3,1),width .22s cubic-bezier(.3,.8,.3,1),transform .18s ease,opacity .18s ease,box-shadow .18s ease';
         pill.style.left = to.offsetLeft + 'px'; pill.style.width = to.offsetWidth + 'px';
         if (go) { if (pillKey(row) === 'main') fadeList(); lastPill.set(pillKey(row), { L: to.offsetLeft, W: to.offsetWidth, k: to.dataset.ty, t: Date.now() }); setTimeout(() => { if (row.isConnected) to.click(); }, 200); }
         setTimeout(() => tabs.forEach(t => t.classList.remove('dnear')), 200);
