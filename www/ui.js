@@ -284,8 +284,8 @@ function showSetup() {
 
 // ---------- shell ----------
 const NAV = [['books', 'nav_books', 'book'], ['stats', 'nav_stats', 'stats'], ['reports', 'nav_reports', 'report'], ['trash', 'nav_trash', 'trashn'], ['columns', 'nav_columns', 'cols'], ['ie', 'nav_import', 'imp'], ['backup', 'nav_backup', 'backup'], ['settings', 'nav_settings', 'gear']];
-function mountShell() {
-  UI.route = 'books'; UI.routeLayer = null; UI.card = null;
+function mountShell(route) {
+  UI.route = route || 'books'; UI.routeLayer = null; UI.card = null;
   ensureTab(); UI.sort = loadSortOf(UI.tab);
   appEl().innerHTML = `<div class="shell" id="shell">
     <section class="main" id="main"></section>
@@ -297,7 +297,7 @@ async function setLang(l) {
   const route = UI.route, cardOpen = !!UI.card;
   const draft = cardOpen ? { uuid: UI.card.uuid, isNew: UI.card.isNew, vals: readCard() } : null;
   const layers = UI.layers.filter(l => !(UI.card && l === UI.card.layer));
-  mountShell(); UI.layers = layers; if (route !== 'books') { UI.route = route; renderRoute(); }
+  mountShell(route); UI.layers = layers; // build the open screen straight away: the old way drew the whole records list first and the settings on top of it (a blank flash and ~100 ms lost on a phone)
   if (draft) openCard(draft.isNew ? null : draft.uuid, draft.vals, true);
 }
 function animRoute(cls = 'routein') { const m = $('#main'); if (!m) return; m.classList.remove('routein', 'routefwd', 'routeback'); void m.offsetWidth; m.classList.add(cls); if (animLevel() >= 3) setTimeout(countUpAll, 40); }

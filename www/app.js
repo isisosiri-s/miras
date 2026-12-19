@@ -125,7 +125,9 @@ boot();
         // the pill centre travels between the centre of the first and of the last kind (not by the width of the grabbed one), so it reaches the last wide kind exactly
         const c = Math.max(first.offsetLeft + first.offsetWidth / 2, Math.min(last.offsetLeft + last.offsetWidth / 2, L0 + W / 2 + dx + (row.scrollLeft - sx))); let best = tab, bd = 1e9;
         for (const t of tabs) { const d = Math.abs(t.offsetLeft + t.offsetWidth / 2 - c); if (d < bd) { bd = d; best = t; } }
-        const pw = Math.max(W, best.offsetWidth) * 1.12, pl = Math.max(first.offsetLeft, Math.min(last.offsetLeft + last.offsetWidth - pw, c - pw / 2)); pill.style.left = pl + 'px'; pill.style.width = pw + 'px'; // as wide as the kind under it, so no label sticks out
+        const cs = tabs.map(t => t.offsetLeft + t.offsetWidth / 2); let bw = tabs[0].offsetWidth;
+        if (c >= cs[cs.length - 1]) bw = tabs[tabs.length - 1].offsetWidth; else if (c > cs[0]) { let i = 0; while (cs[i + 1] < c) i++; const f = (c - cs[i]) / (cs[i + 1] - cs[i]); bw = tabs[i].offsetWidth * (1 - f) + tabs[i + 1].offsetWidth * f; } // the pill is as wide as the kind under it, smoothly between two neighbours (not as wide as the one that was grabbed)
+        const pw = bw * 1.12, pl = Math.max(first.offsetLeft, Math.min(last.offsetLeft + last.offsetWidth - pw, c - pw / 2)); pill.style.left = pl + 'px'; pill.style.width = pw + 'px'; // as wide as the kind under it, so no label sticks out
         if (best !== near) { near.classList.remove('dnear'); best.classList.add('dnear'); near = best; }
         const vr = row.getBoundingClientRect(); if (ev.clientX > vr.right - 30) row.scrollLeft += 8; else if (ev.clientX < vr.left + 30) row.scrollLeft -= 8;
       };
