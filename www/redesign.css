@@ -394,3 +394,8 @@ html:not(.pc) .seg button{border-radius:999px}
 html:not(.pc) .colstabs.fade-r{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 34px),transparent)}
 html:not(.pc) .colstabs.fade-l{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 34px),transparent)}
 html:not(.pc) .colstabs.fade-l.fade-r{-webkit-mask-image:linear-gradient(to right,transparent,#000 34px,#000 calc(100% - 34px),transparent);mask-image:linear-gradient(to right,transparent,#000 34px,#000 calc(100% - 34px),transparent)}
+/* 1.3.20 phone/tablet: a sliding pill under the active kind (app.js adds <i class="vpill">); without the pill (PC, or the script failed) the old .on background stays */
+html:not(.pc) .vtrow{position:relative}
+html:not(.pc) .vtrow>.vpill{position:absolute;top:4px;bottom:4px;border-radius:999px;background:var(--chipon);pointer-events:none;z-index:0}
+html:not(.pc) .vtrow.hasp .vtab{position:relative;z-index:1}
+html:not(.pc) .vtrow.hasp .vtab.on{background:transparent}

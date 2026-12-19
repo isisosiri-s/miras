@@ -86,10 +86,28 @@ boot();
     row.classList.toggle('fade-r', more && row.scrollLeft + row.clientWidth < row.scrollWidth - 1);
     row.classList.toggle('fade-l', more && row.scrollLeft > 1);
   };
+  // 1.3.20 phone/tablet: the active pill slides from the previous kind to the new one (the row is rebuilt on every switch, so the last position is remembered per row)
+  const lastPill = new Map();
+  const slide = (row, on) => {
+    try {
+      if (document.documentElement.classList.contains('pc')) return;
+      const key = row.id || (row.closest('.vtabs') ? 'main' : 'row'), L = on.offsetLeft, W = on.offsetWidth, prev = lastPill.get(key);
+      lastPill.set(key, { L, W, k: on.dataset.ty, t: Date.now() });
+      const p = document.createElement('i'); p.className = 'vpill'; p.style.left = L + 'px'; p.style.width = W + 'px';
+      row.insertBefore(p, row.firstChild); row.classList.add('hasp');
+      const lv = typeof animLevel === 'function' ? animLevel() : 2;
+      if (prev && lv > 1 && prev.k !== on.dataset.ty && Date.now() - prev.t < 600000 && (prev.L !== L || prev.W !== W)) {
+        p.style.left = prev.L + 'px'; p.style.width = prev.W + 'px'; void p.offsetWidth;
+        p.style.transition = 'left .3s cubic-bezier(.3,.8,.3,1),width .3s cubic-bezier(.3,.8,.3,1)';
+        p.style.left = L + 'px'; p.style.width = W + 'px';
+      }
+    } catch (_) { /* the pill is decoration only */ }
+  };
   const reveal = row => {
     const on = row.querySelector('.vtab.on'); if (!on) return;
     if (row.scrollWidth > row.clientWidth + 1) row.scrollLeft = Math.max(0, on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2);
     row.dataset.rv = '1';
+    slide(row, on);
     fade(row); row.addEventListener('scroll', () => fade(row), { passive: true });
   };
   let q = 0;

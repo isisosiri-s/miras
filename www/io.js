@@ -327,6 +327,8 @@ function applyImport(plan, rv, dups, defTy) {
     return vals;
   };
   const created = new Map(); const nids = {};
+  // one snapshot of the inventory index (newRecord bumps DB.rev, which would rebuild the whole index for every row)
+  const invSnap = invMap(), invNew = new Set();
   for (let i = 0; i < rv.length; i++) {
     const v = rv[i].vals, ty = importTy(rv[i], defTy); if (importSkip(rv[i], defTy)) { stats.skipped++; continue; }
     const d = dmap.get(i);
@@ -335,10 +337,11 @@ function applyImport(plan, rv, dups, defTy) {
       const ex = byUuid().get(d.uuid); const vals = fullVals(i); const upd = {};
       for (const k in vals) { const nv = vals[k]; if (nv === '' || nv == null) continue; if (ex[k] !== nv) upd[k] = nv; }
       if (Object.keys(upd).length) updateRecord(ex, upd);
+      if (upd.inv && hasInvType(ty)) invNew.add(ty + '|' + invKey(upd.inv));
       stats.updated++; bump(ty, 'updated'); continue;
     }
     // last guard: never create a second record with an inventory number that already exists (in the archive or added just now)
-    if (hasInvType(ty) && v.inv && findByInv(v.inv, undefined, ty)) { stats.skipped++; continue; }
+    if (hasInvType(ty) && v.inv) { const ik = ty + '|' + invKey(v.inv); if (invSnap.has(ik) || invNew.has(ik)) { stats.skipped++; continue; } invNew.add(ik); }
     if (nids[ty] === undefined) nids[ty] = maxId(ty) + 1;
     const r = newRecord({ ...fullVals(i), type: ty }, base + i, nids[ty]++); created.set(i, r); stats.added++; bump(ty, 'added');
   }
