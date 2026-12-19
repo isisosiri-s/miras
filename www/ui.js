@@ -1153,6 +1153,9 @@ async function openCard(uuid, draftVals, silentRerender, presetType) {
   if ($('#f_type', host)) $('#f_type', host).onclick = () => changeCardType();
   if ($('#cPin')) $('#cPin').onclick = () => togglePin();
   host.classList.toggle('pinned', !!(rec && rec.pin));
+  // edge glow of a pinned card: only after the slide-in has finished (see style.css)
+  host.classList.remove('glow'); clearTimeout(host._gt);
+  host._gt = setTimeout(() => { try { if (!host.classList.contains('on')) return; const hd = $('.cardhead', host), ac = $('.actions', host); if (hd) host.style.setProperty('--ghd', (hd.offsetTop + hd.offsetHeight) + 'px'); if (ac) host.style.setProperty('--gab', Math.max(0, host.clientHeight - ac.offsetTop) + 'px'); host.classList.add('glow'); } catch (_) { /* decoration only */ } }, animLevel() >= 2 ? 320 : 0);
   $('#cBack').onclick = () => history.back();
   $('#cX').onclick = () => closeCard(false);
   $('#cSave').onclick = () => saveCard(false);
