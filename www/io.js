@@ -65,6 +65,12 @@ function addSheet(wb, aoa, sheetName) {
   XLSX.utils.book_append_sheet(wb, ws, String(sheetName || 'Gazna').replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31));
 }
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+// the 880 KB spreadsheet library is only needed for Excel import/export: it is loaded on first use, not at start-up (parsing it blocked the first screen)
+let _xlsxP = null;
+function ensureXlsx() {
+  if (window.XLSX) return Promise.resolve();
+  return _xlsxP || (_xlsxP = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/xlsx.full.min.js'; s.onload = () => ok(); s.onerror = () => { _xlsxP = null; no(new Error('xlsx')); }; document.head.appendChild(s); }));
+}
 function xlsxBlob(aoa, sheetName) { return xlsxBlobMulti([{ aoa, name: sheetName }]); }
 function xlsxBlobMulti(sheets) {
   const wb = XLSX.utils.book_new(); for (const sh of sheets) addSheet(wb, sh.aoa, sh.name);
@@ -89,6 +95,7 @@ function exportParts(ty) {
 }
 async function exportXlsx(ty) {
   const parts = exportParts(ty); if (!parts.length) { toast(t('ie_nothing')); return; }
+  await ensureXlsx();
   await saveFile(`gazna-${ty && ty !== 'all' ? ty + '-' : ''}${fileStamp()}.xlsx`, xlsxBlobMulti(parts));
 }
 async function exportCsv(ty) {
@@ -101,6 +108,7 @@ async function exportCsv(ty) {
 async function exportColumnXlsx(colKey) {
   const c = colDef(colKey); const idc = colDef('id'), invc = colDef('inv'), tc = colDef('title');
   const recs = liveRecords().sort((a, b) => a.id - b.id);
+  await ensureXlsx();
   await saveFile(`gazna-${colName(c).replace(/[^\wЀ-ӿ-]+/g, '_')}-${fileStamp()}.xlsx`, xlsxBlob(exportMatrix(recs, [idc, invc, tc, c])));
 }
 
@@ -355,6 +363,7 @@ async function exportDupsXlsx(plan, rv, dups) {
     aoa.push([d.id || '', d.row + 2, v.inv || '', v.title || '', v.author || '', d.kind === 'exact' ? t('imp_dup_kind_exact') : d.kind === 'name' ? t('imp_dup_kind_name') : t('imp_dup_kind_file')]);
   }
   aoa[0][1] = '#';
+  await ensureXlsx();
   await saveFile(`gazna-duplicates-${fileStamp()}.xlsx`, xlsxBlob(aoa, 'Duplicates'));
 }
 

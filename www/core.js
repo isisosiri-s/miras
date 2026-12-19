@@ -35,11 +35,13 @@ function noun(k, n) {
   if (LANG === 'en') return n === 1 ? f[0] : f[1];
   return f[0];
 }
-function fmtInt(n) { return Number(n).toLocaleString(LANG === 'en' ? 'en-US' : 'ru-RU'); }
+// one NumberFormat per language: toLocaleString() makes a new formatter on every call, which showed up in start-up and in list rendering
+const _nfI = {}, _nfN = {};
+function fmtInt(n) { const k = LANG === 'en' ? 'en-US' : 'ru-RU'; return (_nfI[k] || (_nfI[k] = new Intl.NumberFormat(k))).format(Number(n)); }
 function fmtNum(n) {
   if (n === '' || n == null) return '';
   const x = Number(n); if (!isFinite(x)) return String(n);
-  return x.toLocaleString(LANG === 'en' ? 'en-US' : 'ru-RU', { maximumFractionDigits: 6 });
+  const k = LANG === 'en' ? 'en-US' : 'ru-RU'; return (_nfN[k] || (_nfN[k] = new Intl.NumberFormat(k, { maximumFractionDigits: 6 }))).format(x);
 }
 function fmtPct(a, b) { const v = b ? (a / b * 100) : 0; const s = v.toFixed(1); return (LANG === 'en' ? s : s.replace('.', ',')) + '%'; }
 function parseNum(s) {

@@ -273,6 +273,7 @@ function viewIE(main) {
   const opts = et.length > 1 ? [['all', t('ie_all')], ...et.map(k => [k, tabName(k)])] : null;
   pageShell(main, t('ie_title'), `${opts ? kindTabs('ieTy', opts, UI.ieTy) : ''}<div class="group" style="margin-top:8px">${rowLink('iImp', t('ie_import_xlsx'))}${rowLink('iXlsx', t('ie_export_xlsx'))}${rowLink('iCsv', t('ie_export_csv'))}</div>
   <div class="hint">${t('ie_warn_hint')}</div>`);
+  setTimeout(() => ensureXlsx().catch(() => { }), 300); // warm up the Excel library once the screen is on (not at start-up)
   $('#iImp').onclick = () => startImport(UI.ieTy);
   $$('#ieTy [data-ty]', main).forEach(b => b.onclick = () => { UI.ieTy = b.dataset.ty; viewIE(main); });
   const plain = fn => async () => { if (await confirmDlg(t('ie_warn_plain'), t('ok'))) await fn(UI.ieTy); };
@@ -311,7 +312,7 @@ async function startImport(fixedTy) {
   const f = await pickFile('.xlsx,.xls,.csv'); if (!f) return;
   let plan;
   try {
-    plan = await withBusy(t('imp_progress'), async () => { const p = buildImportPlan(parseWorkbook(await readBuf(f)), f.name); if (!p.empty) { UI.imp = { plan: p, fixedTy: fixedTy && fixedTy !== 'all' ? fixedTy : '' }; recomputeImport(); } return p; });
+    plan = await withBusy(t('imp_progress'), async () => { await ensureXlsx(); const p = buildImportPlan(parseWorkbook(await readBuf(f)), f.name); if (!p.empty) { UI.imp = { plan: p, fixedTy: fixedTy && fixedTy !== 'all' ? fixedTy : '' }; recomputeImport(); } return p; });
   } catch (e) { console.error(e); UI.imp = null; toast(t('file_err')); return; }
   if (plan.empty) { UI.imp = null; toast(t('imp_empty')); return; }
   // the file has kinds that are switched off: offer to switch them on (otherwise those rows are listed as skipped)
