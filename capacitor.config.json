@@ -2,6 +2,7 @@
   "appId": "app.gazna.archive",
   "appName": "Gazna",
   "webDir": "www",
-  "android": { "allowMixedContent": false },
+  "backgroundColor": "#4A2D17",
+  "android": { "allowMixedContent": false, "backgroundColor": "#4A2D17" },
   "plugins": { "PrivacyScreen": { "enable": true }, "CapacitorHttp": { "enabled": true } }
 }
