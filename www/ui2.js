@@ -83,7 +83,7 @@ function bindColDrag(main) {
     const mv = ev => { y = ev.clientY; const r = page.getBoundingClientRect(); spd = y < r.top + 64 ? -8 : y > r.bottom - 64 ? 8 : 0; apply(); };
     const up = () => {
       cancelAnimationFrame(raf); h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
-      if (to !== from) { moveColumnTo(row.dataset.k, to); UI.listKey = ''; }
+      if (to !== from) { const tk = rows[to].dataset.k; moveColumnTo(row.dataset.k, liveCols().findIndex(c => c.key === tk)); UI.listKey = ''; }
       const keep = page.scrollTop; // read BEFORE the screen is rebuilt: the old page element is gone afterwards and reads 0 (that was the jump to the top)
       viewColumns(main); const p2 = $('.page', main); if (p2) p2.scrollTop = keep;
     };
@@ -101,6 +101,18 @@ function viewColumns(main) {
     return `<div class="colrow ${c.hidden ? 'hid' : ''}" data-k="${c.key}">${locked ? `<span class="ib dgl" style="opacity:.6">${IC.lock(18)}</span>` : `<button class="ib dgh" aria-label="${esc(t('nav_columns'))}">${IC.drag}</button>`}<span class="nm">${esc(colName(c))}${!c.b ? `<span class="badge">${t('badge_custom')}</span>` : ''}</span>
     ${locked ? '' : `<button class="ib ${onPhone(c) ? 'ph on' : 'ph'}" data-a="ph" title="${esc(t('col_phone'))}" ${((c.key === 'inv' && UI.colTab !== 'book') || c.hidden) ? 'disabled' : ''}>${IC.phone}</button><button class="ib" data-a="eye" ${(builtinOf(c.key) || {}).noHide && !(c.key === 'inv' && UI.colTab === 'book') ? 'disabled' : ''}>${c.hidden ? IC.eyeoff : IC.eye}</button><button class="ib" data-a="edit">${IC.edit}</button>${!c.b ? `<button class="ib" data-a="del" style="color:var(--bad)">${IC.trash}</button>` : ''}`}</div>`;
   }).join('');
+  const mob = !document.documentElement.classList.contains('pc');
+  if (mob) {
+    // phone: one line per column (drag handle, name, phone capsule, switch); hidden columns in their own group; tap a row to edit
+    const mrow = c => {
+      const locked = c.kind === 'id';
+      const noHide = (builtinOf(c.key) || {}).noHide && !(c.key === 'inv' && UI.colTab === 'book');
+      return `<div class="colrow ${c.hidden ? 'hid' : ''}" data-k="${c.key}">${locked ? `<span class="ib dgl">${IC.lock(18)}</span>` : c.hidden ? `<span class="ib dgl"></span>` : `<button class="ib dgh" aria-label="${esc(t('nav_columns'))}">${IC.drag}</button>`}<span class="nm" ${locked ? '' : 'data-a="edit"'}>${esc(colName(c))}${!c.b ? `<span class="badge">${t('badge_custom')}</span>` : ''}</span>${locked ? `<span class="cnote">${t('col_id_note')}</span>` : `<button class="ib ${onPhone(c) ? 'ph on' : 'ph'}" data-a="ph" title="${esc(t('col_phone'))}" ${((c.key === 'inv' && UI.colTab !== 'book') || c.hidden) ? 'disabled' : ''}>${IC.phone}</button><button class="sw${c.hidden ? '' : ' on'}" data-a="eye" role="switch" aria-checked="${c.hidden ? 'false' : 'true'}" aria-label="${esc(colName(c))}" ${noHide ? 'disabled' : ''}></button>`}</div>`;
+    };
+    const vis = cols.filter(c => !c.hidden || c.kind === 'id'), hid = cols.filter(c => c.hidden && c.kind !== 'id'); // ID is always hidden in the list but stays the first, locked row
+    pageShell(main, t('nav_columns'), `${et.length > 1 ? `<div class="vtrow colstabs" id="colTabs">${et.map(ty => `<button class="vtab${ty === UI.colTab ? ' on' : ''}" data-ty="${ty}" type="button"><span class="vl">${esc(tabName(ty))}</span></button>`).join('')}</div>` : ''}<div class="cgh">${t('cols_shown')} · ${vis.length - 1}</div><div class="group" style="margin:6px 12px">${vis.map(mrow).join('')}</div>${hid.length ? `<div class="cgh">${t('cols_hidden')} · ${hid.length}</div><div class="group" style="margin:6px 12px">${hid.map(mrow).join('')}</div>` : ''}<div class="hint">${t('cols_hint2')}</div>`);
+    const ab = main.querySelector('.appbar'); if (ab) ab.insertAdjacentHTML('beforeend', `<button class="ib addtop" id="addCol" aria-label="${esc(t('col_add_btn'))}">${IC.plus}</button>`);
+  } else
   pageShell(main, t('nav_columns'), `${et.length > 1 ? `<div class="vtrow colstabs" id="colTabs">${et.map(ty => `<button class="vtab${ty === UI.colTab ? ' on' : ''}" data-ty="${ty}" type="button"><span class="vl">${esc(tabName(ty))}</span></button>`).join('')}</div>` : ''}<div class="hint">${t('cols_hint')}</div><div style="padding:0 12px 8px"><button class="sbtn pri" id="addCol">${IC.plus.replace('width="26" height="26"', 'width="18" height="18"')}${t('col_add_btn')}</button></div><div class="group" style="margin:6px 12px">${rows}</div>`);
   { const p = main.querySelector('.page'); if (p) p.scrollTop = sc0; }
   bindColDrag(main);
@@ -111,18 +123,20 @@ function viewColumns(main) {
     if (a === 'ph') { c.ph = !onPhone(c); c.mts = Date.now(); colStamp(); scheduleSave(); UI.listKey = ''; }
     else if (a === 'eye') { c.hidden = !c.hidden; c.mts = Date.now(); colStamp(); scheduleSave(); }
     else if (a === 'edit') { await colDialog(c); }
-    else if (a === 'del') {
-      for (; ;) {
-        const r = await ask({ title: t('col_del_title', { x: colName(c) }), text: t('col_del_text'), buttons: [{ label: t('col_move_btn'), v: 'move', cls: 'b1' }, { label: t('col_rename_btn'), v: 'rename', cls: 'b3' }, { label: t('col_del_export'), v: 'export', cls: 'b3' }, { label: t('btn_cancel'), v: null }, { label: t('col_del_ok'), v: 'del', cls: 'bad' }] });
-        if (r === 'export') { await exportColumnXlsx(key); continue; }
-        if (r === 'rename') { await colDialog(c); break; }
-        if (r === 'move') { if (await moveColumnData(c)) break; continue; }
-        if (r === 'del') { deleteColumn(key); UI.listKey = ''; }
-        break;
-      }
-    }
+    else if (a === 'del') { await delColumnFlow(c); }
     viewColumns(main);
   });
+}
+async function delColumnFlow(c) {
+  const key = c.key;
+  for (; ;) {
+    const r = await ask({ title: t('col_del_title', { x: colName(c) }), text: t('col_del_text'), buttons: [{ label: t('col_move_btn'), v: 'move', cls: 'b1' }, { label: t('col_rename_btn'), v: 'rename', cls: 'b3' }, { label: t('col_del_export'), v: 'export', cls: 'b3' }, { label: t('btn_cancel'), v: null }, { label: t('col_del_ok'), v: 'del', cls: 'bad' }] });
+    if (r === 'export') { await exportColumnXlsx(key); continue; }
+    if (r === 'rename') { await colDialog(c); break; }
+    if (r === 'move') { if (await moveColumnData(c)) break; continue; }
+    if (r === 'del') { deleteColumn(key); UI.listKey = ''; }
+    break;
+  }
 }
 // move the data of one column into another (optionally deleting the source column afterwards)
 async function moveColumnData(src) {
@@ -177,7 +191,7 @@ async function colDialog(def) {
   const afterOpts = isNew ? `<div class="fld"><div class="lbl">${t('insert_after')}</div><select class="inp" id="after"><option value="__start">${t('col_pos_start')}</option>${liveCols().filter(c => c.kind !== 'id').map(c => `<option value="${c.key}">${esc(colName(c))}</option>`).join('')}</select></div>` : '';
   const typeChips = isNew ? `<div class="fld"><div class="lbl">${t('col_type_label')}</div><div class="typechips" id="kinds">${KINDS.map(k => `<button class="chip ${k === kind ? 'on' : ''}" data-k="${k}">${t(KIND_LABEL[k])}</button>`).join('')}</div></div>` : '';
   const optsBox = `<div class="fld ${kind === 'list' ? '' : 'hidden'}" id="optsw"><div class="lbl">${t('col_opts')}</div><textarea class="inp" id="opts" rows="4">${esc((def && def.opts || []).join('\n'))}</textarea></div>`;
-  let result = false, wNew;
+  let result = false, wNew, wantDel = false;
   const curW = def ? colW(def) : 0;
   const widthBox = isNew ? '' : `<div class="fld"><div class="lbl">${t('col_width')}: <b id="wv">${curW}</b> px</div><div class="typechips" id="wch"><button class="chip" data-p="0.6">${t('w_narrow')}</button><button class="chip" data-p="1">${t('w_mid')}</button><button class="chip" data-p="1.7">${t('w_wide')}</button><button class="chip" data-p="0">${t('w_reset')}</button></div><input type="range" id="wr" min="${CW_MIN}" max="${CW_MAX}" step="2" value="${curW}" style="width:100%;margin-top:8px"></div>`;
   await ask({
@@ -192,7 +206,7 @@ async function colDialog(def) {
       $$('#kinds .chip', m).forEach(ch => ch.onclick = () => { kind = ch.dataset.k; $$('#kinds .chip', m).forEach(x => x.classList.toggle('on', x === ch)); $('#optsw', m).classList.toggle('hidden', kind !== 'list'); });
       if (!isNew && def.kind !== 'list') $('#optsw', m).classList.add('hidden');
     },
-    buttons: [{ label: t('btn_cancel'), v: null }, {
+    buttons: [{ label: t('btn_cancel'), v: null }, ...(!isNew && !def.b && !document.documentElement.classList.contains('pc') ? [{ label: t('col_del_ok'), cls: 'bad', v: () => { wantDel = true; return true; } }] : []), {
       label: isNew ? t('btn_add') : t('btn_save'), cls: 'b1',
       check: m => { const any = ['ru', 'tk', 'en'].some(l => $('#nm_' + l, m).value.trim()); if (!any && (isNew || !def.b)) { toast(t('col_err_name')); return false; } return true; },
       v: m => {
@@ -205,6 +219,7 @@ async function colDialog(def) {
       }
     }],
   });
+  if (wantDel) { await delColumnFlow(def); return true; }
   if (result) UI.listKey = '';
   return result;
 }
