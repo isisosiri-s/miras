@@ -88,16 +88,19 @@ boot();
   };
   // 1.3.20 phone/tablet: the active pill slides from the previous kind to the new one (the row is rebuilt on every switch, so the last position is remembered per row)
   const lastPill = new Map();
+  // 1.3.24: the same pill also lives in the plain .seg switches (settings: language, font size, animation)
+  const tabsOf = row => row.classList.contains('seg') ? [...row.children].filter(b => b.tagName === 'BUTTON') : [...row.querySelectorAll('.vtab')];
+  const kid = el => el.dataset.ty != null ? el.dataset.ty : el.dataset.v;
   const pillKey = row => row.id || (row.closest('.vtabs') ? 'main' : 'row');
   const slide = (row, on) => {
     try {
       if (document.documentElement.classList.contains('pc')) return;
       const key = pillKey(row), L = on.offsetLeft, W = on.offsetWidth, prev = lastPill.get(key);
-      lastPill.set(key, { L, W, k: on.dataset.ty, t: Date.now() });
+      lastPill.set(key, { L, W, k: kid(on), t: Date.now() });
       const p = document.createElement('i'); p.className = 'vpill'; p.style.left = L + 'px'; p.style.width = W + 'px';
       row.insertBefore(p, row.firstChild); row.classList.add('hasp');
       const lv = typeof animLevel === 'function' ? animLevel() : 2;
-      if (prev && lv > 1 && prev.k !== on.dataset.ty && Date.now() - prev.t < 600000 && (prev.L !== L || prev.W !== W)) {
+      if (prev && lv > 1 && prev.k !== kid(on) && Date.now() - prev.t < 600000 && (prev.L !== L || prev.W !== W)) {
         // a tap: the pill just glides to the new kind (no stretch, no bounce; the stretched glass look is only for dragging)
         if (p.animate) p.animate([
           { left: prev.L + 'px', width: prev.W + 'px' },
@@ -112,8 +115,8 @@ boot();
   document.addEventListener('pointerdown', e => {
     try {
       if (document.documentElement.classList.contains('pc') || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      const tab = e.target.closest && e.target.closest('.vtab.on'), row = tab && tab.closest('.colstabs.hasp'), pill = row && row.querySelector('.vpill'); if (!pill) return;
-      const x0 = e.clientX, tabs = [...row.querySelectorAll('.vtab')], W = tab.offsetWidth, L0 = tab.offsetLeft, sx = row.scrollLeft;
+      const tab = e.target.closest && e.target.closest('.vtab.on, .seg.hasp>button.on'), row = tab && tab.closest('.colstabs.hasp, .seg.hasp'), pill = row && row.querySelector('.vpill'); if (!pill) return;
+      const x0 = e.clientX, tabs = tabsOf(row), W = tab.offsetWidth, L0 = tab.offsetLeft, sx = row.scrollLeft;
       let drag = false, near = tab;
       const mv = ev => {
         const dx = ev.clientX - x0;
@@ -134,7 +137,7 @@ boot();
         row.classList.remove('drag');
         pill.style.transition = 'left .22s cubic-bezier(.3,.8,.3,1),width .22s cubic-bezier(.3,.8,.3,1),transform .18s ease,opacity .18s ease,box-shadow .18s ease';
         pill.style.left = to.offsetLeft + 'px'; pill.style.width = to.offsetWidth + 'px';
-        if (go) { lastPill.set(pillKey(row), { L: to.offsetLeft, W: to.offsetWidth, k: to.dataset.ty, t: Date.now() }); setTimeout(() => { if (row.isConnected) to.click(); }, 200); }
+        if (go) { lastPill.set(pillKey(row), { L: to.offsetLeft, W: to.offsetWidth, k: kid(to), t: Date.now() }); setTimeout(() => { if (row.isConnected) to.click(); }, 200); }
         setTimeout(() => tabs.forEach(t => t.classList.remove('dnear')), 200);
       };
       const up = ev => end(ev, false), cn = ev => end(ev, true);
@@ -142,14 +145,14 @@ boot();
     } catch (_) { /* dragging is an extra, the tap still works */ }
   });
   const reveal = row => {
-    const on = row.querySelector('.vtab.on'); if (!on) return;
+    const on = row.classList.contains('seg') ? row.querySelector(':scope>button.on') : row.querySelector('.vtab.on'); if (!on) return;
     if (row.scrollWidth > row.clientWidth + 1) row.scrollLeft = Math.max(0, on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2);
     row.dataset.rv = '1';
     slide(row, on);
     fade(row); row.addEventListener('scroll', () => fade(row), { passive: true });
   };
   let q = 0;
-  const run = () => { q = 0; document.querySelectorAll('.colstabs:not([data-rv])').forEach(reveal); };
+  const run = () => { q = 0; document.querySelectorAll('.colstabs:not([data-rv]), .seg:not([data-rv])').forEach(reveal); };
   new MutationObserver(() => { if (!q) q = requestAnimationFrame(run); }).observe(document.documentElement, { childList: true, subtree: true });
   window.addEventListener('resize', () => document.querySelectorAll('.colstabs[data-rv]').forEach(fade));
 })();
