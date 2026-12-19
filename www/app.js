@@ -88,6 +88,8 @@ boot();
   };
   // 1.3.20 phone/tablet: the active pill slides from the previous kind to the new one (the row is rebuilt on every switch, so the last position is remembered per row)
   const lastPill = new Map();
+  // the list under the kinds dissolves quickly when the kind changes (opacity only, nothing is re-laid out)
+  const fadeList = () => { const w = document.getElementById('tw'); if (!w || (typeof animLevel === 'function' && animLevel() < 2)) return; w.classList.remove('tabfade'); void w.offsetWidth; w.classList.add('tabfade'); setTimeout(() => w.classList.remove('tabfade'), 220); };
   const pillKey = row => row.id || (row.closest('.vtabs') ? 'main' : 'row');
   const slide = (row, on) => {
     try {
@@ -100,12 +102,17 @@ boot();
       if (prev && lv > 1 && prev.k !== on.dataset.ty && Date.now() - prev.t < 600000 && (prev.L !== L || prev.W !== W)) {
         // liquid-glass move: the pill stretches over both kinds, rises a little and turns translucent on the way, then settles into the new kind
         const l0 = Math.min(prev.L, L) - 5, r0 = Math.max(prev.L + prev.W, L + W) + 5;
-        const ease = 'cubic-bezier(.3,.8,.3,1)';
+        const out = 'cubic-bezier(.3,.8,.3,1)', spring = 'cubic-bezier(.34,1.45,.64,1)';
+        const flat = '0 0 0 rgba(0,0,0,0),inset 0 0 0 0 rgba(255,255,255,0),inset 0 0 0 0 rgba(255,255,255,0)';
+        const glass = '0 6px 16px rgba(43,33,24,.28),inset 0 0 0 1px rgba(255,255,255,.45),inset 0 1px 0 rgba(255,255,255,.6)';
         if (p.animate) p.animate([
-          { left: prev.L + 'px', width: prev.W + 'px', transform: 'scale(1,1)', opacity: 1, boxShadow: '0 0 0 rgba(0,0,0,0)', offset: 0 },
-          { left: l0 + 'px', width: (r0 - l0) + 'px', transform: 'scale(1,1.1)', opacity: .62, boxShadow: '0 6px 16px rgba(43,33,24,.28)', offset: .4, easing: ease },
-          { left: L + 'px', width: W + 'px', transform: 'scale(1,1)', opacity: 1, boxShadow: '0 0 0 rgba(0,0,0,0)', offset: 1 }
-        ], { duration: 460, easing: ease });
+          { left: prev.L + 'px', width: prev.W + 'px', transform: 'scale(1,1)', opacity: 1, boxShadow: flat, offset: 0, easing: out },
+          { left: l0 + 'px', width: (r0 - l0) + 'px', transform: 'scale(1,1.1)', opacity: .62, boxShadow: glass, offset: .4, easing: spring },
+          { left: L + 'px', width: W + 'px', transform: 'scale(1,1)', opacity: 1, boxShadow: flat, offset: 1 }
+        ], { duration: 520 });
+        // the new label turns light only when the pill is half way, so the colour follows the pill
+        row.classList.add('mv'); setTimeout(() => row.classList.remove('mv'), 200);
+        if (key === 'main') fadeList();
       }
     } catch (_) { /* the pill is decoration only */ }
   };
@@ -133,9 +140,9 @@ boot();
         const swallow = c => { c.preventDefault(); c.stopPropagation(); }; window.addEventListener('click', swallow, { capture: true, once: true }); setTimeout(() => window.removeEventListener('click', swallow, true), 400);
         const go = !cancel && near !== tab, to = go ? near : tab;
         row.classList.remove('drag');
-        pill.style.transition = 'left .18s ease,width .18s ease,transform .18s ease,opacity .18s ease,box-shadow .18s ease';
+        pill.style.transition = 'left .24s cubic-bezier(.34,1.45,.64,1),width .24s cubic-bezier(.34,1.45,.64,1),transform .18s ease,opacity .18s ease,box-shadow .18s ease';
         pill.style.left = to.offsetLeft + 'px'; pill.style.width = to.offsetWidth + 'px';
-        if (go) { lastPill.set(pillKey(row), { L: to.offsetLeft, W: to.offsetWidth, k: to.dataset.ty, t: Date.now() }); setTimeout(() => { if (row.isConnected) to.click(); }, 180); }
+        if (go) { if (pillKey(row) === 'main') fadeList(); lastPill.set(pillKey(row), { L: to.offsetLeft, W: to.offsetWidth, k: to.dataset.ty, t: Date.now() }); setTimeout(() => { if (row.isConnected) to.click(); }, 200); }
         setTimeout(() => tabs.forEach(t => t.classList.remove('dnear')), 200);
       };
       const up = ev => end(ev, false), cn = ev => end(ev, true);
