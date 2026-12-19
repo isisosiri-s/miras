@@ -410,3 +410,10 @@ html:not(.pc) .vtrow.drag .vtab.dnear .vl{transform:scale(1.12)}
 html:not(.pc) .vtrow.mv .vtab.on,html:not(.pc) .vtrow.mv .vtab.on .vl{color:var(--muted)}
 @keyframes tabfade{from{opacity:.4}to{opacity:1}}
 html:not(.pc) #tw.tabfade{animation:tabfade .2s ease-out}
+/* animation levels: 1 = no extra motion or shadow (the pill still follows the finger), 3 = stronger shadow and a bigger lift; dark theme gets a black shadow */
+html[data-anim="1"] .vtrow>.vpill{transition:none!important}
+html[data-anim="1"] .vtrow .vtab .vl{transition:none!important;transform:none!important}
+html[data-theme=dark]:not(.pc) .vtrow.drag>.vpill{box-shadow:0 6px 16px rgba(0,0,0,.5),inset 0 0 0 1px rgba(255,255,255,.3),inset 0 1px 0 rgba(255,255,255,.4)}
+html[data-anim="3"]:not(.pc) .vtrow.drag>.vpill{transform:scale(1,1.14);box-shadow:0 10px 26px rgba(40,20,0,.34),inset 0 0 0 1px rgba(255,255,255,.45),inset 0 1px 0 rgba(255,255,255,.6)}
+html[data-anim="3"][data-theme=dark]:not(.pc) .vtrow.drag>.vpill{box-shadow:0 10px 26px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.3),inset 0 1px 0 rgba(255,255,255,.4)}
+html[data-anim="3"]:not(.pc) .vtrow.drag .vtab.dnear .vl{transform:scale(1.18)}

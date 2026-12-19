@@ -104,10 +104,11 @@ boot();
         const l0 = Math.min(prev.L, L) - 5, r0 = Math.max(prev.L + prev.W, L + W) + 5;
         const out = 'cubic-bezier(.3,.8,.3,1)', spring = 'cubic-bezier(.34,1.45,.64,1)';
         const flat = '0 0 0 rgba(0,0,0,0),inset 0 0 0 0 rgba(255,255,255,0),inset 0 0 0 0 rgba(255,255,255,0)';
-        const glass = '0 6px 16px rgba(43,33,24,.28),inset 0 0 0 1px rgba(255,255,255,.45),inset 0 1px 0 rgba(255,255,255,.6)';
+        const dark = document.documentElement.dataset.theme === 'dark', sh = lv >= 3 ? '0 10px 26px ' + (dark ? 'rgba(0,0,0,.6)' : 'rgba(40,20,0,.34)') : '0 6px 16px ' + (dark ? 'rgba(0,0,0,.5)' : 'rgba(43,33,24,.28)');
+        const glass = sh + ',inset 0 0 0 1px rgba(255,255,255,' + (dark ? '.3' : '.45') + '),inset 0 1px 0 rgba(255,255,255,' + (dark ? '.4' : '.6') + ')';
         if (p.animate) p.animate([
           { left: prev.L + 'px', width: prev.W + 'px', transform: 'scale(1,1)', opacity: 1, boxShadow: flat, offset: 0, easing: out },
-          { left: l0 + 'px', width: (r0 - l0) + 'px', transform: 'scale(1,1.1)', opacity: .62, boxShadow: glass, offset: .4, easing: spring },
+          { left: l0 + 'px', width: (r0 - l0) + 'px', transform: lv >= 3 ? 'scale(1,1.14)' : 'scale(1,1.1)', opacity: .62, boxShadow: glass, offset: .4, easing: spring },
           { left: L + 'px', width: W + 'px', transform: 'scale(1,1)', opacity: 1, boxShadow: flat, offset: 1 }
         ], { duration: 520 });
         // the new label turns light only when the pill is half way, so the colour follows the pill
