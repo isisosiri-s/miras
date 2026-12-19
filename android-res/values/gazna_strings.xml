@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gz_sc_search_s">Search</string>
+    <string name="gz_sc_search_l">Search</string>
+    <string name="gz_sc_new_s">New</string>
+    <string name="gz_sc_new_l">New record</string>
+    <string name="gz_sc_cols_s">Columns</string>
+    <string name="gz_sc_cols_l">Columns</string>
+</resources>

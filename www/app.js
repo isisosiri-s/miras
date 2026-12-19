@@ -30,6 +30,24 @@ async function afterUnlock() {
     if (ls.route && ls.route !== 'books') { try { goRoute(ls.route); } catch (e) { } }
   }
   if (DB.draft) { const d = DB.draft; DB.draft = null; scheduleSave(); openCard(d.isNew ? null : d.uuid, d.vals, true); }
+  { const q = window._rq; window._rq = null; if (q) setTimeout(() => q.forEach(f => { try { f(); } catch (e) { console.warn('rq', e); } }), 350); } // icon shortcuts / opened files that arrived while the app was locked or starting
+}
+
+// things that arrive from Android (icon shortcuts, a file opened with Gazna) wait until the PIN is entered and the app is on screen
+function runWhenReady(fn) { if (DB.unlocked && document.getElementById('main')) fn(); else (window._rq = window._rq || []).push(fn); }
+async function handleIntent(r) {
+  try {
+    if (r.kind === 'act') {
+      if (r.name === 'columns') goRoute('columns');
+      else if (r.name === 'new') { if (UI.route !== 'books') goRoute('books'); setTimeout(() => addRecord(), 200); }
+      else if (r.name === 'search') { if (UI.route !== 'books') goRoute('books'); setTimeout(() => { const q = document.getElementById('q'); if (q) q.focus(); }, 300); }
+    } else if (r.kind === 'file' && r.b64) {
+      const buf = await (await fetch('data:application/octet-stream;base64,' + r.b64)).arrayBuffer();
+      const f = new File([buf], r.name || 'file', { type: r.mime || '' });
+      if (/\.json$/i.test(f.name) || /json/.test(f.type)) await restoreFromFile(f);
+      else await startImport(undefined, f);
+    }
+  } catch (e) { console.warn('intent', e); toast(t('file_err')); }
 }
 
 let _hiddenAt = 0;
@@ -61,6 +79,7 @@ async function boot() {
   window.addEventListener('pagehide', () => { if (DB.unlocked) flushSave(); });
   Native.onBackButton(handleHardwareBack);
   Native.initBars();
+  Native.initIntents(r => runWhenReady(() => handleIntent(r)));
   { let lw = window.innerWidth; // the on-screen keyboard only changes the height: no need to rebuild the whole list (it took ~180 ms on a phone every time the search field was tapped)
     window.addEventListener('resize', () => { if (!(DB.unlocked && UI.route === 'books')) return; const w = window.innerWidth; if (w !== lw) { lw = w; refreshList(); } else { renderWindow(false); updateRail(); } }); }
   if (!ready) showSetup();

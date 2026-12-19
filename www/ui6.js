@@ -118,7 +118,7 @@ async function colFilterList() {
 
 // theme switch: a single cheap curtain layer; with minimal animations the theme just switches at once.
 window.switchTheme = async th => {
-  const apply = () => { H.theme = th; applyPrefs(); };
+  const apply = () => { H.themeAuto = false; H.theme = th; applyPrefs(); };
   if (animLevel() >= 2) {
     // one cheap layer: fade to the new background, switch under it, fade away (no snapshots, no per-element transitions)
     const c = document.createElement('div'); c.style.cssText = `position:fixed;inset:0;z-index:300;pointer-events:none;opacity:0;background:${th === 'dark' ? '#1C1712' : '#F6F1E9'};transition:opacity .16s ease-out;will-change:opacity`;
@@ -129,3 +129,10 @@ window.switchTheme = async th => {
   } else apply();
   await saveHeader();
 };
+
+// theme "as in the system" (phone): follow the system light/dark switch while it is on
+(() => { try {
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const on = () => { try { if (H.themeAuto && !document.documentElement.classList.contains('pc')) { const was = H.theme; applyPrefs(); if (H.theme !== was) saveHeader(); } } catch (e) { /* ignore */ } };
+  if (mq.addEventListener) mq.addEventListener('change', on); else if (mq.addListener) mq.addListener(on);
+} catch (e) { /* no matchMedia */ } })();

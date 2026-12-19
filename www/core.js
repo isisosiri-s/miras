@@ -232,6 +232,7 @@ function applyPrefs() {
   LANG = H.lang;
   document.documentElement.dataset.anim = String(animLevel());
   document.documentElement.lang = LANG;
+  if (H.themeAuto && !document.documentElement.classList.contains('pc')) { try { H.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; } catch (_) { /* keep */ } } // phone: theme follows the system
   document.documentElement.dataset.theme = H.theme;
   document.documentElement.dataset.font = H.font;
 }

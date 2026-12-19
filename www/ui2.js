@@ -238,7 +238,7 @@ async function viewSettings(main) {
   pageShell(main, t('set_title'), `
   ${G(t('set_g_look'), `<div class="setrow col"><div class="tt">${t('set_lang')}</div>${segHtml('sLang', [['tk', 'Türkmençe'], ['ru', 'Русский'], ['en', 'English']], H.lang).replace('margin:8px 14px', '')}</div>
   <div class="setrow col"><div class="tt">${t('set_font')}</div>${segHtml('sFont', [['s', t('font_s')], ['m', t('font_m')], ['l', t('font_l')]], H.font)}</div>
-  <div class="setrow col"><div class="tt">${t('anim_title')}</div>${segHtml('sAnim', [['1', t('anim_1')], ['2', t('anim_2')], ['3', t('anim_3')]], animLevel())}</div>`)}
+  <div class="setrow col"><div class="tt">${t('anim_title')}</div>${segHtml('sAnim', [['1', t('anim_1')], ['2', t('anim_2')], ['3', t('anim_3')]], animLevel())}</div>${document.documentElement.classList.contains('pc') ? '' : rowSwitch('sThemeAuto', t('set_theme_auto'), t('set_theme_auto_sub'), !!H.themeAuto)}`)}
   ${G(t('set_g_types'), TYPES.map(k => { const lock = typeLocked(k); return rowSwitch('sTy_' + k, t('type_' + k + '_pl'), lock ? t('set_type_locked') : '', !!H.types[k], lock); }).join(''))}
   ${G(t('set_g_sections'), rowSwitch('sRep', t('nav_reports'), t('set_rep_sub'), H.repOn !== false))}
   ${G(t('set_g_list'), rowLink('sCols', t('set_columns')))}
@@ -260,6 +260,12 @@ async function viewSettings(main) {
     H.types[k] = !H.types[k]; if (UI.tab === k && !H.types[k]) UI.tab = ''; UI.listKey = ''; UI._st = null; await saveHeader(); again();
   }; });
   $('#sRep').onclick = async () => { H.repOn = H.repOn === false; await saveHeader(); again(); };
+  { const ta = $('#sThemeAuto'); if (ta) ta.onclick = async () => {
+    if (H.themeAuto) { H.themeAuto = false; await saveHeader(); again(); return; }
+    let want = H.theme; try { want = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; } catch (e) { /* keep */ }
+    if (want !== H.theme) await window.switchTheme(want);
+    H.themeAuto = true; await saveHeader(); again();
+  }; }
   if ($('#sAl')) $('#sAl').onchange = async e => { H.autolock = +e.target.value; await saveHeader(); };
   $('#sEnc').onclick = async () => {
     if (hasPin) {
@@ -304,12 +310,12 @@ function viewBackup(main) {
     <button class="setrow" id="bkRest"><div class="tt">${t('ie_restore')}</div><span class="chev">${IC.chev}</span></button></div>
   ${Native.cap ? `<div class="hint">${t('backup_warn')}</div>` : ''}`);
   $('#bkNow').onclick = async () => { const n = await createBackup(); if (n) toast(t('backup_done', { f: n })); viewBackup(main); };
-  $('#bkRest').onclick = async () => {
-    const f = await pickFile('.json,application/json'); if (!f) return;
-    const payload = await readFilePayload(await readText(f), 'backup'); if (!payload) return;
-    if (!(await confirmDlg(t('restore_confirm'), t('ie_restore'), true))) return;
-    const n = await restoreBackup(payload); UI.listKey = ''; toast(t('restore_ok', { n: fmtInt(n), w: noun('rec', n) }));
-  };
+  $('#bkRest').onclick = async () => { const f = await pickFile('.json,application/json'); if (f) await restoreFromFile(f); };
+}
+async function restoreFromFile(f) {
+  const payload = await readFilePayload(await readText(f), 'backup'); if (!payload) return;
+  if (!(await confirmDlg(t('restore_confirm'), t('ie_restore'), true))) return;
+  const n = await restoreBackup(payload); UI.listKey = ''; toast(t('restore_ok', { n: fmtInt(n), w: noun('rec', n) }));
 }
 async function readFilePayload(text, kind) {
   let pw = DB._pw;
@@ -326,8 +332,8 @@ async function readFilePayload(text, kind) {
 }
 
 // ---------- Excel import ----------
-async function startImport(fixedTy) {
-  const f = await pickFile('.xlsx,.xls,.csv'); if (!f) return;
+async function startImport(fixedTy, presetFile) {
+  const f = presetFile || await pickFile('.xlsx,.xls,.csv'); if (!f) return;
   let plan;
   try {
     plan = await withBusy(t('imp_progress'), async () => { await ensureXlsx(); const p = buildImportPlan(parseWorkbook(await readBuf(f)), f.name); if (!p.empty) { UI.imp = { plan: p, fixedTy: fixedTy && fixedTy !== 'all' ? fixedTy : '' }; recomputeImport(); } return p; });

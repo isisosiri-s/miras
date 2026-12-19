@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gz_sc_search_s">Поиск</string>
+    <string name="gz_sc_search_l">Поиск</string>
+    <string name="gz_sc_new_s">Новая</string>
+    <string name="gz_sc_new_l">Новая запись</string>
+    <string name="gz_sc_cols_s">Колонки</string>
+    <string name="gz_sc_cols_l">Колонки</string>
+</resources>

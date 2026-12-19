@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="search"
+        android:enabled="true"
+        android:icon="@drawable/gz_sc_search"
+        android:shortcutShortLabel="@string/gz_sc_search_s"
+        android:shortcutLongLabel="@string/gz_sc_search_l">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="gazna://act/search"
+            android:targetClass="app.gazna.archive.MainActivity"
+            android:targetPackage="app.gazna.archive" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="new"
+        android:enabled="true"
+        android:icon="@drawable/gz_sc_new"
+        android:shortcutShortLabel="@string/gz_sc_new_s"
+        android:shortcutLongLabel="@string/gz_sc_new_l">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="gazna://act/new"
+            android:targetClass="app.gazna.archive.MainActivity"
+            android:targetPackage="app.gazna.archive" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="cols"
+        android:enabled="true"
+        android:icon="@drawable/gz_sc_cols"
+        android:shortcutShortLabel="@string/gz_sc_cols_s"
+        android:shortcutLongLabel="@string/gz_sc_cols_l">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="gazna://act/columns"
+            android:targetClass="app.gazna.archive.MainActivity"
+            android:targetPackage="app.gazna.archive" />
+    </shortcut>
+</shortcuts>

@@ -53,6 +53,13 @@ const Native = {
     let q = 0; const run = () => { q = 0; this.syncBar(); this.paintBars(); };
     new MutationObserver(ms => { if (ms.every(m => m.target.closest && m.target.closest('#pdots'))) return; if (!q) q = requestAnimationFrame(run); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-theme'] });
   },
+  // Android: icon shortcuts and "open with Gazna" (a file from mail / Telegram); the handler gets {kind:'act',name} or {kind:'file',name,mime,b64}
+  initIntents(handler) {
+    const p = this.plugin('GaznaIntent') || (this.cap && this.cap.registerPlugin ? this.cap.registerPlugin('GaznaIntent') : null); if (!p) return;
+    const pull = async () => { try { const r = await p.take(); if (r && r.kind) handler(r); } catch (e) { console.warn('intent', e); } };
+    try { p.addListener('gaznaIntent', pull); } catch (e) { /* ignore */ }
+    pull();
+  },
   // back button / minimise
   minimize() { const p = this.plugin('App'); if (p && p.minimizeApp) p.minimizeApp(); },
   onBackButton(fn) { const p = this.plugin('App'); if (p && p.addListener) p.addListener('backButton', fn); },

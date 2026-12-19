@@ -134,17 +134,167 @@ public class GaznaFilesPlugin extends Plugin {
 `);
   fs.writeFileSync(dir + '/MainActivity.java', `package app.gazna.archive;
 
+import android.content.Intent;
 import android.os.Bundle;
+import android.os.SystemClock;
+import androidx.core.splashscreen.SplashScreen;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    // the system splash stays until the page tells it that our own splash is on screen (no black gap); it never holds longer than 2.5 s
+    static volatile boolean gaznaReady = false;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        final long t0 = SystemClock.uptimeMillis();
+        try {
+            SplashScreen sp = SplashScreen.installSplashScreen(this);
+            sp.setKeepOnScreenCondition(new SplashScreen.KeepOnScreenCondition() {
+                public boolean shouldKeepOnScreen() { return !gaznaReady && SystemClock.uptimeMillis() - t0 < 2500; }
+            });
+        } catch (Throwable e) { /* the app starts without the held splash */ }
         registerPlugin(GaznaBarsPlugin.class);
         registerPlugin(GaznaFilesPlugin.class);
+        registerPlugin(GaznaReadyPlugin.class);
+        registerPlugin(GaznaIntentPlugin.class);
         super.onCreate(savedInstanceState);
+        try { if (savedInstanceState == null) GaznaIntentPlugin.offer(this, getIntent()); } catch (Throwable e) { }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        try { GaznaIntentPlugin.offer(this, intent); } catch (Throwable e) { }
     }
 }
 `);
+  fs.writeFileSync(dir + '/GaznaReadyPlugin.java', `package app.gazna.archive;
+
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+@CapacitorPlugin(name = "GaznaReady")
+public class GaznaReadyPlugin extends Plugin {
+    @PluginMethod
+    public void done(PluginCall call) {
+        MainActivity.gaznaReady = true;
+        call.resolve();
+    }
+}
+`);
+  fs.writeFileSync(dir + '/GaznaIntentPlugin.java', `package app.gazna.archive;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.OpenableColumns;
+import android.util.Base64;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+
+// icon shortcuts (gazna://act/<name>) and files opened with / sent to Gazna; the page picks the result up with take()
+@CapacitorPlugin(name = "GaznaIntent")
+public class GaznaIntentPlugin extends Plugin {
+    private static final Object LOCK = new Object();
+    private static JSObject pending = null;
+    private static GaznaIntentPlugin inst = null;
+
+    @Override
+    public void load() { inst = this; }
+
+    @PluginMethod
+    public void take(PluginCall call) {
+        JSObject o;
+        synchronized (LOCK) { o = pending; pending = null; }
+        call.resolve(o == null ? new JSObject() : o);
+    }
+
+    private static void push(JSObject o) {
+        synchronized (LOCK) { pending = o; }
+        final GaznaIntentPlugin p = inst;
+        if (p != null && p.getActivity() != null) {
+            p.getActivity().runOnUiThread(new Runnable() {
+                public void run() { try { p.notifyListeners("gaznaIntent", new JSObject(), true); } catch (Throwable e) { } }
+            });
+        }
+    }
+
+    static void offer(final Activity act, Intent it) {
+        if (it == null) return;
+        String action = it.getAction();
+        Uri data = it.getData();
+        if (Intent.ACTION_VIEW.equals(action) && data != null && "gazna".equals(data.getScheme())) {
+            JSObject o = new JSObject();
+            o.put("kind", "act");
+            o.put("name", data.getLastPathSegment());
+            push(o);
+            return;
+        }
+        Uri u = null;
+        if (Intent.ACTION_VIEW.equals(action)) u = data;
+        else if (Intent.ACTION_SEND.equals(action)) u = (Uri) it.getParcelableExtra(Intent.EXTRA_STREAM);
+        if (u == null) return;
+        final Uri uri = u;
+        final String itType = it.getType();
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    String name = null;
+                    Cursor c = null;
+                    try {
+                        c = act.getContentResolver().query(uri, new String[] { OpenableColumns.DISPLAY_NAME }, null, null, null);
+                        if (c != null && c.moveToFirst()) name = c.getString(0);
+                    } catch (Throwable e) { } finally { if (c != null) c.close(); }
+                    if (name == null) name = uri.getLastPathSegment();
+                    String mime = act.getContentResolver().getType(uri);
+                    if (mime == null) mime = itType;
+                    InputStream in = act.getContentResolver().openInputStream(uri);
+                    if (in == null) return;
+                    ByteArrayOutputStream out = new ByteArrayOutputStream();
+                    byte[] buf = new byte[65536];
+                    int n;
+                    long total = 0;
+                    while ((n = in.read(buf)) > 0) {
+                        total += n;
+                        if (total > 80L * 1024 * 1024) { in.close(); return; }
+                        out.write(buf, 0, n);
+                    }
+                    in.close();
+                    JSObject o = new JSObject();
+                    o.put("kind", "file");
+                    o.put("name", name);
+                    o.put("mime", mime == null ? "" : mime);
+                    o.put("b64", Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP));
+                    push(o);
+                } catch (Throwable e) { /* unreadable file: ignored */ }
+            }
+        }).start();
+    }
+}
+`);
+}
+
+// 6) icon shortcuts (long press) and "open with Gazna" for Excel files and backups
+{
+  const mp2 = 'android/app/src/main/AndroidManifest.xml';
+  let m = fs.readFileSync(mp2, 'utf8');
+  if (!m.includes('GAZNA_INTENTS')) {
+    const mimes = ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.ms-excel', 'application/json'];
+    const mimeXml = mimes.map(x => '                <data android:mimeType="' + x + '" />').join('\n');
+    const block = '\n            <!-- GAZNA_INTENTS -->\n' +
+      '            <intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n                <category android:name="android.intent.category.DEFAULT" />\n                <data android:scheme="content" />\n                <data android:scheme="file" />\n' + mimeXml + '\n            </intent-filter>\n' +
+      '            <intent-filter>\n                <action android:name="android.intent.action.SEND" />\n                <category android:name="android.intent.category.DEFAULT" />\n' + mimeXml + '\n            </intent-filter>\n' +
+      '            <meta-data android:name="android.app.shortcuts" android:resource="@xml/gazna_shortcuts" />\n        ';
+    if (m.includes('</activity>')) { m = m.replace('</activity>', block + '</activity>'); fs.writeFileSync(mp2, m); console.log('intents patch: ok'); }
+    else console.log('intents patch: </activity> not found');
+  }
 }
 console.log('android patched');
