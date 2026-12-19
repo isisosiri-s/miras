@@ -138,7 +138,7 @@ boot();
       const end = (ev, cancel) => {
         window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cn);
         if (!drag) return;
-        const swallow = c => { c.preventDefault(); c.stopPropagation(); }; window.addEventListener('click', swallow, { capture: true, once: true }); setTimeout(() => window.removeEventListener('click', swallow, true), 400);
+        const swallow = c => { if (!c.isTrusted) return; c.preventDefault(); c.stopPropagation(); window.removeEventListener('click', swallow, true); }; window.addEventListener('click', swallow, true); setTimeout(() => window.removeEventListener('click', swallow, true), 400); // only the real finger click is swallowed, never our own to.click()
         const go = !cancel && near !== tab, to = go ? near : tab;
         row.classList.remove('drag');
         pill.style.transition = 'left .24s cubic-bezier(.34,1.45,.64,1),width .24s cubic-bezier(.34,1.45,.64,1),transform .18s ease,opacity .18s ease,box-shadow .18s ease';
