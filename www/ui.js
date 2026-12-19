@@ -307,7 +307,7 @@ function goRoute(r, from) {
   if (UI.card) closeCard(false).then(ok => { if (ok) goRoute(r, from); });
   else {
     if (!UI.routeLayer) {
-      UI.routeLayer = pushLayer({ onBack: () => { if (UI.route === 'reports' && repBack()) return false; if (UI.routeParent && UI.routeParent !== UI.route) { const par = UI.routeParent; UI.route = par; UI.routeParent = null; renderRoute(); animRoute('routeback'); const pg = $('.page'), ps = UI._pgScroll && UI._pgScroll[par]; if (pg && ps) pg.scrollTop = ps; return false; } UI.route = 'books'; UI.routeLayer = null; renderRoute(); return true; } });
+      UI.routeLayer = pushLayer({ onBack: () => { if (UI.route === 'reports' && repBack()) return false; if (UI.routeParent && UI.routeParent !== UI.route) { const par = UI.routeParent; UI.route = par; UI.routeParent = null; const rr = renderRoute(); animRoute('routeback'); const fixSc = () => { const pg = $('.page'), ps = UI._pgScroll && UI._pgScroll[par]; if (pg && ps) pg.scrollTop = ps; }; fixSc(); if (rr && rr.then) rr.then(fixSc); return false; } UI.route = 'books'; UI.routeLayer = null; renderRoute(); return true; } });
     }
     if (from) { const pg = $('.page'); (UI._pgScroll = UI._pgScroll || {})[from] = pg ? pg.scrollTop : 0; } // the screen we came from keeps its place for the way back
     UI.routeParent = from || null; UI.route = r; renderRoute(); animRoute(from ? 'routefwd' : 'routein');
@@ -322,7 +322,7 @@ function renderRoute() {
   }
   const views = { books: viewBooks, stats: viewStats, reports: viewReports, trash: viewTrash, columns: viewColumns, settings: viewSettings, ie: viewIE, backup: viewBackup, import: viewImport };
   UI.selMode = UI.selMode && UI.route === 'books';
-  (views[UI.route] || viewBooks)(main);
+  return (views[UI.route] || viewBooks)(main);
 }
 function mobBar(title, _x, up) { // every screen but the list: burger (opens the menu) + title; PC adds a back arrow on nested screens
   return `<div class="appbar mob back"><button class="ib" id="mbBack" aria-label="${esc(t('menu_btn'))}">${IC.menu}</button>${up ? `<button class="ib mbup" id="mbUp" aria-label="${esc(t('close'))}">${IC.back}</button>` : ''}<h2>${esc(title)}</h2></div>`;

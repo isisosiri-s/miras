@@ -227,8 +227,11 @@ async function colDialog(def) {
 // ---------- settings ----------
 async function viewSettings(main) {
   const hasPin = Auth.hasPin();
-  const bioOk = Native.isApp && await Native.bioAvailable();
-  const sc = main.querySelector('.page') ? main.querySelector('.page').scrollTop : 0;
+  // the fingerprint answer is cached: an await here made Settings appear AFTER the page-change animation (old screen under it) and with the wrong scroll
+  let bioOk = UI._bio;
+  if (bioOk === undefined) bioOk = UI._bio = !!(Native.isApp && await Native.bioAvailable());
+  else if (Native.isApp) Native.bioAvailable().then(v => { UI._bio = !!v; });
+  const cur0 = main.querySelector('.page'); const sc = cur0 && cur0.dataset.set ? cur0.scrollTop : 0; // keep the place only when this very screen is redrawn
   const alOpts = [[0, t('al_now')], [60, t('al_1')], [300, t('al_5')], [900, t('al_15')], [-1, t('al_never')]];
   const bk = H.lastBackup ? t('set_backup_last', { d: fmtDateTime(H.lastBackup) }) : t('backup_never');
   const G = (h, body) => `<div class="grt">${h}</div><div class="group">${body}</div>`;
@@ -245,7 +248,7 @@ async function viewSettings(main) {
   ${rowSwitch('sShot', t('set_shot'), Native.canBlockShots() ? t('set_shot_sub') : t('set_shot_na'), H.shot)}`)}
   ${G(t('set_g_data'), rowLink('sBackup', t('set_backup'), bk))}
   ${G(t('set_g_about'), `<div class="setrow" id="verRow"><div class="tt">${t('set_version')}</div><span class="ss">${APP_VERSION}</span></div>`)}`);
-  main.querySelector('.page').scrollTop = sc;
+  { const pg = main.querySelector('.page'); pg.dataset.set = '1'; pg.scrollTop = sc; }
   const again = () => viewSettings(main);
   $$('#sLang button', main).forEach(b => b.onclick = async () => { await setLang(b.dataset.v); });
   $$('#sAnim button', main).forEach(b => b.onclick = async () => { H.anim = +b.dataset.v; applyPrefs(); await saveHeader(); again(); });
