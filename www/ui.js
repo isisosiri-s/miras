@@ -12,6 +12,7 @@ const IC = {
   off: (s = 22) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color:var(--outline)" stroke-width="2.2"><circle cx="12" cy="12" r="8"/></svg>`,
   plus: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   warn: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none;margin-top:1px"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v5M12 18h.01"/></svg>',
+  share: (sz = 22) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="6" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M8.4 13.2l7.3 3.65M15.7 7.15l-7.3 3.65"/></svg>`,
   lamp: (sz = 22) => `<svg class="lampsvg" width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>`,
   trash: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
   up: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>',
@@ -859,10 +860,11 @@ function renderSelbar() {
   s.classList.remove('hidden');
   const rs = selRecords(), allPin = rs.length && rs.every(r => r.pin), mixed = new Set(rs.map(tyOf)).size > 1;
   s.innerHTML = `<div class="selhead"><button class="selx" id="sbX" aria-label="${esc(t('close'))}">${IC.close}</button><span class="selcnt">${t('sel_count', { n: UI.sel.size })}</span><button class="selall" id="sbAll">${t(selAllOn() ? 'sel_none' : 'sel_all')} (${fmtInt(computeList().length)})</button></div>
-    <div class="selact">${scanUiOn() ? `<button class="sb pri" id="sbMark">${IC.scanI(22)}<span>${esc(t('col_scan'))}</span></button>` : ''}${restUiOn() ? `<button class="sb" id="sbRest">${IC.wrench(22)}<span>${esc(t('col_rest'))}</span></button>` : ''}<button class="sb" id="sbPin">${IC.lamp(22)}<span>${allPin ? t('pin_off') : t('pin_on')}</span></button><button class="sb${mixed ? ' dis' : ''}" id="sbChg">${IC.edit}<span>${esc(t('sel_edit'))}</span></button>${H.repOn !== false ? `<button class="sb" id="sbRep">${IC.report}<span>${esc(t('sel_to_rep'))}</span></button>` : ''}${enabledTypes().length > 1 ? `<button class="sb" id="sbTy">${IC.tag(22)}<span>${esc(t('col_type'))}</span></button>` : ''}<button class="sb del" id="sbDel">${IC.trash}<span>${t('btn_delete')}</span></button></div>`;
+    <div class="selact">${scanUiOn() ? `<button class="sb pri" id="sbMark">${IC.scanI(22)}<span>${esc(t('col_scan'))}</span></button>` : ''}${restUiOn() ? `<button class="sb" id="sbRest">${IC.wrench(22)}<span>${esc(t('col_rest'))}</span></button>` : ''}<button class="sb" id="sbPin">${IC.lamp(22)}<span>${allPin ? t('pin_off') : t('pin_on')}</span></button><button class="sb" id="sbSend">${IC.share(22)}<span>${esc(t('share_send'))}</span></button><button class="sb${mixed ? ' dis' : ''}" id="sbChg">${IC.edit}<span>${esc(t('sel_edit'))}</span></button>${H.repOn !== false ? `<button class="sb" id="sbRep">${IC.report}<span>${esc(t('sel_to_rep'))}</span></button>` : ''}${enabledTypes().length > 1 ? `<button class="sb" id="sbTy">${IC.tag(22)}<span>${esc(t('col_type'))}</span></button>` : ''}<button class="sb del" id="sbDel">${IC.trash}<span>${t('btn_delete')}</span></button></div>`;
   const rb = $('#sbRest'); if (rb) rb.onclick = () => { const r2 = selRecords().filter(r => !r.restored); r2.forEach(r => updateRecord(r, { restored: true })); toast(t('mass_done', { n: r2.length })); clearSel(); };
   $('#sbAll').onclick = () => { const l = computeList(); if (selAllOn()) l.forEach(r => UI.sel.delete(r.uuid)); else l.forEach(r => UI.sel.add(r.uuid)); UI.selMode = true; if (!UI.sel.size && !isWide()) { clearSel(); return; } refreshList(); };
   $('#sbX').onclick = () => clearSel();
+  $('#sbSend').onclick = () => { const rs = selRecords(); if (rs.length) shareRecords(rs); };
   $('#sbPin').onclick = () => { const rs = selRecords(), on = !rs.every(r => r.pin); rs.forEach(r => updateRecord(r, { pin: on })); toast(t(on ? 'pin_done' : 'unpin_done', { n: rs.length })); clearSel(); };
   const mb = $('#sbMark'); if (mb) mb.onclick = () => { const rs = selRecords().filter(r => !r.scanned); rs.forEach(r => updateRecord(r, { scanned: true })); toast(t('mass_done', { n: rs.length })); clearSel(); };
   $('#sbDel').onclick = async () => {
@@ -872,6 +874,32 @@ function renderSelbar() {
   $('#sbChg').onclick = () => { if (new Set(selRecords().map(tyOf)).size > 1) { toast(t('chg_mixed'), 3200); return; } massChange(); };
   { const rb2 = $('#sbRep'); if (rb2) rb2.onclick = () => repFromList(selRecords(), () => clearSel()); }
   const ty = $('#sbTy'); if (ty) ty.onclick = () => massChangeType();
+}
+
+// share records as plain text through the system share sheet (Telegram, WhatsApp, SMS, mail ...)
+const SHARE_MAX = 50;
+function shareText(rs) {
+  const blk = r => {
+    const ty = tyOf(r), l = [];
+    l.push((hasInvType(ty) && r.inv ? '№ ' + r.inv + ' · ' : '') + (r.title || ''));
+    if (r.author) l.push(t('sh_author') + ': ' + r.author);
+    const kl = [t('sh_kind') + ': ' + t('type_' + ty)]; if (r.lang) kl.push(t('sh_lang') + ': ' + r.lang);
+    l.push(kl.join(' · '));
+    if (r.loc) l.push(t('sh_loc') + ': ' + r.loc);
+    return l.join('\n');
+  };
+  const body = rs.map(blk).join('\n\n');
+  return rs.length > 1 ? 'Gazna · ' + t('sh_count', { n: rs.length }) + '\n\n' + body : body;
+}
+async function shareRecords(rs) {
+  if (!rs.length) return;
+  if (rs.length > SHARE_MAX) { toast(t('share_limit', { n: SHARE_MAX }), 3200); return; }
+  const text = shareText(rs);
+  try {
+    if (Native.cap && Native.plugin('Share')) { extBegin && extBegin(); try { await Native.plugin('Share').share({ text, dialogTitle: t('share_one') }); } finally { extEnd && extEnd(); } }
+    else if (navigator.share) await navigator.share({ text });
+    else if (navigator.clipboard) { await navigator.clipboard.writeText(text); toast(t('share_copied')); }
+  } catch (e) { /* cancelled */ }
 }
 // move the selected records to another kind: the ones that cannot go (inventory number taken / missing) stay and are counted
 async function massChangeType() {
@@ -1143,7 +1171,7 @@ async function openCard(uuid, draftVals, silentRerender, presetType) {
     }
     return `<div class="fld ${half ? 'half' : ''}">${inner}</div>`;
   }).join('');
-  host.innerHTML = `<div class="cardhead"><button class="ib backb" id="cBack">${IC.close}</button><h3 id="cTitle">${cardTitleOf(isNew, cty)}</h3>${!isNew ? `<button class="ib lamp${rec && rec.pin ? ' on' : ''}" id="cPin" aria-pressed="${rec && rec.pin ? 'true' : 'false'}" aria-label="${esc(t(rec && rec.pin ? 'pin_off' : 'pin_on'))}">${IC.lamp(22)}</button><button class="ib" id="cDel" aria-label="${esc(t('btn_delete'))}">${IC.trash}</button>` : ''}<button class="ib only-wide" id="cX" aria-label="${esc(t('close'))}">${IC.close}</button></div>
+  host.innerHTML = `<div class="cardhead"><button class="ib backb" id="cBack">${IC.close}</button><h3 id="cTitle">${cardTitleOf(isNew, cty)}</h3>${!isNew ? `<button class="ib" id="cShare" aria-label="${esc(t('share_one'))}">${IC.share(22)}</button><button class="ib lamp${rec && rec.pin ? ' on' : ''}" id="cPin" aria-pressed="${rec && rec.pin ? 'true' : 'false'}" aria-label="${esc(t(rec && rec.pin ? 'pin_off' : 'pin_on'))}">${IC.lamp(22)}</button><button class="ib" id="cDel" aria-label="${esc(t('btn_delete'))}">${IC.trash}</button>` : ''}<button class="ib only-wide" id="cX" aria-label="${esc(t('close'))}">${IC.close}</button></div>
     <div class="cardbody" id="cBody">${body}<div class="warn hidden" id="dupWarn">${IC.warn}<span></span></div>${isNew || H.repOn === false ? '' : cardRepsHtml(rec)}</div>
     <div class="actions${isNew ? '' : ' nav'}"><!-- no Cancel: the cross (and X on PC) already leaves the card -->${isNew ? `<button class="btn b2" id="cNext">${t('card_save_next')}</button>` : `<button class="navb" id="cPrev" aria-label="${esc(t('card_prev'))}">${IC.prev}</button>`}<button class="btn b1" id="cSave">${t('btn_save')}</button>${isNew ? '' : `<button class="navb" id="cNxt" aria-label="${esc(t('card_next'))}">${IC.next}</button>`}</div>`;
   if (!wasOpen && window.cardSheetReset) cardSheetReset(host);
@@ -1153,6 +1181,7 @@ async function openCard(uuid, draftVals, silentRerender, presetType) {
   if (draftVals) applyCardVals(draftVals);
   if ($('#f_type', host)) $('#f_type', host).onclick = () => changeCardType();
   if ($('#cPin')) $('#cPin').onclick = () => togglePin();
+  if ($('#cShare')) $('#cShare').onclick = () => shareRecords(rec ? [rec] : []);
   host.classList.toggle('pinned', !!(rec && rec.pin));
   $('#cBack').onclick = () => history.back();
   $('#cX').onclick = () => closeCard(false);
