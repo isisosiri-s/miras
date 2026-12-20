@@ -335,9 +335,21 @@ function viewBackup(main) {
   const last = H.lastBackup ? t('set_backup_last', { d: fmtDateTime(H.lastBackup) }) : t('backup_never');
   pageShell(main, t('nav_backup'), `<div class="group"><div class="setrow"><div class="tt">${t('set_backup')}<div class="ss">${last}</div>${H.enc ? `<div class="ss">${t('ie_enc_note')}</div>` : ''}</div><button class="sbtn pri" id="bkNow">${t('set_backup_btn')}</button></div>
     <button class="setrow" id="bkRest"><div class="tt">${t('ie_restore')}</div><span class="chev">${IC.chev}</span></button></div>
+  ${folderPlugin() ? `<div class="grt">${t('bk_folder')}</div><div class="group">
+    <button class="setrow" id="bkDir"><div class="tt">${H.bkDir ? esc(t('bk_dir_is', { n: H.bkDir.name })) : t('bk_dir_pick')}<div class="ss">${H.bkDir ? t('bk_dir_change') : t('bk_dir_none')}</div></div><span class="chev">${IC.chev}</span></button>
+    ${H.bkDir ? `<button class="setrow" id="bkDirNow"><div class="tt">${t('bk_now')}</div><span class="chev">${IC.chev}</span></button>
+    ${rowSwitch('bkAuto', t('bk_auto'), t('bk_auto_sub') + (H.lastAuto ? ' ' + t('bk_auto_last', { d: fmtDateTime(H.lastAuto) }) : ''), !!H.bkAuto)}` : ''}</div>` : ''}
   ${Native.cap ? `<div class="hint">${t('backup_warn')}</div>` : ''}`);
   $('#bkNow').onclick = async () => { const n = await createBackup(); if (n) toast(t('backup_done', { f: n })); viewBackup(main); };
   $('#bkRest').onclick = async () => { const f = await pickFile('.json,application/json'); if (f) await restoreFromFile(f); };
+  if ($('#bkDir')) {
+    $('#bkDir').onclick = async () => { if (await pickBackupFolder()) viewBackup(main); };
+    if ($('#bkDirNow')) $('#bkDirNow').onclick = async () => { const n = await backupToFolder(false); if (n) toast(t('bk_done', { f: n })); viewBackup(main); };
+    if ($('#bkAuto')) $('#bkAuto').onclick = async () => {
+      H.bkAuto = !H.bkAuto; await saveHeader(); viewBackup(main);
+      if (H.bkAuto) { H.lastAuto = 0; H.lastAutoTry = 0; await autoBackupMaybe(); if (UI.route === 'backup') viewBackup(main); } // the first copy is made at once, so it is clear that it works
+    };
+  }
 }
 async function restoreFromFile(f) {
   const payload = await readFilePayload(await readText(f), 'backup'); if (!payload) return;

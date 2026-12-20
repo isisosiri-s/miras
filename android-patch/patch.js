@@ -88,8 +88,11 @@ public class GaznaBarsPlugin extends Plugin {
   fs.writeFileSync(dir + '/GaznaFilesPlugin.java', `package app.gazna.archive;
 
 import android.app.Activity;
+import android.content.ContentResolver;
 import android.content.Intent;
+import android.database.Cursor;
 import android.net.Uri;
+import android.provider.DocumentsContract;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -100,6 +103,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
 
 @CapacitorPlugin(name = "GaznaFiles")
 public class GaznaFilesPlugin extends Plugin {
@@ -128,6 +132,84 @@ public class GaznaFilesPlugin extends Plugin {
             while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
             out.flush(); out.close(); in.close();
             o.put("saved", true); call.resolve(o);
+        } catch (Exception e) { call.reject(String.valueOf(e)); }
+    }
+
+    // ---- copy into a folder chosen once through the system picker (Google Drive, SD card, Downloads ...) ----
+    @PluginMethod
+    public void pickFolder(PluginCall call) {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        startActivityForResult(call, i, "folderDone");
+    }
+
+    @ActivityCallback
+    private void folderDone(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        JSObject o = new JSObject();
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null || result.getData().getData() == null) {
+            o.put("uri", ""); call.resolve(o); return;
+        }
+        try {
+            Uri tree = result.getData().getData();
+            getContext().getContentResolver().takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+            o.put("uri", tree.toString());
+            o.put("name", DocumentsContract.getTreeDocumentId(tree));
+            call.resolve(o);
+        } catch (Exception e) { call.reject(String.valueOf(e)); }
+    }
+
+    // writes the cached file as a new file into the chosen folder and reads its size back: saved only if both sizes are equal
+    @PluginMethod
+    public void writeToFolder(PluginCall call) {
+        try {
+            Uri tree = Uri.parse(call.getString("uri"));
+            ContentResolver cr = getContext().getContentResolver();
+            Uri parent = DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+            Uri doc = DocumentsContract.createDocument(cr, parent, "application/json", call.getString("name", "gazna.json"));
+            if (doc == null) { call.reject("create"); return; }
+            String path = Uri.parse(call.getString("src")).getPath();
+            InputStream in = new FileInputStream(path);
+            OutputStream out = cr.openOutputStream(doc);
+            byte[] buf = new byte[65536]; int n; long total = 0;
+            while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); total += n; }
+            out.flush(); out.close(); in.close();
+            long back = 0;
+            InputStream chk = cr.openInputStream(doc);
+            while ((n = chk.read(buf)) > 0) back += n;
+            chk.close();
+            if (back != total) { try { DocumentsContract.deleteDocument(cr, doc); } catch (Exception e2) { } call.reject("size"); return; }
+            JSObject o = new JSObject(); o.put("saved", true); o.put("size", total); call.resolve(o);
+        } catch (Exception e) { call.reject(String.valueOf(e)); }
+    }
+
+    // keeps the newest "keep" files whose name starts with the given prefix (our own automatic copies); nothing else in the folder is touched
+    @PluginMethod
+    public void prune(PluginCall call) {
+        try {
+            Uri tree = Uri.parse(call.getString("uri"));
+            String prefix = call.getString("prefix", "gazna-auto-");
+            int keep = call.getInt("keep", 8);
+            ContentResolver cr = getContext().getContentResolver();
+            Uri kids = DocumentsContract.buildChildDocumentsUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree));
+            Cursor c = cr.query(kids, new String[] { DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_LAST_MODIFIED }, null, null, null);
+            ArrayList<String> ids = new ArrayList<String>();
+            ArrayList<Long> mods = new ArrayList<Long>();
+            if (c != null) {
+                while (c.moveToNext()) {
+                    String nm = c.getString(1);
+                    if (nm != null && nm.startsWith(prefix) && nm.endsWith(".json")) { ids.add(c.getString(0)); mods.add(c.getLong(2)); }
+                }
+                c.close();
+            }
+            int removed = 0;
+            while (ids.size() > keep) {
+                int old = 0;
+                for (int k = 1; k < ids.size(); k++) if (mods.get(k) < mods.get(old)) old = k;
+                try { DocumentsContract.deleteDocument(cr, DocumentsContract.buildDocumentUriUsingTree(tree, ids.get(old))); removed++; } catch (Exception e2) { }
+                ids.remove(old); mods.remove(old);
+            }
+            JSObject o = new JSObject(); o.put("removed", removed); call.resolve(o);
         } catch (Exception e) { call.reject(String.valueOf(e)); }
     }
 }

@@ -123,6 +123,49 @@ async function createBackup() {
   H.lastBackup = Date.now(); await saveHeader();
   return name;
 }
+// ---------- copy into a chosen folder (Android) ----------
+// the folder is chosen once in the system picker (Google Drive, SD card, Downloads ...); the copy is the usual encrypted backup file
+const folderPlugin = () => {
+  const cap = window.Capacitor; if (!(cap && cap.isNativePlatform && cap.isNativePlatform()) || document.documentElement.classList.contains('pc')) return null;
+  try { const P = cap.Plugins.GaznaFiles || cap.registerPlugin('GaznaFiles'); return P && P.pickFolder && cap.Plugins.Filesystem ? P : null; } catch (e) { return null; }
+};
+async function pickBackupFolder() {
+  const P = folderPlugin(); if (!P) return false;
+  try { extBegin(); const r = await P.pickFolder(); if (!r || !r.uri) return false; H.bkDir = { uri: r.uri, name: String(r.name || '').replace(/^primary:/, '') || r.uri }; await saveHeader(); return true; }
+  catch (e) { console.warn('folder', e); toast(t('bk_fail'), 5000); return false; }
+  finally { extEnd(); }
+}
+let _bkRun = false;
+// returns the file name or null; a copy is reported only after it was opened again here and read back with the same size on the device
+async function backupToFolder(auto) {
+  const P = folderPlugin(); if (!P || !H.bkDir || _bkRun) return null;
+  _bkRun = true;
+  try {
+    const text = await sealFile(backupPayload(), DB._pw, H.enc);
+    const back = await openFile(text, DB._pw); // must open again with the same key and hold all records
+    if (!back || back.kind !== 'backup' || !Array.isArray(back.records) || back.records.length !== DB.records.length) { if (!auto) toast(t('bk_verify_fail'), 5000); return null; }
+    const name = `gazna-${auto ? 'auto-' : ''}${fileStamp()}.json`;
+    const cap = window.Capacitor, FS = cap.Plugins.Filesystem;
+    const buf = new Uint8Array(await new Blob([text], { type: 'application/json' }).arrayBuffer());
+    const tmp = await FS.writeFile({ path: name, data: toB64(buf), directory: 'CACHE' });
+    try { await P.writeToFolder({ uri: H.bkDir.uri, name, src: tmp.uri }); }
+    finally { try { await FS.deleteFile({ path: name, directory: 'CACHE' }); } catch (e) { /* cache is cleaned by the system anyway */ } }
+    H.lastBackup = Date.now(); if (auto) H.lastAuto = H.lastBackup; await saveHeader();
+    if (auto) { try { await P.prune({ uri: H.bkDir.uri, prefix: 'gazna-auto-', keep: 8 }); } catch (e) { console.warn('prune', e); } }
+    return name;
+  } catch (e) { console.warn('folder copy', e); if (!auto) toast(t('bk_fail'), 6000); return null; }
+  finally { _bkRun = false; }
+}
+// the automatic copy: made when the app is opened and the last one is older than a week (not a background job: Android does not run the app while it is closed)
+async function autoBackupMaybe() {
+  try {
+    if (!DB.unlocked || !H.bkAuto || !H.bkDir || !folderPlugin() || _bkRun) return;
+    const now = Date.now(); if (now - (H.lastAuto || 0) < 7 * 864e5 || now - (H.lastAutoTry || 0) < 6 * 36e5) return;
+    H.lastAutoTry = now; await saveHeader();
+    const n = await backupToFolder(true);
+    if (n) toast(t('bk_auto_ok')); else toast(t('bk_auto_fail'), 6000);
+  } catch (e) { console.warn('auto backup', e); }
+}
 async function restoreBackup(payload) {
   if (!payload || payload.kind !== 'backup') throw new Error('format');
   loadDataObj({ v: payload.v, records: payload.records, columns: payload.columns, colsTs: payload.colsTs, colsBy: payload.colsBy, colsTsBy: payload.colsTsBy, draft: null, reports: payload.reports, repTomb: payload.repTomb, repOrd: payload.repOrd });

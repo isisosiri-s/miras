@@ -30,6 +30,7 @@ async function afterUnlock() {
     if (ls.route && ls.route !== 'books') { try { goRoute(ls.route); } catch (e) { } }
   }
   if (DB.draft) { const d = DB.draft; DB.draft = null; scheduleSave(); openCard(d.isNew ? null : d.uuid, d.vals, true); }
+  setTimeout(() => { try { autoBackupMaybe(); } catch (e) { /* optional */ } }, 5000); // a weekly copy into the chosen folder, if due
   { const q = window._rq; window._rq = null; if (q) setTimeout(() => q.forEach(f => { try { f(); } catch (e) { console.warn('rq', e); } }), 350); } // icon shortcuts / opened files that arrived while the app was locked or starting
 }
 
@@ -62,6 +63,7 @@ function onVisibility() {
     }
   } else {
     cover.classList.remove('on');
+    if (DB.unlocked) setTimeout(() => { try { autoBackupMaybe(); } catch (e) { /* optional */ } }, 4000);
     if (UI.ext) setTimeout(() => { UI.ext = 0; }, 3000); // back from the picker: it may have been cancelled without any event
     if (DB.unlocked && H.autolock > 0 && _hiddenAt && Date.now() - _hiddenAt >= H.autolock * 1000) doLock();
     _hiddenAt = 0;
