@@ -31,7 +31,6 @@ async function afterUnlock() {
   }
   if (DB.draft) { const d = DB.draft; DB.draft = null; scheduleSave(); openCard(d.isNew ? null : d.uuid, d.vals, true); }
   setTimeout(() => { try { autoBackupMaybe(); } catch (e) { /* optional */ } }, 5000); // a weekly copy into the chosen folder, if due
-  setTimeout(() => { try { syncBackupReminder(); } catch (e) { /* optional */ } }, 9000);
   { const q = window._rq; window._rq = null; if (q) setTimeout(() => q.forEach(f => { try { f(); } catch (e) { console.warn('rq', e); } }), 350); } // icon shortcuts / opened files that arrived while the app was locked or starting
 }
 
@@ -40,8 +39,7 @@ function runWhenReady(fn) { if (DB.unlocked && document.getElementById('main')) 
 async function handleIntent(r) {
   try {
     if (r.kind === 'act') {
-      if (r.name === 'columns') goRoute('columns');
-      else if (r.name === 'new') { if (UI.route !== 'books') goRoute('books'); setTimeout(() => addRecord(), 200); }
+      if (r.name === 'new') { if (UI.route !== 'books') goRoute('books'); setTimeout(() => addRecord(), 200); }
       else if (r.name === 'reports') goRoute('reports');
       else if (r.name === 'search') { if (UI.route !== 'books') goRoute('books'); setTimeout(() => { const q = document.getElementById('q'); if (q) q.focus(); }, 300); }
     } else if (r.kind === 'file' && r.b64) {

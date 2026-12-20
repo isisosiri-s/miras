@@ -43,7 +43,6 @@ function fmtNum(n) {
   const x = Number(n); if (!isFinite(x)) return String(n);
   const k = LANG === 'en' ? 'en-US' : 'ru-RU'; return (_nfN[k] || (_nfN[k] = new Intl.NumberFormat(k, { maximumFractionDigits: 6 }))).format(x);
 }
-function fmtPct(a, b) { const v = b ? (a / b * 100) : 0; const s = v.toFixed(1); return (LANG === 'en' ? s : s.replace('.', ',')) + '%'; }
 function parseNum(s) {
   if (typeof s === 'number') return s;
   s = String(s ?? '').trim().replace(/[\s ]/g, '');
@@ -192,7 +191,7 @@ function cloneCols(src, ty) {
 // ---------- global state ----------
 const H = { // header: not encrypted
   v: 1, lang: 'ru', theme: 'light', font: 'm', autolock: 60, shot: true, bio: false, enc: false, pinLen: 0,
-  deviceId: '', pw: null, rec: null, lock: { fails: 0, until: 0 }, lastBackup: 0, setupDone: false, sort: null, side: 'hidden', sideLast: 'full', types: null, repOn: true, typeOrder: null, bkDir: null, bkAuto: false, lastAuto: 0, lastAutoTry: 0, bkRem: false, remFrom: 0, remKey: 0,
+  deviceId: '', pw: null, rec: null, lock: { fails: 0, until: 0 }, lastBackup: 0, setupDone: false, sort: null, side: 'hidden', sideLast: 'full', types: null, repOn: true, typeOrder: null, bkDir: null, bkAuto: false, lastAuto: 0, lastAutoTry: 0,
 };
 const DB = { // data: only in memory while unlocked
   records: [], draft: null, rev: 0, reports: [], repTomb: {}, repOrd: 0,
@@ -514,13 +513,6 @@ function addColumn({ names, kind, opts, afterKey }) {
   if (afterKey === '__start') idx = 1;
   else if (afterKey) { const i = live.findIndex(c => c.key === afterKey); if (i >= 0) idx = i + 1; }
   live.splice(idx, 0, def); colStamp(); scheduleSave(); return def;
-}
-function moveColumn(key, dir) {
-  const arr = DB.columns; const vis = arr.filter(c => !c.del);
-  const i = vis.findIndex(c => c.key === key); const j = i + dir;
-  if (i <= 0 || j <= 0 || j >= vis.length) return; // id stays first
-  const a = arr.indexOf(vis[i]), b = arr.indexOf(vis[j]);
-  [arr[a], arr[b]] = [arr[b], arr[a]]; colStamp(); scheduleSave();
 }
 function deleteColumn(key) {
   const c = DB.columns.find(c => c.key === key); if (!c || c.b) return;

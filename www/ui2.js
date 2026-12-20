@@ -337,19 +337,14 @@ function viewBackup(main) {
     <button class="setrow" id="bkRest"><div class="tt">${t('ie_restore')}</div><span class="chev">${IC.chev}</span></button></div>
   ${folderPlugin() ? `<div class="grt">${t('bk_folder')}</div><div class="group">
     <button class="setrow" id="bkDir"><div class="tt">${H.bkDir ? esc(t('bk_dir_is', { n: H.bkDir.name })) : t('bk_dir_pick')}<div class="ss">${H.bkDir ? t('bk_dir_change') : t('bk_dir_none')}</div></div><span class="chev">${IC.chev}</span></button>
-    ${H.bkDir ? `<button class="setrow" id="bkDirNow"><div class="tt">${t('bk_now')}</div><span class="chev">${IC.chev}</span></button>
-    ${rowSwitch('bkAuto', t('bk_auto'), t('bk_auto_sub') + (H.lastAuto ? ' ' + t('bk_auto_last', { d: fmtDateTime(H.lastAuto) }) : ''), !!H.bkAuto)}` : ''}</div>` : ''}
-  ${Native.plugin('LocalNotifications') ? `<div class="group">${rowSwitch('bkRem', t('bk_rem'), t('bk_rem_sub'), !!H.bkRem)}</div>` : ''}
+    ${H.bkDir ? `${rowSwitch('bkAuto', t('bk_auto'), t('bk_auto_sub') + (H.lastAuto ? ' ' + t('bk_auto_last', { d: fmtDateTime(H.lastAuto) }) : ''), !!H.bkAuto)}` : ''}</div>` : ''}
   ${Native.cap ? `<div class="hint">${t('backup_warn')}</div>` : ''}`);
-  $('#bkNow').onclick = async () => { const n = await createBackup(); if (n) toast(t('backup_done', { f: n })); viewBackup(main); };
+  $('#bkNow').onclick = async () => { // with a folder chosen the copy goes straight into it, otherwise through the system share sheet
+    if (H.bkDir && folderPlugin()) { const n = await backupToFolder(false); if (n) toast(t('bk_done', { f: n })); } else { const n = await createBackup(); if (n) toast(t('backup_done', { f: n })); }
+    viewBackup(main); };
   $('#bkRest').onclick = async () => { const f = await pickFile('.json,application/json'); if (f) await restoreFromFile(f); };
-  if ($('#bkRem')) $('#bkRem').onclick = async () => {
-    if (!H.bkRem) { extBegin(); const ok = await Native.notifPerm(true); extEnd(); if (!ok) { toast(t('bk_rem_denied'), 6000); return; } H.bkRem = true; H.remFrom = Date.now(); } else H.bkRem = false;
-    await saveHeader(); await syncBackupReminder(); viewBackup(main);
-  };
   if ($('#bkDir')) {
     $('#bkDir').onclick = async () => { if (await pickBackupFolder()) viewBackup(main); };
-    if ($('#bkDirNow')) $('#bkDirNow').onclick = async () => { const n = await backupToFolder(false); if (n) toast(t('bk_done', { f: n })); viewBackup(main); };
     if ($('#bkAuto')) $('#bkAuto').onclick = async () => {
       H.bkAuto = !H.bkAuto; await saveHeader(); viewBackup(main);
       if (H.bkAuto) { H.lastAuto = 0; H.lastAutoTry = 0; await autoBackupMaybe(true); if (UI.route === 'backup') viewBackup(main); } // the first copy is made at once, so it is clear that it works

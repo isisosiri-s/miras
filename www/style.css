@@ -41,9 +41,6 @@ svg{display:block}
 .lockbox .note{font-size:.85rem;line-height:1.4;color:#E3D3B4}
 .lockbox label.ck{display:flex;gap:10px;align-items:center;font-size:.9rem}
 .lockbox label.ck input{width:1.3rem;height:1.3rem}
-.langrow{display:flex;gap:6px;justify-content:center;margin-bottom:6px}
-.langrow button{padding:4px 12px;border-radius:14px;border:1px solid #7A5A3A;color:#E3D3B4;font-size:.8rem}
-.langrow button.on{background:#C9A04B;color:#2B1A0A;border-color:#C9A04B}
 /* shell */
 .shell{height:100%;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);position:relative}
 .appbar{height:3.5rem;background:var(--bar);color:var(--bar-text);display:flex;align-items:center;gap:2px;padding:0 4px 0 16px;flex:none}
@@ -423,7 +420,6 @@ html.lite #rows.listin .tr,html.lite .routefwd,html.lite .routeback{animation-du
 .chip{height:40px}
 .selbar .sb{height:40px}
 .counter .jmp{height:32px;border-radius:16px;font-size:.75rem}
-.langrow button{min-height:32px}
 .chip,.selbar .sb,.lchip,.banner .sbtn,.counter .jmp,.langrow button,.acts button{position:relative}
 .chip::before,.selbar .sb::before,.lchip::before,.banner .sbtn::before,.counter .jmp::before,.langrow button::before,.acts button::before{content:'';position:absolute;left:50%;top:50%;width:max(100%,48px);height:max(100%,48px);transform:translate(-50%,-50%)}
 @media (max-height:520px),(max-height:660px) and (max-width:899px){ /* phone in landscape keeps its compact header */
@@ -648,7 +644,6 @@ html.slow #rows .tr.pin>span:first-child{box-shadow:inset 5px 0 0 #F2A81D}
 @keyframes slideRightOut{from{opacity:1;transform:none}to{opacity:0;transform:translateX(28px)}}
 #cardhost.closing:not(.on){display:flex;pointer-events:none;animation:slideDownOut .19s cubic-bezier(.4,0,1,1) both}
 @media (min-width:900px){#cardhost.closing:not(.on){animation:slideRightOut .17s ease-in both}}
-.hdrflip>.toolbar,.hdrflip>.counter,.hdrflip>.banner,.hdrflip>.prog,.hdrflip>#banner{animation:fadeIn .22s ease both}
 .prog i{transition:width .55s cubic-bezier(.2,.8,.2,1)}
 html.themefade,html.themefade *:not(#rows *):not(#th *),html.themefade *::before,html.themefade *::after{transition:background-color .3s ease,color .3s ease,border-color .3s ease,fill .3s ease,stroke .3s ease!important}
 html.themefade #rows *,html.themefade #th *{transition:none!important}

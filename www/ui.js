@@ -163,12 +163,6 @@ function pinFlow(title, { cur, create, text }) {
 }
 
 // ---------- lock / setup ----------
-function langRow(onChange) {
-  return `<div class="langrow">${['tk', 'ru', 'en'].map(l => `<button data-l="${l}" class="${H.lang === l ? 'on' : ''}">${l.toUpperCase()}</button>`).join('')}</div>`;
-}
-function bindLangRow(root, rerender) {
-  $$('.langrow button', root).forEach(b => b.onclick = async () => { H.lang = b.dataset.l; applyPrefs(); await saveHeader(); rerender(); });
-}
 function fmtWait(s) { return s >= 60 ? t('t_min', { n: Math.floor(s / 60) }) + ' ' + t('t_sec', { n: s % 60 }) : t('t_sec', { n: s }); }
 
 
@@ -613,7 +607,6 @@ function renderWindow(force) {
   } else rows.innerHTML = list.slice(from, to).map(r => rowHtml(r, v.cols, '')).join('');
   v.from = from; v.to = to; v.list = list; v.shown = v.cols;
 }
-function flipHdr(p) { if (animLevel() < 2) return; p.classList.remove('hdrflip'); void p.offsetWidth; p.classList.add('hdrflip'); }
 const LAND_SHORT = '(max-height:520px),(max-height:660px) and (max-width:899px)';
 function onListScroll() {
   const v = UI.vr; if (v.raf || v.drag) return; // while the slider is held it draws the rows itself

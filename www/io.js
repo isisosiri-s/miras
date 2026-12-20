@@ -120,26 +120,8 @@ async function createBackup() {
   const text = await sealFile(backupPayload(), DB._pw, H.enc);
   const name = `gazna-${fileStamp()}.json`;
   if ((await saveFile(name, new Blob([text], { type: 'application/json' }))) === false) return null; // cancelled or failed: no false "backup done"
-  H.lastBackup = Date.now(); await saveHeader(); syncBackupReminder();
+  H.lastBackup = Date.now(); await saveHeader();
   return name;
-}
-// ---------- reminder: a notification when no backup was made for 7 days ----------
-// one notification is planned for 10:00, 7 days after the last backup; every new backup moves it, an overdue one repeats every 3 days until a backup is made
-function reminderPlan() {
-  const now = Date.now(), base = H.lastBackup || H.remFrom || now;
-  const d = new Date(base + 7 * 864e5); d.setHours(10, 0, 0, 0);
-  if (d.getTime() > now + 36e5) return d.getTime();
-  if (H.remKey && H.remKey * 6e4 > now) return H.remKey * 6e4; // an earlier one is still waiting
-  const e = new Date(now + (H.remKey ? 3 : 1) * 864e5); e.setHours(10, 0, 0, 0); return e.getTime();
-}
-async function syncBackupReminder() {
-  try {
-    if (!Native.plugin('LocalNotifications')) return;
-    if (!H.bkRem) { if (H.remKey) { await Native.remind(0); H.remKey = 0; await saveHeader(); } return; }
-    const at = reminderPlan(), key = Math.floor(at / 6e4);
-    if (H.remKey === key) return;
-    if (await Native.remind(at, t('bk_rem_title'), H.bkAuto && H.bkDir ? t('bk_rem_body_auto') : t('bk_rem_body'))) { H.remKey = key; await saveHeader(); }
-  } catch (e) { console.warn('reminder', e); }
 }
 // ---------- copy into a chosen folder (Android) ----------
 // the folder is chosen once in the system picker (Google Drive, SD card, Downloads ...); the copy is the usual encrypted backup file
@@ -169,7 +151,7 @@ async function backupToFolder(auto) {
     const tmp = await FS.writeFile({ path: name, data: toB64(buf), directory: 'CACHE' });
     try { await P.writeToFolder({ uri: H.bkDir.uri, name, src: tmp.uri }); }
     finally { try { await FS.deleteFile({ path: name, directory: 'CACHE' }); } catch (e) { /* cache is cleaned by the system anyway */ } }
-    H.lastBackup = Date.now(); if (auto && !leave) H.lastAuto = H.lastBackup; await saveHeader(); syncBackupReminder();
+    H.lastBackup = Date.now(); if (auto && !leave) H.lastAuto = H.lastBackup; await saveHeader();
     if (DB.rev === rev0) DB._dirty = false;
     if (leave) { try { await P.prune({ uri: H.bkDir.uri, prefix: 'gazna-leave-', keep: 3 }); } catch (e) { console.warn('prune', e); } }
     else if (auto) { try { await P.prune({ uri: H.bkDir.uri, prefix: 'gazna-auto-', keep: 8 }); } catch (e) { console.warn('prune', e); } }
