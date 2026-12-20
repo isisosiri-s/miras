@@ -31,22 +31,12 @@ async function afterUnlock() {
   }
   if (DB.draft) { const d = DB.draft; DB.draft = null; scheduleSave(); openCard(d.isNew ? null : d.uuid, d.vals, true); }
   setTimeout(() => { try { autoBackupMaybe(); } catch (e) { /* optional */ } }, 5000); // a weekly copy into the chosen folder, if due
-  setTimeout(() => { try { syncBackupReminder(); syncSysLang(); } catch (e) { /* optional */ } }, 9000);
+  setTimeout(() => { try { syncBackupReminder(); } catch (e) { /* optional */ } }, 9000);
   { const q = window._rq; window._rq = null; if (q) setTimeout(() => q.forEach(f => { try { f(); } catch (e) { console.warn('rq', e); } }), 350); } // icon shortcuts / opened files that arrived while the app was locked or starting
 }
 
 // things that arrive from Android (icon shortcuts, a file opened with Gazna) wait until the PIN is entered and the app is on screen
 function runWhenReady(fn) { if (DB.unlocked && document.getElementById('main')) fn(); else (window._rq = window._rq || []).push(fn); }
-// the language set for the app in the Android settings: followed when it changes (the first value seen is only remembered)
-async function syncSysLang() {
-  try {
-    const l = await Native.appLang(); if (!l) return;
-    if (!H.sysLang) { H.sysLang = l; await saveHeader(); return; }
-    if (l === H.sysLang) return;
-    H.sysLang = l; await saveHeader();
-    if (['ru', 'tk', 'en'].includes(l) && l !== H.lang) { if (DB.unlocked && document.getElementById('main')) await setLang(l); else { H.lang = l; applyPrefs(); await saveHeader(); } }
-  } catch (e) { console.warn('syslang', e); }
-}
 async function handleIntent(r) {
   try {
     if (r.kind === 'act') {
@@ -76,7 +66,6 @@ function onVisibility() {
   } else {
     cover.classList.remove('on');
     if (DB.unlocked) setTimeout(() => { try { autoBackupMaybe(); } catch (e) { /* optional */ } }, 4000);
-    setTimeout(syncSysLang, 400);
     if (UI.ext) setTimeout(() => { UI.ext = 0; }, 3000); // back from the picker: it may have been cancelled without any event
     if (DB.unlocked && H.autolock > 0 && _hiddenAt && Date.now() - _hiddenAt >= H.autolock * 1000) doLock();
     _hiddenAt = 0;

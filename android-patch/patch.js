@@ -5,8 +5,6 @@ const res = 'android/app/src/main/res';
 const mp = 'android/app/src/main/AndroidManifest.xml';
 let x = fs.readFileSync(mp, 'utf8');
 if (!x.includes('enableOnBackInvokedCallback')) x = x.replace('<application', '<application android:enableOnBackInvokedCallback="true"');
-// language of the app in the Android settings (Android 13+: Settings > Apps > Gazna > Language)
-if (!x.includes('android:localeConfig')) x = x.replace('<application', '<application android:localeConfig="@xml/locales_config"');
 fs.writeFileSync(mp, x);
 // 2) theme: light (white) status-bar icons — our top bar is dark brown
 const sp = path.join(res, 'values/styles.xml');
@@ -241,7 +239,6 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(GaznaFilesPlugin.class);
         registerPlugin(GaznaReadyPlugin.class);
         registerPlugin(GaznaIntentPlugin.class);
-        registerPlugin(GaznaLocalePlugin.class);
         super.onCreate(savedInstanceState);
         try { if (savedInstanceState == null) GaznaIntentPlugin.offer(this, getIntent()); } catch (Throwable e) { }
     }
@@ -250,27 +247,6 @@ public class MainActivity extends BridgeActivity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         try { GaznaIntentPlugin.offer(this, intent); } catch (Throwable e) { }
-    }
-}
-`);
-  fs.writeFileSync(dir + '/GaznaLocalePlugin.java', `package app.gazna.archive;
-
-import com.getcapacitor.JSObject;
-import com.getcapacitor.Plugin;
-import com.getcapacitor.PluginCall;
-import com.getcapacitor.PluginMethod;
-import com.getcapacitor.annotation.CapacitorPlugin;
-
-// the language Android gives the app (Settings > Apps > Gazna > Language on Android 13+; the system language before that)
-@CapacitorPlugin(name = "GaznaLocale")
-public class GaznaLocalePlugin extends Plugin {
-    @PluginMethod
-    public void get(PluginCall call) {
-        JSObject o = new JSObject();
-        String l = "";
-        try { l = getActivity().getResources().getConfiguration().getLocales().get(0).getLanguage(); } catch (Throwable e) { }
-        o.put("lang", l == null ? "" : l);
-        call.resolve(o);
     }
 }
 `);
