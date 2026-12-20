@@ -347,7 +347,7 @@ function viewBackup(main) {
     if ($('#bkDirNow')) $('#bkDirNow').onclick = async () => { const n = await backupToFolder(false); if (n) toast(t('bk_done', { f: n })); viewBackup(main); };
     if ($('#bkAuto')) $('#bkAuto').onclick = async () => {
       H.bkAuto = !H.bkAuto; await saveHeader(); viewBackup(main);
-      if (H.bkAuto) { H.lastAuto = 0; H.lastAutoTry = 0; await autoBackupMaybe(); if (UI.route === 'backup') viewBackup(main); } // the first copy is made at once, so it is clear that it works
+      if (H.bkAuto) { H.lastAuto = 0; H.lastAutoTry = 0; await autoBackupMaybe(true); if (UI.route === 'backup') viewBackup(main); } // the first copy is made at once, so it is clear that it works
     };
   }
 }

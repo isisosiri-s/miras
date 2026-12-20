@@ -157,9 +157,12 @@ async function backupToFolder(auto) {
   finally { _bkRun = false; }
 }
 // the automatic copy: made when the app is opened and the last one is older than a week (not a background job: Android does not run the app while it is closed)
-async function autoBackupMaybe() {
+async function autoBackupMaybe(wait) {
   try {
     if (!DB.unlocked || !H.bkAuto || !H.bkDir || !folderPlugin() || _bkRun) return;
+    // making the copy takes a moment of the main thread: never while the list is being scrolled or touched, and only when the app is idle
+    if (!wait && (Date.now() - (UI.lastScroll || 0) < 3000 || !document.getElementById('main'))) { const n = (autoBackupMaybe._n = (autoBackupMaybe._n || 0) + 1); if (n < 8) setTimeout(() => autoBackupMaybe(), 3000); return; }
+    if (!wait && window.requestIdleCallback) return void requestIdleCallback(() => autoBackupMaybe(true), { timeout: 4000 });
     const now = Date.now(); if (now - (H.lastAuto || 0) < 7 * 864e5 || now - (H.lastAutoTry || 0) < 6 * 36e5) return;
     H.lastAutoTry = now; await saveHeader();
     const n = await backupToFolder(true);
