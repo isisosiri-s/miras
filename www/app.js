@@ -111,6 +111,11 @@ boot();
   const tabsOf = row => row.classList.contains('seg') ? [...row.children].filter(b => b.tagName === 'BUTTON') : [...row.querySelectorAll('.vtab')];
   const kid = el => el.dataset.ty != null ? el.dataset.ty : el.dataset.v;
   const pillKey = row => row.id || (row.closest('.vtabs') ? 'main' : 'row');
+  // a tap glides for longer when the way is longer, with a soft start (a steep start made a long way look like a jerk)
+  const EASE = [.4, 0, .2, 1];
+  const bez = (x1, y1, x2, y2) => { const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by; return x => { let t = x; for (let i = 0; i < 8; i++) { const f = ((ax * t + bx) * t + cx) * t - x, d = (3 * ax * t + 2 * bx) * t + cx; if (Math.abs(f) < 1e-5 || !d) break; t -= f / d; } return ((ay * t + by) * t + cy) * t; }; };
+  const easeF = bez(EASE[0], EASE[1], EASE[2], EASE[3]);
+  const durFor = d => Math.round(Math.min(420, 240 + Math.abs(d) * 0.55));
   const slide = (row, on) => {
     try {
       if (document.documentElement.classList.contains('pc')) return;
@@ -121,12 +126,13 @@ boot();
       const lv = typeof animLevel === 'function' ? animLevel() : 2;
       if (prev && lv > 1 && prev.k !== kid(on) && Date.now() - prev.t < 600000 && (prev.L !== L || prev.W !== W)) {
         // a tap: the pill just glides to the new kind (no stretch, no bounce; the stretched glass look is only for dragging)
+        const dur = durFor(L - prev.L);
         if (p.animate) p.animate([
           { left: prev.L + 'px', width: prev.W + 'px' },
           { left: L + 'px', width: W + 'px' }
-        ], { duration: 260, easing: 'cubic-bezier(.3,.8,.3,1)' });
+        ], { duration: dur, easing: 'cubic-bezier(' + EASE.join(',') + ')' });
         // the new label turns light only when the pill is half way, so the colour follows the pill
-        row.classList.add('mv'); setTimeout(() => row.classList.remove("mv"), 130);
+        row.classList.add('mv'); setTimeout(() => row.classList.remove("mv"), Math.round(dur / 2));
       }
     } catch (_) { /* the pill is decoration only */ }
   };
@@ -173,9 +179,9 @@ boot();
     const pv = lastPill.get(pillKey(row)), lv0 = typeof animLevel === 'function' ? animLevel() : 2;
     row._slT = tgt;
     if (tgt && pv && pv.sl != null && lv0 > 1 && Date.now() - pv.t < 600000 && Math.abs(pv.sl - tgt) > 1 && !document.documentElement.classList.contains('pc')) {
-      const from = pv.sl, t0 = performance.now(), D = 260;
-      row.scrollLeft = from;
-      const stepS = now => { if (!row.isConnected) return; const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3); row.scrollLeft = from + (tgt - from) * e; if (k < 1) requestAnimationFrame(stepS); };
+      const from = pv.sl, t0 = performance.now(), D = durFor(on.offsetLeft - pv.L);
+      row.scrollLeft = from; row._gl = 1;
+      const stepS = now => { if (!row.isConnected) { row._gl = 0; return; } const k = Math.min(1, (now - t0) / D), e = easeF(k); row.scrollLeft = from + (tgt - from) * e; if (k < 1) requestAnimationFrame(stepS); else { row._gl = 0; setTimeout(() => resync(row), 30); } };
       requestAnimationFrame(stepS);
     } else row.scrollLeft = tgt;
     row.dataset.rv = '1';
@@ -183,7 +189,24 @@ boot();
     fade(row); row.addEventListener('scroll', () => fade(row), { passive: true });
   };
   let q = 0;
-  const run = () => { q = 0; document.querySelectorAll('.colstabs:not([data-rv]), .seg:not([data-rv])').forEach(reveal); };
-  new MutationObserver(() => { if (!q) q = requestAnimationFrame(run); }).observe(document.documentElement, { childList: true, subtree: true });
+  const run = () => { q = 0; document.querySelectorAll('.colstabs:not([data-rv]), .seg:not([data-rv])').forEach(reveal); if (window._watchTabs) window._watchTabs(); };
+  // the pill is made in the same microtask as the rebuilt row, before the first paint (a frame without a pill flickered at every switch)
+  new MutationObserver(() => { if (!q) { q = 1; queueMicrotask(run); } }).observe(document.documentElement, { childList: true, subtree: true });
+  // the pill keeps its place if the row changes later (font loaded, text size, rotation): it is put back exactly over the active kind and the active kind is kept fully in view
+  const resync = row => {
+    try {
+      if (!row.isConnected || row.classList.contains('drag')) return;
+      const on = row.classList.contains('seg') ? row.querySelector(':scope>button.on') : row.querySelector('.vtab.on'), p = row.querySelector('.vpill'); if (!on || !p || p.getAnimations().length) return;
+      const L = on.offsetLeft, W = on.offsetWidth;
+      if (Math.abs(parseFloat(p.style.left) - L) > .4 || Math.abs(parseFloat(p.style.width) - W) > .4) { p.style.left = L + 'px'; p.style.width = W + 'px'; const k = lastPill.get(pillKey(row)); if (k) { k.L = L; k.W = W; } }
+      if (row.scrollWidth > row.clientWidth + 1) { const need = Math.max(0, Math.min(row.scrollWidth - row.clientWidth, on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2)); if (Math.abs(row.scrollLeft - need) > 1 && !row._gl) row.scrollLeft = need; }
+    } catch (_) { /* decoration only */ }
+  };
+  const resyncAll = () => document.querySelectorAll('.colstabs.hasp, .seg.hasp').forEach(resync);
+  let rsT = 0; const later = () => { clearTimeout(rsT); rsT = setTimeout(resyncAll, 80); };
+  window.addEventListener('resize', later);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', later);
+  try { const ro = new ResizeObserver(later); const seen = new WeakSet(); const watch = () => document.querySelectorAll('.colstabs.hasp, .seg.hasp').forEach(r => { if (!seen.has(r)) { seen.add(r); ro.observe(r); r.querySelectorAll('.vtab, :scope>button').forEach(t => ro.observe(t)); } }); window._watchTabs = watch; } catch (_) { /* optional */ }
   window.addEventListener('resize', () => document.querySelectorAll('.colstabs[data-rv]').forEach(fade));
 })();
