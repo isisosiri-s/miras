@@ -137,6 +137,7 @@ boot();
         ], { duration: dur, easing: 'cubic-bezier(' + EASE.join(',') + ')' });
         // the new label turns light only when the pill is half way, so the colour follows the pill
         row.classList.add('mv'); setTimeout(() => row.classList.remove("mv"), Math.round(dur / 2));
+        try { const an = p.getAnimations()[0]; if (an && an.finished) an.finished.then(() => setTimeout(() => resync(row), 40), () => {}); } catch (_) { /* ignore */ }
       }
     } catch (_) { /* the pill is decoration only */ }
   };
@@ -192,20 +193,21 @@ boot();
     slide(row, on);
     // late layout shifts (a font or a text size settles after the first paint) are caught by looking again after the strip has settled
     [350, 900, 2000].forEach(ms => setTimeout(() => resync(row), ms));
-    fade(row); row.addEventListener('scroll', () => fade(row), { passive: true });
+    fade(row); { let sq = 0; row.addEventListener('scroll', () => { fade(row); if (!sq) sq = requestAnimationFrame(() => { sq = 0; if (!row._gl) resync(row, true); }); }, { passive: true }); }
   };
   let q = 0;
   const run = () => { q = 0; document.querySelectorAll('.colstabs:not([data-rv]), .seg:not([data-rv])').forEach(reveal); if (window._watchTabs) window._watchTabs(); };
   // the pill is made in the same microtask as the rebuilt row, before the first paint (a frame without a pill flickered at every switch)
   new MutationObserver(() => { if (!q) { q = 1; queueMicrotask(run); } }).observe(document.documentElement, { childList: true, subtree: true });
   // the pill keeps its place if the row changes later (font loaded, text size, rotation): it is put back exactly over the active kind and the active kind is kept fully in view
-  const resync = row => {
+  const resync = (row, keepScroll) => {
     try {
       if (!row.isConnected || row.classList.contains('drag')) return;
       const on = row.classList.contains('seg') ? row.querySelector(':scope>button.on') : row.querySelector('.vtab.on'), p = row.querySelector('.vpill'); if (!on || !p || p.getAnimations().length) return;
-      const L = on.offsetLeft, W = on.offsetWidth;
-      if (Math.abs(parseFloat(p.style.left) - L) > .4 || Math.abs(parseFloat(p.style.width) - W) > .4) { p.style.left = L + 'px'; p.style.width = W + 'px'; const k = lastPill.get(pillKey(row)); if (k) { k.L = L; k.W = W; } }
-      if (row.scrollWidth > row.clientWidth + 1) { const need = Math.max(0, Math.min(row.scrollWidth - row.clientWidth, on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2)); if (Math.abs(row.scrollLeft - need) > 1 && !row._gl) row.scrollLeft = need; }
+      // measured on the screen, not by layout numbers: whatever the reason of a shift, the pill is moved by exactly the difference to the active kind
+      const a = on.getBoundingClientRect(), c = p.getBoundingClientRect(), dx = a.left - c.left, dw = a.width - c.width;
+      if (Math.abs(dx) > .3 || Math.abs(dw) > .3) { p.style.left = (parseFloat(p.style.left) + dx) + 'px'; p.style.width = (parseFloat(p.style.width) + dw) + 'px'; const k = lastPill.get(pillKey(row)); if (k) { k.L = parseFloat(p.style.left); k.W = parseFloat(p.style.width); } }
+      if (!keepScroll && row.scrollWidth > row.clientWidth + 1) { const need = Math.max(0, Math.min(row.scrollWidth - row.clientWidth, on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2)); if (Math.abs(row.scrollLeft - need) > 1 && !row._gl) row.scrollLeft = need; }
     } catch (_) { /* decoration only */ }
   };
   const resyncAll = () => document.querySelectorAll('.colstabs.hasp, .seg.hasp').forEach(resync);
