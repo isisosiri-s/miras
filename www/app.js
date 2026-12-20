@@ -61,7 +61,7 @@ function onVisibility() {
     _hiddenAt = Date.now();
     if (DB.unlocked) {
       if (H.autolock === 0 && !(UI.ext && Date.now() < (UI.extMax || 0))) doLock();
-      else flushSave();
+      else { flushSave(); try { backupOnLeave(); } catch (e) { /* optional */ } } // with 'lock at once' there is no key left to make a copy
     }
   } else {
     cover.classList.remove('on');
@@ -119,20 +119,25 @@ boot();
   const EASE = [.4, 0, .2, 1];
   const bez = (x1, y1, x2, y2) => { const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx, cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by; return x => { let t = x; for (let i = 0; i < 8; i++) { const f = ((ax * t + bx) * t + cx) * t - x, d = (3 * ax * t + 2 * bx) * t + cx; if (Math.abs(f) < 1e-5 || !d) break; t -= f / d; } return ((ay * t + by) * t + cy) * t; }; };
   const easeF = bez(EASE[0], EASE[1], EASE[2], EASE[3]);
+  const lastScr = new Map();
   const durFor = d => Math.round(Math.min(420, 240 + Math.abs(d) * 0.55));
   const slide = (row, on) => {
     try {
       if (document.documentElement.classList.contains('pc')) return;
       const key = pillKey(row), L = on.offsetLeft, W = on.offsetWidth, prev = lastPill.get(key);
+      // a tap while the previous glide is still running starts from where the pill is NOW (it used to start from the end of that glide: the pill jumped)
+      let curL = prev ? prev.L : 0, curW = prev ? prev.W : 0;
+      if (prev && prev.a) { const k = (performance.now() - prev.a.t0) / prev.a.dur; if (k < 1) { const e = easeF(Math.max(0, k)); curL = prev.a.fL + (prev.a.tL - prev.a.fL) * e; curW = prev.a.fW + (prev.a.tW - prev.a.fW) * e; } }
       lastPill.set(key, { L, W, k: kid(on), t: Date.now(), sl: row._slT != null ? row._slT : row.scrollLeft });
       const p = document.createElement('i'); p.className = 'vpill'; p.style.left = L + 'px'; p.style.width = W + 'px';
       row.insertBefore(p, row.firstChild); row.classList.add('hasp');
       const lv = typeof animLevel === 'function' ? animLevel() : 2;
       if (prev && lv > 1 && prev.k !== kid(on) && Date.now() - prev.t < 600000 && (prev.L !== L || prev.W !== W)) {
         // a tap: the pill just glides to the new kind (no stretch, no bounce; the stretched glass look is only for dragging)
-        const dur = durFor(L - prev.L);
+        const dur = durFor(L - curL);
+        lastPill.get(key).a = { t0: performance.now(), dur, fL: curL, tL: L, fW: curW, tW: W };
         if (p.animate) p.animate([
-          { left: prev.L + 'px', width: prev.W + 'px' },
+          { left: curL + 'px', width: curW + 'px' },
           { left: L + 'px', width: W + 'px' }
         ], { duration: dur, easing: 'cubic-bezier(' + EASE.join(',') + ')' });
         // the new label turns light only when the pill is half way, so the colour follows the pill
@@ -183,8 +188,14 @@ boot();
     if (row.scrollWidth > row.clientWidth + 1) tgt = Math.max(0, Math.min(row.scrollWidth - row.clientWidth, on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2));
     const pv = lastPill.get(pillKey(row)), lv0 = typeof animLevel === 'function' ? animLevel() : 2;
     row._slT = tgt;
-    if (tgt && pv && pv.sl != null && lv0 > 1 && Date.now() - pv.t < 600000 && Math.abs(pv.sl - tgt) > 1 && !document.documentElement.classList.contains('pc')) {
-      const from = pv.sl, t0 = performance.now(), D = durFor(on.offsetLeft - pv.L);
+    const sk = pillKey(row), sg = lastScr.get(sk);
+    // where the strip is scrolled to right now (a previous glide may still be running)
+    let sNow = pv ? pv.sl : 0, pNow = pv ? pv.L : 0;
+    if (sg) { const k = (performance.now() - sg.t0) / sg.D; if (k < 1) sNow = sg.from + (sg.to - sg.from) * easeF(Math.max(0, k)); }
+    if (pv && pv.a) { const k = (performance.now() - pv.a.t0) / pv.a.dur; if (k < 1) pNow = pv.a.fL + (pv.a.tL - pv.a.fL) * easeF(Math.max(0, k)); }
+    if (pv && pv.sl != null && lv0 > 1 && Date.now() - pv.t < 600000 && Math.abs(sNow - tgt) > 1 && !document.documentElement.classList.contains('pc')) {
+      const from = sNow, t0 = performance.now(), D = durFor(on.offsetLeft - pNow);
+      lastScr.set(sk, { t0, D, from, to: tgt });
       row.scrollLeft = from; row._gl = 1;
       const stepS = now => { if (!row.isConnected) { row._gl = 0; return; } const k = Math.min(1, (now - t0) / D), e = easeF(k); row.scrollLeft = from + (tgt - from) * e; if (k < 1) requestAnimationFrame(stepS); else { row._gl = 0; setTimeout(() => resync(row), 30); } };
       requestAnimationFrame(stepS);

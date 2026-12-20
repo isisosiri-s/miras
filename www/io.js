@@ -158,23 +158,35 @@ let _bkRun = false;
 async function backupToFolder(auto) {
   const P = folderPlugin(); if (!P || !H.bkDir || _bkRun) return null;
   _bkRun = true;
+  const rev0 = DB.rev, leave = auto === 'leave'; // 'leave': the copy made when the app is put away after changes
   try {
     const text = await sealFile(backupPayload(), DB._pw, H.enc);
     const back = await openFile(text, DB._pw); // must open again with the same key and hold all records
     if (!back || back.kind !== 'backup' || !Array.isArray(back.records) || back.records.length !== DB.records.length) { if (!auto) toast(t('bk_verify_fail'), 5000); return null; }
-    const name = `gazna-${auto ? 'auto-' : ''}${fileStamp()}.json`;
+    const name = `gazna-${leave ? 'leave-' : auto ? 'auto-' : ''}${fileStamp()}.json`;
     const cap = window.Capacitor, FS = cap.Plugins.Filesystem;
     const buf = new Uint8Array(await new Blob([text], { type: 'application/json' }).arrayBuffer());
     const tmp = await FS.writeFile({ path: name, data: toB64(buf), directory: 'CACHE' });
     try { await P.writeToFolder({ uri: H.bkDir.uri, name, src: tmp.uri }); }
     finally { try { await FS.deleteFile({ path: name, directory: 'CACHE' }); } catch (e) { /* cache is cleaned by the system anyway */ } }
-    H.lastBackup = Date.now(); if (auto) H.lastAuto = H.lastBackup; await saveHeader(); syncBackupReminder();
-    if (auto) { try { await P.prune({ uri: H.bkDir.uri, prefix: 'gazna-auto-', keep: 8 }); } catch (e) { console.warn('prune', e); } }
+    H.lastBackup = Date.now(); if (auto && !leave) H.lastAuto = H.lastBackup; await saveHeader(); syncBackupReminder();
+    if (DB.rev === rev0) DB._dirty = false;
+    if (leave) { try { await P.prune({ uri: H.bkDir.uri, prefix: 'gazna-leave-', keep: 3 }); } catch (e) { console.warn('prune', e); } }
+    else if (auto) { try { await P.prune({ uri: H.bkDir.uri, prefix: 'gazna-auto-', keep: 8 }); } catch (e) { console.warn('prune', e); } }
     return name;
   } catch (e) { console.warn('folder copy', e); if (!auto) toast(t('bk_fail'), 6000); return null; }
   finally { _bkRun = false; }
 }
 // the automatic copy: made when the app is opened and the last one is older than a week (not a background job: Android does not run the app while it is closed)
+// the app is put away (home button, screen lock) after changes: a copy into the folder (latest 3 kept, not more often than every 10 minutes; the weekly copies are separate)
+let _leaveAt = 0;
+async function backupOnLeave() {
+  try {
+    if (!DB.unlocked || !H.bkAuto || !H.bkDir || !folderPlugin() || _bkRun || !DB._dirty || Date.now() - _leaveAt < 10 * 60000) return;
+    _leaveAt = Date.now(); await flushSave();
+    await backupToFolder('leave');
+  } catch (e) { console.warn('leave backup', e); }
+}
 async function autoBackupMaybe(wait) {
   try {
     if (!DB.unlocked || !H.bkAuto || !H.bkDir || !folderPlugin() || _bkRun) return;

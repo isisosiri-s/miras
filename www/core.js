@@ -269,7 +269,7 @@ async function writeData() {
   else await KV.set('data', json);
 }
 function scheduleSave() {
-  DB.rev++;
+  DB.rev++; DB._dirty = true; // changed since the last copy into the folder
   clearTimeout(_saveTimer);
   _saveTimer = setTimeout(() => { _saving = _saving.then(writeData).catch(onSaveError); }, 350);
 }
