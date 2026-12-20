@@ -382,7 +382,7 @@ html.pc .vtrow .vtab,html.pc .vtrow .vtab.on{flex:1 1 0;padding:0 12px}
 .bd.c,.trrow .bd.c,.rp-row .bd.c,.rp-pr .bd.c,.cardty .bd.c{background:var(--bd-c);color:var(--bd-text)}
 
 /* 1.3.19 phone/tablet (not PC): kind tabs and segmented switches as capsules; the counters are hidden here (still computed); the row fades at an edge when it scrolls */
-html:not(.pc) .vtrow{border-radius:999px;padding:4px 7px;gap:2px;border:1px solid var(--border);box-shadow:0 1px 3px rgba(43,33,24,.08)}
+html:not(.pc) .vtrow{border-radius:999px;padding:4px;gap:2px;border:1px solid var(--border);box-shadow:0 1px 3px rgba(43,33,24,.08)}
 html[data-theme=dark]:not(.pc) .vtrow{box-shadow:0 1px 3px rgba(0,0,0,.35)}
 html:not(.pc) .vtab,html:not(.pc) .vtab.on,html:not(.pc) .colstabs .vtab,html:not(.pc) .colstabs .vtab.on{border-radius:999px;flex:1 0 auto;min-width:max-content;padding:0 5px;font-size:.72rem;height:38px}
 html[lang=tk]:not(.pc) .vtab,html[lang=tk]:not(.pc) .vtab.on,html[lang=tk]:not(.pc) .colstabs .vtab,html[lang=tk]:not(.pc) .colstabs .vtab.on{font-size:.66rem}
