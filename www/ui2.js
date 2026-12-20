@@ -273,6 +273,7 @@ async function viewSettings(main) {
   ${rowSwitch('sBio', t('set_bio'), bioOk ? t('set_bio_sub') : t('set_bio_na'), H.bio && bioOk, !bioOk)}` : ''}
   ${rowSwitch('sShot', t('set_shot'), Native.canBlockShots() ? t('set_shot_sub') : t('set_shot_na'), H.shot)}`)}
   ${G(t('set_g_data'), rowLink('sBackup', t('set_backup'), bk))}
+  ${Native.plugin('GaznaShortcuts') ? G(t('set_g_icon'), rowSwitch('sRecent', t('set_recent'), t('set_recent_sub'), !!H.scRecent)) : ''}
   ${G(t('set_g_about'), `<div class="setrow" id="verRow"><div class="tt">${t('set_version')}</div><span class="ss">${APP_VERSION}</span></div>`)}`);
   { const pg = main.querySelector('.page'); pg.dataset.set = '1'; pg.scrollTop = sc; }
   const again = () => viewSettings(main);
@@ -315,6 +316,7 @@ async function viewSettings(main) {
     const pin = await askNewPin(t('set_password'), true);
     if (pin) { await Auth.changePw(pin); if (H.bio) await Native.bioSave(pin); toast(t('pw_ok')); }
   };
+  if ($('#sRecent')) $('#sRecent').onclick = async () => { H.scRecent = !H.scRecent; if (!H.scRecent) H.recentRecs = []; await saveHeader(); again(); pushRecent(); };
   $('#sCols').onclick = () => goRoute('columns', 'settings'); $('#sBackup').onclick = () => goRoute('backup', 'settings');
 }
 
@@ -339,9 +341,14 @@ function viewBackup(main) {
     <button class="setrow" id="bkDir"><div class="tt">${H.bkDir ? esc(t('bk_dir_is', { n: H.bkDir.name })) : t('bk_dir_pick')}<div class="ss">${H.bkDir ? t('bk_dir_change') : t('bk_dir_none')}</div></div><span class="chev">${IC.chev}</span></button>
     ${H.bkDir ? `<button class="setrow" id="bkDirNow"><div class="tt">${t('bk_now')}</div><span class="chev">${IC.chev}</span></button>
     ${rowSwitch('bkAuto', t('bk_auto'), t('bk_auto_sub') + (H.lastAuto ? ' ' + t('bk_auto_last', { d: fmtDateTime(H.lastAuto) }) : ''), !!H.bkAuto)}` : ''}</div>` : ''}
+  ${Native.plugin('LocalNotifications') ? `<div class="group">${rowSwitch('bkRem', t('bk_rem'), t('bk_rem_sub'), !!H.bkRem)}</div>` : ''}
   ${Native.cap ? `<div class="hint">${t('backup_warn')}</div>` : ''}`);
   $('#bkNow').onclick = async () => { const n = await createBackup(); if (n) toast(t('backup_done', { f: n })); viewBackup(main); };
   $('#bkRest').onclick = async () => { const f = await pickFile('.json,application/json'); if (f) await restoreFromFile(f); };
+  if ($('#bkRem')) $('#bkRem').onclick = async () => {
+    if (!H.bkRem) { extBegin(); const ok = await Native.notifPerm(true); extEnd(); if (!ok) { toast(t('bk_rem_denied'), 6000); return; } H.bkRem = true; H.remFrom = Date.now(); } else H.bkRem = false;
+    await saveHeader(); await syncBackupReminder(); viewBackup(main);
+  };
   if ($('#bkDir')) {
     $('#bkDir').onclick = async () => { if (await pickBackupFolder()) viewBackup(main); };
     if ($('#bkDirNow')) $('#bkDirNow').onclick = async () => { const n = await backupToFolder(false); if (n) toast(t('bk_done', { f: n })); viewBackup(main); };
