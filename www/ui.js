@@ -881,8 +881,7 @@ function shareText(rs) {
     if (r.loc) l.push(t('sh_loc') + ': ' + r.loc);
     return l.join('\n');
   };
-  const body = rs.map(blk).join('\n\n');
-  return rs.length > 1 ? 'Gazna · ' + t('sh_count', { n: rs.length }) + '\n\n' + body : body;
+  return rs.map(blk).join('\n\n');
 }
 async function shareRecords(rs) {
   if (!rs.length) return;
