@@ -214,7 +214,7 @@ function matchHeader(h) {
 }
 const LANGS_ALL = ['ru', 'tk', 'en'];
 
-const sheetType = n => { const x = norm(n); return !x ? null : TYPE_MS.test(x) ? 'manuscript' : /(литограф|lithograph|dasbasma|das basma|chap|печат)/.test(x) ? 'printed' : /(книг|kitap|book)/.test(x) ? 'book' : /(издани|нешир|nesir|publication|izdan)/.test(x) ? 'publication' : /(фольклор|folklor|halk dored)/.test(x) ? 'folklore' : null; };
+const sheetType = n => { const x = norm(n); return !x ? null : TYPE_MS.test(x) ? 'manuscript' : /(литограф|lithograph|dasbasma|das basma|chap|печат)/.test(x) ? 'printed' : /(книг|kitap|book)/.test(x) ? 'book' : /(издани|нешир|nesir|publication|izdan)/.test(x) ? 'publication' : /(фольклор|folklor|halk dored)/.test(x) ? 'folklore' : /(фотокоп|photocop|surat nusga|surat)/.test(x) ? 'photocopy' : null; };
 function parseWorkbook(buf) {
   const wb = XLSX.read(buf, { type: 'array', cellDates: true });
   const get = n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '', blankrows: false }).filter(r => r.some(c => cellStr(c) !== ''));
@@ -232,7 +232,7 @@ function parseWorkbook(buf) {
   return out;
 }
 const TYPE_MS = /(рукопис|golyazma|manuscript|ркп|manuskript|handschrift)/;
-function toType(s) { const n = norm(s); if (!n) return ''; if (TYPE_MS.test(n)) return 'manuscript'; if (/(литограф|lithograph|dasbasma|das basma|печат|^cap|printed|tipograf)/.test(n)) return 'printed'; if (/(книг|kitap|book|livre|buch)/.test(n)) return 'book'; if (/(фольклор|folklor|halk dored)/.test(n)) return 'folklore'; if (/(издани|нешир|nesir|publication|izdan)/.test(n)) return 'publication'; return null; }
+function toType(s) { const n = norm(s); if (!n) return ''; if (TYPE_MS.test(n)) return 'manuscript'; if (/(литограф|lithograph|dasbasma|das basma|печат|^cap|printed|tipograf)/.test(n)) return 'printed'; if (/(книг|kitap|book|livre|buch)/.test(n)) return 'book'; if (/(фольклор|folklor|halk dored)/.test(n)) return 'folklore'; if (/(фотокоп|photocop|surat nusga|surat)/.test(n)) return 'photocopy'; if (/(издани|нешир|nesir|publication|izdan)/.test(n)) return 'publication'; return null; }
 
 function buildImportPlan(rows, fileName) {
   rows = rows.filter(r => r.some(c => cellStr(c) !== ''));

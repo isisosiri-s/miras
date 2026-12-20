@@ -166,7 +166,7 @@ const BUILTIN_COLS = [
 const BUILTIN_KEYS = new Set(BUILTIN_COLS.map(c => c.key));
 const FIELD_KEYS = ['inv', 'title', 'author', 'lang', 'date', 'type', 'pages', 'loc', 'scanned', 'restored', 'note', 'comment'];
 // record kinds: manuscript, lithograph ('printed'), book, publication (Neşir) and folklore. Inventory number is optional for every kind. A record without a kind ('') is shown on the "no kind" tab until one is set.
-const TYPES = ['manuscript', 'printed', 'book', 'publication', 'folklore'];
+const TYPES = ['manuscript', 'printed', 'book', 'publication', 'folklore', 'photocopy'];
 const NONMS = TYPES.filter(k => k !== 'manuscript');
 const mkCols = f => { const o = {}; for (const k of TYPES) o[k] = f(k); return o; };
 const zeroTs = () => mkCols(() => 0);
@@ -192,7 +192,7 @@ function cloneCols(src, ty) {
 // ---------- global state ----------
 const H = { // header: not encrypted
   v: 1, lang: 'ru', theme: 'light', font: 'm', autolock: 60, shot: true, bio: false, enc: false, pinLen: 0,
-  deviceId: '', pw: null, rec: null, lock: { fails: 0, until: 0 }, lastBackup: 0, setupDone: false, sort: null, side: 'hidden', sideLast: 'full', types: null, repOn: true,
+  deviceId: '', pw: null, rec: null, lock: { fails: 0, until: 0 }, lastBackup: 0, setupDone: false, sort: null, side: 'hidden', sideLast: 'full', types: null, repOn: true, typeOrder: null,
 };
 const DB = { // data: only in memory while unlocked
   records: [], draft: null, rev: 0, reports: [], repTomb: {}, repOrd: 0,
@@ -210,7 +210,9 @@ function resetColumns() {
 }
 // kinds the person works with (device setting); a kind that has records can't be off
 const typeOn = ty => !!(H.types ? H.types[ty] : ty === 'manuscript');
-const enabledTypes = () => TYPES.filter(typeOn);
+// kinds in the order the user chose in Settings (H.typeOrder); a kind that is not in the saved order (a new one) goes to the end
+const typeOrder = () => { const o = Array.isArray(H.typeOrder) ? H.typeOrder.filter(k => TYPES.includes(k)) : []; for (const k of TYPES) if (!o.includes(k)) o.push(k); return o; };
+const enabledTypes = () => typeOrder().filter(typeOn);
 function syncTypes() {
   if (!H.types) H.types = mkCols(k => k === 'manuscript');
   let ch = false;

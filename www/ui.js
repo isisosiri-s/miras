@@ -300,7 +300,7 @@ async function setLang(l) {
   mountShell(route); UI.layers = layers; // build the open screen straight away: the old way drew the whole records list first and the settings on top of it (a blank flash and ~100 ms lost on a phone)
   if (draft) openCard(draft.isNew ? null : draft.uuid, draft.vals, true);
 }
-function animRoute(cls = 'routein') { const m = $('#main'); if (!m) return; m.classList.remove('routein', 'routefwd', 'routeback'); void m.offsetWidth; m.classList.add(cls); if (animLevel() >= 3) setTimeout(countUpAll, 40); }
+function animRoute(cls = 'routein') { const m = $('#main'); if (!m) return; m.classList.remove('routein', 'routefwd', 'routeback'); void m.offsetWidth; m.classList.add(cls); clearTimeout(UI._arT); UI._arT = setTimeout(() => m.classList.remove('routein', 'routefwd', 'routeback'), 600); /* a finished route animation must not stay on #main: switching the animation level to minimal changed its name and replayed it over the whole screen (the jerk) */ if (animLevel() >= 3) setTimeout(countUpAll, 40); }
 function goRoute(r, from) {
   if (r === UI.route) return;
   if (r === 'books') { UI.routeParent = null; if (UI.routeLayer) { const l = UI.routeLayer; UI.routeLayer = null; dropLayer(l); } UI.route = 'books'; renderRoute(); animRoute(); return; }

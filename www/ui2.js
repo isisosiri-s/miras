@@ -75,7 +75,7 @@ function bindColDrag(main) {
     let y = e.clientY, y0 = e.clientY, st0 = page.scrollTop, to = from, spd = 0, raf = 0;
     h.setPointerCapture(e.pointerId); row.classList.add('drag');
     const apply = () => {
-      const dy = y - y0 + (page.scrollTop - st0); row.style.transform = `translateY(${dy}px)`;
+      const dy = Math.max(rows[1].offsetTop - row.offsetTop, Math.min(rows[rows.length - 1].offsetTop - row.offsetTop, y - y0 + (page.scrollTop - st0))); row.style.transform = `translateY(${dy}px)`; // stays between the first movable row and the last one
       const nt = Math.max(1, Math.min(rows.length - 1, from + Math.round(dy / rh)));
       if (nt !== to) { to = nt; rows.forEach((r, i) => { if (r === row) return; const sh = from < to && i > from && i <= to ? -rh : from > to && i < from && i >= to ? rh : 0; r.style.transition = 'transform .15s'; r.style.transform = sh ? `translateY(${sh}px)` : ''; }); }
     };
@@ -224,6 +224,31 @@ async function colDialog(def) {
   return result;
 }
 
+
+// phone: drag a kind by its handle to change the order of the kinds (tabs, columns, reports...); the row cannot leave the group
+function bindTypeDrag(main, again) {
+  const grp = $('#tyGrp', main), page = $('.page', main); if (!grp || !page) return;
+  grp.addEventListener('pointerdown', e => {
+    const h = e.target.closest('.dgh'); if (!h) return; e.preventDefault();
+    const row = h.closest('.tyrow'), rows = $$('.tyrow', grp), from = rows.indexOf(row), rh = row.offsetHeight;
+    let y = e.clientY, y0 = e.clientY, st0 = page.scrollTop, to = from, spd = 0, raf = 0;
+    h.setPointerCapture(e.pointerId); row.classList.add('drag');
+    const apply = () => {
+      const dy = Math.max(rows[0].offsetTop - row.offsetTop, Math.min(rows[rows.length - 1].offsetTop - row.offsetTop, y - y0 + (page.scrollTop - st0))); row.style.transform = `translateY(${dy}px)`;
+      const nt = Math.max(0, Math.min(rows.length - 1, from + Math.round(dy / rh)));
+      if (nt !== to) { to = nt; rows.forEach((r, i) => { if (r === row) return; const sh = from < to && i > from && i <= to ? -rh : from > to && i < from && i >= to ? rh : 0; r.style.transition = 'transform .15s'; r.style.transform = sh ? `translateY(${sh}px)` : ''; }); }
+    };
+    const tick = () => { if (spd) { page.scrollTop += spd; apply(); } raf = requestAnimationFrame(tick); };
+    const mv = ev => { y = ev.clientY; const r = page.getBoundingClientRect(); spd = y < r.top + 64 ? -8 : y > r.bottom - 64 ? 8 : 0; apply(); };
+    const up = async () => {
+      cancelAnimationFrame(raf); h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+      if (to !== from) { const ks = rows.map(r => r.dataset.k); const [m] = ks.splice(from, 1); ks.splice(to, 0, m); H.typeOrder = ks; UI.listKey = ''; await saveHeader(); }
+      const keep = page.scrollTop; again(); const p2 = $('.page', main); if (p2) p2.scrollTop = keep;
+    };
+    h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up); raf = requestAnimationFrame(tick);
+  });
+}
+
 // ---------- settings ----------
 async function viewSettings(main) {
   const hasPin = Auth.hasPin();
@@ -238,8 +263,9 @@ async function viewSettings(main) {
   pageShell(main, t('set_title'), `
   ${G(t('set_g_look'), `<div class="setrow col"><div class="tt">${t('set_lang')}</div>${segHtml('sLang', [['tk', 'Türkmençe'], ['ru', 'Русский'], ['en', 'English']], H.lang).replace('margin:8px 14px', '')}</div>
   <div class="setrow col"><div class="tt">${t('set_font')}</div>${segHtml('sFont', [['s', t('font_s')], ['m', t('font_m')], ['l', t('font_l')]], H.font)}</div>
-  <div class="setrow col"><div class="tt">${t('anim_title')}</div>${segHtml('sAnim', [['1', t('anim_1')], ['2', t('anim_2')], ['3', t('anim_3')]], animLevel())}</div>${document.documentElement.classList.contains('pc') ? '' : rowSwitch('sThemeAuto', t('set_theme_auto'), t('set_theme_auto_sub'), !!H.themeAuto)}`)}
-  ${G(t('set_g_types'), TYPES.map(k => { const lock = typeLocked(k); return rowSwitch('sTy_' + k, t('type_' + k + '_pl'), lock ? t('set_type_locked') : '', !!H.types[k], lock); }).join(''))}
+  <div class="setrow col"><div class="tt">${t('anim_title')}</div>${segHtml('sAnim', [['1', t('anim_1')], ['2', t('anim_2')], ['3', t('anim_3')]], animLevel())}</div>`)}
+  ${document.documentElement.classList.contains('pc') ? '' : G(t('set_g_theme'), rowSwitch('sThemeAuto', t('set_theme_auto'), t('set_theme_auto_sub'), !!H.themeAuto))}
+  ${document.documentElement.classList.contains('pc') ? G(t('set_g_types'), typeOrder().map(k => { const lock = typeLocked(k); return rowSwitch('sTy_' + k, t('type_' + k + '_pl'), lock ? t('set_type_locked') : '', !!H.types[k], lock); }).join('')) : `<div class="grt">${t('set_g_types')}</div><div class="group" id="tyGrp">${typeOrder().map(k => { const lock = typeLocked(k); return `<div class="colrow tyrow" data-k="${k}"><button class="ib dgh" aria-label="${esc(t('set_types_hint'))}">${IC.drag}</button><span class="nm">${esc(t('type_' + k + '_pl'))}</span>${lock ? `<span class="cnote">${esc(t('set_type_locked'))}</span>` : ''}<button class="sw${H.types[k] ? ' on' : ''}${lock ? ' dis' : ''}" id="sTy_${k}" role="switch" aria-checked="${H.types[k] ? 'true' : 'false'}"></button></div>`; }).join('')}</div>`}
   ${G(t('set_g_sections'), rowSwitch('sRep', t('nav_reports'), t('set_rep_sub'), H.repOn !== false))}
   ${G(t('set_g_list'), rowLink('sCols', t('set_columns')))}
   ${G(t('set_g_sec'), `${rowSwitch('sEnc', t('set_encrypt'), t('set_encrypt_sub'), hasPin)}${hasPin ? rowLink('sPw', t('set_password')) : ''}
@@ -253,6 +279,7 @@ async function viewSettings(main) {
   $$('#sLang button', main).forEach(b => b.onclick = async () => { await setLang(b.dataset.v); });
   $$('#sAnim button', main).forEach(b => b.onclick = async () => { H.anim = +b.dataset.v; applyPrefs(); await saveHeader(); again(); });
   $$('#sFont button', main).forEach(b => b.onclick = async () => { H.font = b.dataset.v; applyPrefs(); await saveHeader(); again(); });
+  bindTypeDrag(main, again);
   TYPES.forEach(k => { const el = $('#sTy_' + k, main); if (el) el.onclick = async () => {
     if (typeLocked(k)) return;
     const on = Object.values(H.types).filter(Boolean).length;

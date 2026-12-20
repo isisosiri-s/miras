@@ -150,7 +150,7 @@ public class MainActivity extends BridgeActivity {
         try {
             SplashScreen sp = SplashScreen.installSplashScreen(this);
             sp.setKeepOnScreenCondition(new SplashScreen.KeepOnScreenCondition() {
-                public boolean shouldKeepOnScreen() { return !gaznaReady && SystemClock.uptimeMillis() - t0 < 2500; }
+                public boolean shouldKeepOnScreen() { return !gaznaReady && SystemClock.uptimeMillis() - t0 < 7000; }
             });
         } catch (Throwable e) { /* the app starts without the held splash */ }
         registerPlugin(GaznaBarsPlugin.class);

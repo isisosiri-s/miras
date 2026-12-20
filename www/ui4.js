@@ -19,7 +19,7 @@ function repLiveMonth(f, m) {
 }
 // change stamps and delete markers: they let two devices merge reports
 const repTomb = id => { DB.repTomb[id] = Date.now(); };
-const repBadge = k => (k === 'printed' ? 'l' : k === 'book' ? 'b' : k === 'publication' ? 'p' : k === 'folklore' ? 'f' : k === 'other' ? 'o' : '');
+const repBadge = k => (k === 'printed' ? 'l' : k === 'book' ? 'b' : k === 'publication' ? 'p' : k === 'folklore' ? 'f' : k === 'photocopy' ? 'c' : k === 'other' ? 'o' : '');
 
 function repBack() {
   const R = UI.rep;
@@ -341,17 +341,18 @@ function repDrag(box, sel, onDone, idKey, group) {
       // ---- group drag ----
       const gap = items.length > 1 ? tops[1] - tops[0] - hs[0] : 7, slot = items.map((_, i) => hs[i] + gap), mids = items.map((_, i) => tops[i] + hs[i] / 2);
       const gi = [], ni = []; items.forEach((o, i) => (sset.has(o.dataset[key]) ? gi : ni).push(i));
+      const bh = gi.reduce((q, i) => q + slot[i], 0) - gap, cdy = () => { const raw = y - y0 + (page.scrollTop - st0), b0 = tops[from] - gi.slice(0, gi.indexOf(from)).reduce((q, i) => q + slot[i], 0); return Math.max(tops[0] - b0, Math.min(tops[items.length - 1] + hs[items.length - 1] - bh - b0, raw)); }; // the gathered block stays inside the list
       const inBlock = new Map(); let acc = 0; gi.forEach(i => { inBlock.set(i, acc); acc += slot[i]; });
       let p = ni.filter(i => i < from).length; // where the block goes among the other rows
       const finalTops = pp => { const order = ni.slice(0, pp).concat(gi, ni.slice(pp)), ft = []; let t = tops[0]; order.forEach(i => { ft[i] = t; t += slot[i]; }); return ft; };
       gi.forEach(i => items[i].classList.add('drag'));
       const slideOthers = () => { const ft = finalTops(p); ni.forEach(i => { const o = items[i], d = ft[i] - tops[i]; o.style.transition = 'transform .15s'; o.style.transform = d ? `translateY(${d}px)` : ''; }); };
       const place = anim => {
-        const dy = y - y0 + (page.scrollTop - st0), top0 = tops[from] + dy - inBlock.get(from);
+        const dy = cdy(), top0 = tops[from] + dy - inBlock.get(from);
         gi.forEach(i => { const o = items[i]; o.style.transition = anim ? 'transform .18s' : 'none'; o.style.transform = `translateY(${top0 + inBlock.get(i) - tops[i]}px)`; });
       };
       apply = () => {
-        const dy = y - y0 + (page.scrollTop - st0), mid = tops[from] + hs[from] / 2 + dy, np = ni.filter(i => mids[i] < mid).length;
+        const dy = cdy(), mid = tops[from] + hs[from] / 2 + dy, np = ni.filter(i => mids[i] < mid).length;
         if (np !== p) { p = np; slideOthers(); }
         place(false);
       };
@@ -369,7 +370,7 @@ function repDrag(box, sel, onDone, idKey, group) {
     } else {
       // ---- one item ----
       apply = () => {
-        const dy = y - y0 + (page.scrollTop - st0); row.style.transform = `translateY(${dy}px)`;
+        const dy = Math.max(tops[0] - tops[from], Math.min(tops[items.length - 1] - tops[from], y - y0 + (page.scrollTop - st0))); row.style.transform = `translateY(${dy}px)`; // the row cannot leave the list
         const mid = tops[from] + hs[from] / 2 + dy; let nt = from;
         for (let i = 0; i < items.length; i++) if (mid >= tops[i] && mid < tops[i] + hs[i]) { nt = i; break; }
         if (mid < tops[0]) nt = 0; else if (mid >= tops[items.length - 1] + hs[items.length - 1]) nt = items.length - 1;

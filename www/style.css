@@ -4,14 +4,14 @@
   --ok:#147A33;--okbg:#E4F4E8;--on-ok:#fff;--bad:#B3261E;--badbg:#FBE9E7;--warnbg:#FFF3CD;--warnbd:#E0C36B;--warntx:#5C4300;
   --chipon:#5B3A1E;--chipon-text:#fff;--side:#3E2412;--side-text:#EADFCB;--shadow:0 10px 30px rgba(43,33,24,.28);
   /* --outline: borders of controls (inputs, switches, empty circles) — at least 3:1 against every surface */
-  --outline:#8C7A63;--bd-l:#E8D9F0;--bd-b:#D8E8F0;--bd-o:#E4E0D6;--bd-p:#D9EBD8;--bd-f:#F2DDCB;--bd-text:#2B2118;
+  --outline:#8C7A63;--bd-l:#E8D9F0;--bd-b:#D8E8F0;--bd-o:#E4E0D6;--bd-p:#D9EBD8;--bd-f:#F2DDCB;--bd-c:#D6E6EE;--bd-text:#2B2118;
 }
 :root[data-theme=dark]{
   --bg:#1C1712;--surface:#262019;--surface2:#30281F;--border:#47392A;--text:#EFE6D6;--muted:#B5A58C;
   --bar:#3A2515;--bar-text:#F3E9D6;--accent:#B8802F;--accent-text:#1C1208;--chip:#3A2F22;--row-hl:#32281C;--row-sel:#3B2F1E;
   --ok:#4CC26D;--okbg:#1E3324;--on-ok:#1C1208;--bad:#F06A60;--badbg:#3B2220;--warnbg:#3D3317;--warnbd:#8A7326;--warntx:#F0DC9A;
   --chipon:#B8802F;--chipon-text:#1C1208;--side:#150F0A;--side-text:#D8CBB3;--shadow:0 10px 30px rgba(0,0,0,.5);
-  --outline:#8A7760;--bd-l:#4A3A55;--bd-b:#2F4452;--bd-o:#4A443A;--bd-p:#38503A;--bd-f:#5A4332;--bd-text:#F3E9D6;
+  --outline:#8A7760;--bd-l:#4A3A55;--bd-b:#2F4452;--bd-o:#4A443A;--bd-p:#38503A;--bd-f:#5A4332;--bd-c:#2E4A58;--bd-text:#F3E9D6;
 }
 html{font-size:16px}html[data-font=s]{font-size:14px}html[data-font=l]{font-size:18.5px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -632,6 +632,9 @@ html.pc #rows .tr.pin:hover>span{background:#FFE8AD}
 .sidebtn{display:none}@media (min-width:900px){.sidebtn{display:flex}}
 
 /* slow device (detected while scrolling): drop the pinned-row glow shadows, keep the colours */
+/* column borders stay visible on the warm pinned row */
+#rows .tr.pin>span{border-right-color:rgba(160,105,10,.45);border-bottom:1px solid rgba(160,105,10,.35)}
+:root[data-theme=dark] #rows .tr.pin>span{border-right-color:rgba(255,185,60,.4);border-bottom-color:rgba(255,185,60,.3)}
 html.slow #rows .tr.pin{box-shadow:none}
 html.slow #rows .tr.pin>span,html.slow #rows .tr.pin>span.stk{box-shadow:none}
 html.slow #rows .tr.pin>span:first-child{box-shadow:inset 5px 0 0 #F2A81D}
