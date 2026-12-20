@@ -115,7 +115,7 @@ boot();
     try {
       if (document.documentElement.classList.contains('pc')) return;
       const key = pillKey(row), L = on.offsetLeft, W = on.offsetWidth, prev = lastPill.get(key);
-      lastPill.set(key, { L, W, k: kid(on), t: Date.now() });
+      lastPill.set(key, { L, W, k: kid(on), t: Date.now(), sl: row._slT != null ? row._slT : row.scrollLeft });
       const p = document.createElement('i'); p.className = 'vpill'; p.style.left = L + 'px'; p.style.width = W + 'px';
       row.insertBefore(p, row.firstChild); row.classList.add('hasp');
       const lv = typeof animLevel === 'function' ? animLevel() : 2;
@@ -167,7 +167,17 @@ boot();
   });
   const reveal = row => {
     const on = row.classList.contains('seg') ? row.querySelector(':scope>button.on') : row.querySelector('.vtab.on'); if (!on) return;
-    if (row.scrollWidth > row.clientWidth + 1) row.scrollLeft = Math.max(0, on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2);
+    // the strip scrolls sideways when the kinds do not fit: start from where the previous strip was and glide to the new place together with the pill (setting it at once made the strip jump while the pill was still travelling)
+    let tgt = 0;
+    if (row.scrollWidth > row.clientWidth + 1) tgt = Math.max(0, Math.min(row.scrollWidth - row.clientWidth, on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2));
+    const pv = lastPill.get(pillKey(row)), lv0 = typeof animLevel === 'function' ? animLevel() : 2;
+    row._slT = tgt;
+    if (tgt && pv && pv.sl != null && lv0 > 1 && Date.now() - pv.t < 600000 && Math.abs(pv.sl - tgt) > 1 && !document.documentElement.classList.contains('pc')) {
+      const from = pv.sl, t0 = performance.now(), D = 260;
+      row.scrollLeft = from;
+      const stepS = now => { if (!row.isConnected) return; const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3); row.scrollLeft = from + (tgt - from) * e; if (k < 1) requestAnimationFrame(stepS); };
+      requestAnimationFrame(stepS);
+    } else row.scrollLeft = tgt;
     row.dataset.rv = '1';
     slide(row, on);
     fade(row); row.addEventListener('scroll', () => fade(row), { passive: true });
