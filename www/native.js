@@ -36,7 +36,7 @@ const Native = {
   },
   // colour the system-bar areas: top = header / lock colour, bottom = page colour
   paintBars() {
-    if (!this.cap) return;
+    if (!this.cap || document.hidden) return;
     let t, b;
     if (document.querySelector('.lockscr, #splash:not(.out)')) { t = '#4A2D17'; b = '#241208'; }
     else {
@@ -50,6 +50,19 @@ const Native = {
   },
   initBars() {
     this._barLight = null; this.syncBar(); this.paintBars();
+    // while the app is in the background the window shows one flat colour (a PIN lock: lock brown; no PIN: page colour), so the blank frame after unlocking the phone is not split in a brown top half and a pale bottom half
+    document.addEventListener('visibilitychange', () => {
+      try {
+        if (!this.cap) return;
+        const P = this.plugin('GaznaBars') || this.cap.registerPlugin('GaznaBars');
+        if (document.hidden) {
+          const pin = typeof Auth !== 'undefined' && Auth.hasPin && Auth.hasPin();
+          const cs = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+          const c = pin ? '#36200F' : (/^#[0-9a-f]{6}$/i.test(cs) ? cs : '#1C1712');
+          this._barKey = null; P.set({ top: c, bottom: c }).catch(() => {});
+        } else { this._barKey = null; setTimeout(() => this.paintBars(), 250); }
+      } catch (e) { /* decoration only */ }
+    });
     let q = 0; const run = () => { q = 0; this.syncBar(); this.paintBars(); };
     new MutationObserver(ms => { if (ms.every(m => m.target.closest && m.target.closest('#pdots'))) return; if (!q) q = requestAnimationFrame(run); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-theme'] });
   },

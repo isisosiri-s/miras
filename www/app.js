@@ -186,6 +186,8 @@ boot();
     } else row.scrollLeft = tgt;
     row.dataset.rv = '1';
     slide(row, on);
+    // late layout shifts (a font or a text size settles after the first paint) are caught by looking again after the strip has settled
+    [350, 900, 2000].forEach(ms => setTimeout(() => resync(row), ms));
     fade(row); row.addEventListener('scroll', () => fade(row), { passive: true });
   };
   let q = 0;
