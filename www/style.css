@@ -22,7 +22,7 @@ button{cursor:pointer;border:0;background:none}
 .hidden{display:none!important}
 svg{display:block}
 /* cover for recents */
-#cover{position:fixed;inset:0;z-index:9999;background:linear-gradient(160deg,#4A2D17,#241208);display:none;align-items:center;justify-content:center}
+#cover{position:fixed;inset:0;z-index:9999;background:#4A2D17;display:none;align-items:center;justify-content:center}
 #cover.on{display:flex}
 /* lock / setup */
 .lockscr{height:100%;overflow:auto;background:linear-gradient(170deg,#4A2D17,#241208);color:#F3E9D6;display:flex;flex-direction:column;align-items:center;justify-content:safe center;padding:24px}
