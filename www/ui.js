@@ -412,7 +412,8 @@ function switchTab(ty, opts = {}) {
   const st = tabState(ty); UI.filter = st.filter; UI.colf = st.colf; UI.sort = loadSortOf(ty);
   UI.listKey = ''; UI._srch = null; UI._tcKey = '';
   if (UI.vr) UI.vr.want = opts.top ? 0 : (st.sq === UI.q ? st.scroll || 0 : 0); // every kind keeps its own place (only while the search text is the same as when it was left)
-  renderTabs(); refreshList();
+  UI._noRowIn = animLevel() >= 3; // level 3: the whole list slides in, so the per-row wave on top of it is dropped (two stacked animations over every visible row made the switch stutter)
+  renderTabs(); refreshList(); UI._noRowIn = false;
   const w = $('#tw'); if (w) tabAnim(w, dir);
 }
 // kind switch animation: level 2 fades, level 3 slides in from the side of the tab; level 1 none
@@ -802,7 +803,7 @@ function refreshList() {
     rows.style.paddingTop = rows.style.paddingBottom = '0px'; v.from = v.to = -1; tw.scrollLeft = 0;
     rows.innerHTML = `<div class="empty"><b>${tc.total ? t('list_none') : t('list_empty')}</b>${tc.total ? '' : t('list_empty_sub').replace('{fab}', '<span class="plusc">+</span>')}</div>`;
   } else renderWindow(true);
-  { const k = list.length + ':' + (list[0] && list[0].uuid); if (k !== UI._lk) { UI._lk = k; rows.classList.add('listin'); clearTimeout(UI._lkT); UI._lkT = setTimeout(() => rows.classList.remove('listin'), animLevel() >= 3 ? 800 : 320); } }
+  { const k = list.length + ':' + (list[0] && list[0].uuid); if (k !== UI._lk) { UI._lk = k; if (!UI._noRowIn) rows.classList.add('listin'); clearTimeout(UI._lkT); UI._lkT = setTimeout(() => rows.classList.remove('listin'), animLevel() >= 3 ? 800 : 320); } }
   renderTabs(); renderCounter(list, total); renderBanner(total); renderSelbar(); updateRail();
   v.geo = null;
   if (wantTop != null) tw.scrollTop = wantTop;
@@ -1153,9 +1154,6 @@ async function openCard(uuid, draftVals, silentRerender, presetType) {
   if ($('#f_type', host)) $('#f_type', host).onclick = () => changeCardType();
   if ($('#cPin')) $('#cPin').onclick = () => togglePin();
   host.classList.toggle('pinned', !!(rec && rec.pin));
-  // edge glow of a pinned card: only after the slide-in has finished (see style.css)
-  host.classList.remove('glow'); clearTimeout(host._gt);
-  host._gt = setTimeout(() => { try { if (!host.classList.contains('on')) return; const hd = $('.cardhead', host), ac = $('.actions', host); if (hd) host.style.setProperty('--ghd', (hd.offsetTop + hd.offsetHeight) + 'px'); if (ac) host.style.setProperty('--gab', Math.max(0, host.clientHeight - ac.offsetTop) + 'px'); host.classList.add('glow'); } catch (_) { /* decoration only */ } }, animLevel() >= 2 ? 320 : 0);
   $('#cBack').onclick = () => history.back();
   $('#cX').onclick = () => closeCard(false);
   $('#cSave').onclick = () => saveCard(false);
