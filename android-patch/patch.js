@@ -242,7 +242,6 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(GaznaReadyPlugin.class);
         registerPlugin(GaznaIntentPlugin.class);
         registerPlugin(GaznaLocalePlugin.class);
-        registerPlugin(GaznaShortcutsPlugin.class);
         super.onCreate(savedInstanceState);
         try { if (savedInstanceState == null) GaznaIntentPlugin.offer(this, getIntent()); } catch (Throwable e) { }
     }
@@ -272,55 +271,6 @@ public class GaznaLocalePlugin extends Plugin {
         try { l = getActivity().getResources().getConfiguration().getLocales().get(0).getLanguage(); } catch (Throwable e) { }
         o.put("lang", l == null ? "" : l);
         call.resolve(o);
-    }
-}
-`);
-  fs.writeFileSync(dir + '/GaznaShortcutsPlugin.java', `package app.gazna.archive;
-
-import android.content.Context;
-import android.content.Intent;
-import android.content.pm.ShortcutInfo;
-import android.content.pm.ShortcutManager;
-import android.graphics.drawable.Icon;
-import android.net.Uri;
-import android.os.Build;
-import com.getcapacitor.JSArray;
-import com.getcapacitor.Plugin;
-import com.getcapacitor.PluginCall;
-import com.getcapacitor.PluginMethod;
-import com.getcapacitor.annotation.CapacitorPlugin;
-import java.util.ArrayList;
-import org.json.JSONObject;
-
-// the last opened records as extra icon shortcuts (an empty list removes them); opening one goes through gazna://act/rec-<uuid>
-@CapacitorPlugin(name = "GaznaShortcuts")
-public class GaznaShortcutsPlugin extends Plugin {
-    @PluginMethod
-    public void set(PluginCall call) {
-        try {
-            if (Build.VERSION.SDK_INT < 25) { call.resolve(); return; }
-            Context ctx = getContext();
-            ShortcutManager sm = (ShortcutManager) ctx.getSystemService(Context.SHORTCUT_SERVICE);
-            if (sm == null) { call.resolve(); return; }
-            JSArray items = call.getArray("items");
-            ArrayList<ShortcutInfo> list = new ArrayList<ShortcutInfo>();
-            int iconId = ctx.getResources().getIdentifier("gz_sc_rec", "drawable", ctx.getPackageName());
-            if (items != null) {
-                for (int i = 0; i < items.length() && i < 3; i++) {
-                    JSONObject it = items.getJSONObject(i);
-                    String id = it.getString("id");
-                    String shortLabel = it.getString("label");
-                    String longLabel = it.optString("long", shortLabel);
-                    Intent in = new Intent(Intent.ACTION_VIEW, Uri.parse("gazna://act/rec-" + id));
-                    in.setClassName(ctx.getPackageName(), "app.gazna.archive.MainActivity");
-                    ShortcutInfo.Builder b = new ShortcutInfo.Builder(ctx, "rec-" + id).setShortLabel(shortLabel).setLongLabel(longLabel).setIntent(in).setRank(i);
-                    if (iconId != 0) b.setIcon(Icon.createWithResource(ctx, iconId));
-                    list.add(b.build());
-                }
-            }
-            sm.setDynamicShortcuts(list);
-            call.resolve();
-        } catch (Throwable e) { call.reject(String.valueOf(e)); }
     }
 }
 `);

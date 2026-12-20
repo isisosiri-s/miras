@@ -28,8 +28,6 @@ const Native = {
   async hasBioCreds() { try { const p = this.plugin('NativeBiometric'); if (!p) return false; await p.getCredentials({ server: 'gazna.local' }); return true; } catch { return false; } },
   // the language Android gives the app (Android 13+: Settings > Apps > Gazna > Language); '' where the phone cannot tell
   async appLang() { try { const P = this.plugin('GaznaLocale'); if (!P) return ''; const r = await P.get(); return (r && r.lang) || ''; } catch (e) { return ''; } },
-  // the last opened records as extra icon shortcuts (an empty list removes them)
-  async setRecentShortcuts(items) { try { const P = this.plugin('GaznaShortcuts'); if (!P) return false; await P.set({ items }); return true; } catch (e) { console.warn('shortcuts', e); return false; } },
   // one reminder notification (id 7001): at = time in ms, 0 = remove it. Not an exact alarm (no extra permission screen): it may come a little late
   async remind(at, title, body) {
     const P = this.plugin('LocalNotifications'); if (!P) return false;

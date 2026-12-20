@@ -273,7 +273,6 @@ async function viewSettings(main) {
   ${rowSwitch('sBio', t('set_bio'), bioOk ? t('set_bio_sub') : t('set_bio_na'), H.bio && bioOk, !bioOk)}` : ''}
   ${rowSwitch('sShot', t('set_shot'), Native.canBlockShots() ? t('set_shot_sub') : t('set_shot_na'), H.shot)}`)}
   ${G(t('set_g_data'), rowLink('sBackup', t('set_backup'), bk))}
-  ${Native.plugin('GaznaShortcuts') ? G(t('set_g_icon'), rowSwitch('sRecent', t('set_recent'), t('set_recent_sub'), !!H.scRecent)) : ''}
   ${G(t('set_g_about'), `<div class="setrow" id="verRow"><div class="tt">${t('set_version')}</div><span class="ss">${APP_VERSION}</span></div>`)}`);
   { const pg = main.querySelector('.page'); pg.dataset.set = '1'; pg.scrollTop = sc; }
   const again = () => viewSettings(main);
@@ -316,7 +315,6 @@ async function viewSettings(main) {
     const pin = await askNewPin(t('set_password'), true);
     if (pin) { await Auth.changePw(pin); if (H.bio) await Native.bioSave(pin); toast(t('pw_ok')); }
   };
-  if ($('#sRecent')) $('#sRecent').onclick = async () => { H.scRecent = !H.scRecent; if (!H.scRecent) H.recentRecs = []; await saveHeader(); again(); pushRecent(); };
   $('#sCols').onclick = () => goRoute('columns', 'settings'); $('#sBackup').onclick = () => goRoute('backup', 'settings');
 }
 

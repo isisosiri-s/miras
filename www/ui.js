@@ -1130,7 +1130,6 @@ async function openCard(uuid, draftVals, silentRerender, presetType) {
   const vals = base;
   const wasOpen = !!UI.card;
   UI.card = { uuid: uuid || null, isNew, init: null, rec, preset: presetType || '', ty: cty, ct: TYPES.includes(cty) ? cty : 'manuscript' };
-  if (rec && H.scRecent) { try { noteRecent(uuid); } catch (_) { /* optional */ } }
   const cols = cardCols();
   const invShown = cols.some(c => c.key === 'inv');
   const idBox = `<div class="fld" style="flex:0 0 72px"><div class="lbl">${t('col_id')}</div><input class="inp ro" disabled value="${isNew ? '' : (rec.id)}"></div>`;

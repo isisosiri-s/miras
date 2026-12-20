@@ -192,7 +192,7 @@ function cloneCols(src, ty) {
 // ---------- global state ----------
 const H = { // header: not encrypted
   v: 1, lang: 'ru', theme: 'light', font: 'm', autolock: 60, shot: true, bio: false, enc: false, pinLen: 0,
-  deviceId: '', pw: null, rec: null, lock: { fails: 0, until: 0 }, lastBackup: 0, setupDone: false, sort: null, side: 'hidden', sideLast: 'full', types: null, repOn: true, typeOrder: null, bkDir: null, bkAuto: false, lastAuto: 0, lastAutoTry: 0, bkRem: false, remFrom: 0, remKey: 0, sysLang: '', scRecent: false, recentRecs: [],
+  deviceId: '', pw: null, rec: null, lock: { fails: 0, until: 0 }, lastBackup: 0, setupDone: false, sort: null, side: 'hidden', sideLast: 'full', types: null, repOn: true, typeOrder: null, bkDir: null, bkAuto: false, lastAuto: 0, lastAutoTry: 0, bkRem: false, remFrom: 0, remKey: 0, sysLang: '',
 };
 const DB = { // data: only in memory while unlocked
   records: [], draft: null, rev: 0, reports: [], repTomb: {}, repOrd: 0,

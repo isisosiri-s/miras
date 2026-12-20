@@ -4,6 +4,6 @@
     <string name="gz_sc_search_l">Search</string>
     <string name="gz_sc_new_s">New</string>
     <string name="gz_sc_new_l">New record</string>
-    <string name="gz_sc_cols_s">Columns</string>
-    <string name="gz_sc_cols_l">Columns</string>
+    <string name="gz_sc_rep_s">Reports</string>
+    <string name="gz_sc_rep_l">Reports</string>
 </resources>

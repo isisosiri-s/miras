@@ -1,6 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
+        android:shortcutId="reports"
+        android:enabled="true"
+        android:icon="@drawable/gz_sc_rep"
+        android:shortcutShortLabel="@string/gz_sc_rep_s"
+        android:shortcutLongLabel="@string/gz_sc_rep_l">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="gazna://act/reports"
+            android:targetClass="app.gazna.archive.MainActivity"
+            android:targetPackage="app.gazna.archive" />
+    </shortcut>
+    <shortcut
         android:shortcutId="search"
         android:enabled="true"
         android:icon="@drawable/gz_sc_search"
@@ -21,18 +33,6 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:data="gazna://act/new"
-            android:targetClass="app.gazna.archive.MainActivity"
-            android:targetPackage="app.gazna.archive" />
-    </shortcut>
-    <shortcut
-        android:shortcutId="cols"
-        android:enabled="true"
-        android:icon="@drawable/gz_sc_cols"
-        android:shortcutShortLabel="@string/gz_sc_cols_s"
-        android:shortcutLongLabel="@string/gz_sc_cols_l">
-        <intent
-            android:action="android.intent.action.VIEW"
-            android:data="gazna://act/columns"
             android:targetClass="app.gazna.archive.MainActivity"
             android:targetPackage="app.gazna.archive" />
     </shortcut>

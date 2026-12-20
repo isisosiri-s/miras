@@ -141,25 +141,6 @@ async function syncBackupReminder() {
     if (await Native.remind(at, t('bk_rem_title'), H.bkAuto && H.bkDir ? t('bk_rem_body_auto') : t('bk_rem_body'))) { H.remKey = key; await saveHeader(); }
   } catch (e) { console.warn('reminder', e); }
 }
-// ---------- the last opened records as icon shortcuts (a setting, off by default) ----------
-let _rcT = 0;
-function noteRecent(uuid) {
-  if (!H.scRecent || !uuid) return;
-  H.recentRecs = [uuid, ...(H.recentRecs || []).filter(u => u !== uuid)].slice(0, 3);
-  clearTimeout(_rcT); _rcT = setTimeout(pushRecent, 2500);
-}
-async function pushRecent() {
-  try {
-    if (!Native.plugin('GaznaShortcuts')) return;
-    const m = byUuid(), items = [];
-    if (H.scRecent) for (const u of H.recentRecs || []) {
-      const r = m.get(u); if (!r || !isLive(r)) continue;
-      const inv = String(r.inv || '').trim(), ti = String(r.title || '').trim(), lab = inv || ti || '#' + r.id;
-      items.push({ id: u, label: lab.slice(0, 12), long: (inv && ti ? inv + ' · ' + ti : lab).slice(0, 40) });
-    }
-    await Native.setRecentShortcuts(items); await saveHeader();
-  } catch (e) { console.warn('recent', e); }
-}
 // ---------- copy into a chosen folder (Android) ----------
 // the folder is chosen once in the system picker (Google Drive, SD card, Downloads ...); the copy is the usual encrypted backup file
 const folderPlugin = () => {

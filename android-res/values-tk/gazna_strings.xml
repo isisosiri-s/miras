@@ -4,6 +4,6 @@
     <string name="gz_sc_search_l">Gözleg</string>
     <string name="gz_sc_new_s">Täze</string>
     <string name="gz_sc_new_l">Täze ýazgy</string>
-    <string name="gz_sc_cols_s">Sütünler</string>
-    <string name="gz_sc_cols_l">Sütünler</string>
+    <string name="gz_sc_rep_s">Hasabatlar</string>
+    <string name="gz_sc_rep_l">Hasabatlar</string>
 </resources>

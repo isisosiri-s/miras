@@ -52,7 +52,7 @@ async function handleIntent(r) {
     if (r.kind === 'act') {
       if (r.name === 'columns') goRoute('columns');
       else if (r.name === 'new') { if (UI.route !== 'books') goRoute('books'); setTimeout(() => addRecord(), 200); }
-      else if (r.name && r.name.indexOf('rec-') === 0) { const u = r.name.slice(4), rc = byUuid().get(u); if (!rc || !isLive(rc)) toast(t('rep_rec_gone')); else { if (UI.route !== 'books') goRoute('books'); setTimeout(() => openCard(u), 250); } }
+      else if (r.name === 'reports') goRoute('reports');
       else if (r.name === 'search') { if (UI.route !== 'books') goRoute('books'); setTimeout(() => { const q = document.getElementById('q'); if (q) q.focus(); }, 300); }
     } else if (r.kind === 'file' && r.b64) {
       const buf = await (await fetch('data:application/octet-stream;base64,' + r.b64)).arrayBuffer();
