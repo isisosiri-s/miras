@@ -136,7 +136,7 @@ function pinFlow(title, { cur, create, text }) {
   let stage = cur ? 'cur' : 'new', first = null, pad, mbEl, fin;
   const sub = () => ({ cur: t('pw_cur'), new: t('pw_new'), cfm: t('setup_pw2') }[stage]);
   const render = () => {
-    mbEl.querySelector('.padm').innerHTML = `<div class="psub">${esc(sub())}</div>${padHtml()}<div class="msg" id="pmsg"></div><button class="btn b1" id="pnext" style="display:none;width:100%;margin-top:6px">${t('ok')}</button>`;
+    mbEl.querySelector('.padm').innerHTML = `<div class="psub">${esc(sub())}</div>${padHtml()}<div class="msg" id="pmsg"></div><button class="btn b1" id="pnext" style="${create ? 'visibility:hidden' : 'display:none'};width:100%;margin-top:6px">${t('ok')}</button>`;
     const msg = mbEl.querySelector('#pmsg'), nx = mbEl.querySelector('#pnext');
     const bad = m => { msg.textContent = m; pad.shake(); setTimeout(() => pad.clear(), 380); };
     const go = async v => {
@@ -151,7 +151,7 @@ function pinFlow(title, { cur, create, text }) {
     };
     pad = mountPad(mbEl, {
       fixed: stage === 'cur' ? H.pinLen : stage === 'cfm' ? first.length : 0, max: 6,
-      onChange: v => { msg.textContent = ''; nx.style.display = stage === 'new' && v.length >= 4 ? '' : 'none'; },
+      onChange: v => { msg.textContent = ''; nx.style.visibility = stage === 'new' && v.length >= 4 ? 'visible' : 'hidden'; },
       onDone: go,
     });
     nx.onclick = () => go(pad.get());
