@@ -48,9 +48,6 @@ public class GaznaListPlugin extends Plugin {
     private int frames, late;
     private double sum, worst;
 
-    // the record card, drawn above the page
-    private NativeCard card;
-
     private float d() { return getContext().getResources().getDisplayMetrics().density; }
 
     private void ensure() {
@@ -98,36 +95,6 @@ public class GaznaListPlugin extends Plugin {
             }
         });
     }
-
-    private void ensureCard() {
-        if (card != null) return;
-        View web = getBridge().getWebView();
-        ViewGroup parent = (ViewGroup) web.getParent();
-        card = new NativeCard(getActivity(), new NativeRows.Listener() {
-            public void event(String name, JSObject data) { notifyListeners(name, data); }
-        });
-        card.setVisibility(View.GONE);
-        parent.addView(card, parent.indexOfChild(web) + 1, new ViewGroup.MarginLayoutParams(0, 0));
-    }
-
-    @PluginMethod
-    public void cardShow(final PluginCall call) {
-        ui(call, new Runnable() { public void run() {
-            ensureCard();
-            View web = getBridge().getWebView();
-            card.images(call.getData().optJSONObject("images"));
-            card.show(call.getData().optJSONObject("spec"), call.getString("anim", "none"), web.getLeft(), web.getTop());
-        } });
-    }
-
-    @PluginMethod
-    public void cardHide(final PluginCall call) { ui(call, new Runnable() { public void run() { if (card != null) card.hide(call.getString("anim", "none")); } }); }
-
-    @PluginMethod
-    public void cardFocus(final PluginCall call) { ui(call, new Runnable() { public void run() { if (card != null) card.focus(call.getString("k", "")); } }); }
-
-    @PluginMethod
-    public void cardList(final PluginCall call) { ui(call, new Runnable() { public void run() { if (card != null) card.list(call.getString("k", ""), call.getData().optJSONArray("items")); } }); }
 
     // where the list is, whether it is shown and whether it takes touches
     @PluginMethod

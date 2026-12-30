@@ -374,7 +374,7 @@ class NativeRows extends FrameLayout {
     }
 
     // bold of the phone's chosen font (DEFAULT_BOLD can stay the factory one)
-    static final Typeface BOLD = Typeface.create(Typeface.DEFAULT, Typeface.BOLD);
+    private static final Typeface BOLD = Typeface.create(Typeface.DEFAULT, Typeface.BOLD);
 
     private static int mix(int a, int b, float f) {
         return Color.argb(Math.round(Color.alpha(a) + (Color.alpha(b) - Color.alpha(a)) * f), Math.round(Color.red(a) + (Color.red(b) - Color.red(a)) * f),
@@ -383,7 +383,7 @@ class NativeRows extends FrameLayout {
 
     // some phone fonts have no real bold: then it is drawn thickened, so bold text is bold whatever font is chosen
     private static Boolean thin;
-    static void bold(Paint p, Typeface face) {
+    private static void bold(Paint p, Typeface face) {
         if (thin == null) thin = ink(BOLD) < ink(Typeface.DEFAULT) * 1.08;
         p.setTypeface(face);
         p.setFakeBoldText(thin);

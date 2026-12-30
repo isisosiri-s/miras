@@ -279,7 +279,7 @@ async function viewSettings(main) {
   ${document.documentElement.classList.contains('pc') ? '' : G(t('set_g_theme'), rowSwitch('sThemeAuto', t('set_theme_auto'), t('set_theme_auto_sub'), !!H.themeAuto))}
   ${document.documentElement.classList.contains('pc') ? G(t('set_g_types'), typeOrder().map(k => { const lock = typeLocked(k); return rowSwitch('sTy_' + k, t('type_' + k + '_pl'), lock ? t('set_type_locked') : '', !!H.types[k], lock); }).join('')) : `<div class="grt">${t('set_g_types')}</div><div class="group" id="tyGrp">${typeOrder().map(k => { const lock = typeLocked(k); return `<div class="colrow tyrow" data-k="${k}"><button class="ib dgh" aria-label="${esc(t('set_types_hint'))}">${IC.drag}</button><span class="nm">${esc(t('type_' + k + '_pl'))}</span>${lock ? `<span class="cnote">${esc(t('set_type_locked'))}</span>` : ''}<button class="sw${H.types[k] ? ' on' : ''}${lock ? ' dis' : ''}" id="sTy_${k}" role="switch" aria-checked="${H.types[k] ? 'true' : 'false'}"></button></div>`; }).join('')}</div>`}
   ${G(t('set_g_sections'), rowSwitch('sRep', t('nav_reports'), t('set_rep_sub'), H.repOn !== false))}
-  ${G(t('set_g_list'), rowLink('sCols', t('set_columns')) + (window.natCardOn && Native.cap ? rowSwitch('sNatCard', LANG === 'ru' ? 'Карточка через Android' : LANG === 'en' ? 'Card drawn by Android' : 'Kartoçka Android arkaly', '', natCardOn()) : '') + (window.perfRow && perfRow() ? rowLink('sPerf', perfRow()[0], perfRow()[1]) : ''))}
+  ${G(t('set_g_list'), rowLink('sCols', t('set_columns')) + (window.perfRow && perfRow() ? rowLink('sPerf', perfRow()[0], perfRow()[1]) : ''))}
   ${G(t('set_g_sec'), `${rowSwitch('sEnc', t('set_encrypt'), t('set_encrypt_sub'), hasPin)}${hasPin ? rowLink('sPw', t('set_password')) : ''}
   ${hasPin ? `<div class="setrow col"><div class="tt">${t('set_autolock')}</div><select class="inp" id="sAl">${alOpts.map(([v, l]) => `<option value="${v}" ${H.autolock === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
   ${rowSwitch('sBio', t('set_bio'), bioOk ? t('set_bio_sub') : t('set_bio_na'), H.bio && bioOk, !bioOk)}` : ''}
@@ -289,7 +289,6 @@ async function viewSettings(main) {
   { const pg = main.querySelector('.page'); pg.dataset.set = '1'; pg.scrollTop = sc; }
   const again = () => viewSettings(main);
   { const pf = $('#sPerf', main); if (pf) pf.onclick = () => perfCheck(); }
-  { const nc = $('#sNatCard', main); if (nc) nc.onclick = () => { natCardSet(!natCardOn()); viewSettings(main); }; }
   $$('#sLang button', main).forEach(b => b.onclick = async () => { await setLang(b.dataset.v); });
   $$('#sAnim button', main).forEach(b => b.onclick = async () => { H.anim = +b.dataset.v; applyPrefs(); await saveHeader(); again(); });
   $$('#sFont button', main).forEach(b => b.onclick = async () => { H.font = b.dataset.v; applyPrefs(); await saveHeader(); again(); });
