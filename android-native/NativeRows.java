@@ -1,6 +1,8 @@
 package app.gazna.archive;
 
 import android.content.Context;
+import android.graphics.Bitmap;
+import android.view.Choreographer;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -170,6 +172,30 @@ class NativeRows extends FrameLayout {
             v.setAlpha(0.6f);
             v.animate().translationX(0).alpha(1f).setDuration(220).setStartDelay(0).setInterpolator(new PathInterpolator(.2f, .8f, .2f, 1f)).start();
         }
+    }
+
+    // the smoothness check: the list runs by itself (down and sideways, turning back at the ends), css px per second
+    void auto(float vy, float vx, final int ms, final Runnable done) {
+        final float[] v = { vy * d, vx * d };
+        final long[] t = { 0, 0 };   // start, previous frame
+        fling.forceFinished(true); list.stopScroll();
+        Choreographer.getInstance().postFrameCallback(new Choreographer.FrameCallback() {
+            @Override public void doFrame(long now) {
+                if (t[0] == 0) { t[0] = now; t[1] = now; }
+                float dt = Math.min(0.05f, (now - t[1]) / 1e9f); t[1] = now;
+                if (v[0] != 0) {
+                    if (!list.canScrollVertically(v[0] > 0 ? 1 : -1)) v[0] = -v[0];
+                    user = true; list.scrollBy(0, Math.round(v[0] * dt));
+                }
+                if (v[1] != 0 && maxX > 0) {
+                    if ((v[1] > 0 && wantX >= maxX) || (v[1] < 0 && wantX <= 0)) v[1] = -v[1];
+                    offX = wantX = Math.max(0, Math.min(maxX, wantX + v[1] * dt));
+                    redraw(); report();
+                }
+                if ((now - t[0]) / 1000000 < ms) Choreographer.getInstance().postFrameCallback(this);
+                else { user = false; done.run(); }
+            }
+        });
     }
 
     private int posY() {
@@ -355,11 +381,29 @@ class NativeRows extends FrameLayout {
                 Math.round(Color.green(a) + (Color.green(b) - Color.green(a)) * f), Math.round(Color.blue(a) + (Color.blue(b) - Color.blue(a)) * f));
     }
 
+    // some phone fonts have no real bold: then it is drawn thickened, so bold text is bold whatever font is chosen
+    private static Boolean thin;
+    private static void bold(Paint p, Typeface face) {
+        if (thin == null) thin = ink(BOLD) < ink(Typeface.DEFAULT) * 1.08;
+        p.setTypeface(face);
+        p.setFakeBoldText(thin);
+    }
+    private static double ink(Typeface face) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setTypeface(face); p.setTextSize(48); p.setColor(0xFF000000);
+        Bitmap b = Bitmap.createBitmap(360, 80, Bitmap.Config.ALPHA_8);
+        new Canvas(b).drawText("10268 Инв", 4, 60, p);
+        int[] px = new int[360 * 80]; b.getPixels(px, 0, 360, 0, 0, 360, 80);
+        double sum = 0; for (int v : px) sum += v >>> 24;
+        b.recycle();
+        return sum;
+    }
+
     private TextPaint tp(float css, int color, boolean bold) {
         TextPaint p = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         p.setTextSize(css * d);
         p.setColor(color);
-        if (bold) p.setTypeface(BOLD);
+        if (bold) bold(p, BOLD);
         return p;
     }
 
@@ -568,12 +612,12 @@ class NativeRows extends FrameLayout {
         private void label(Canvas cv, float x, float cw, float inner, String s, int f) {
             boolean sorted = (f & 1) != 0;
             tp.setTextSize(hFont);
-            tp.setTypeface(sorted && Build.VERSION.SDK_INT >= 28 ? Typeface.create(Typeface.DEFAULT, 800, false) : BOLD);
+            bold(tp, sorted && Build.VERSION.SDK_INT >= 28 ? Typeface.create(Typeface.DEFAULT, 800, false) : BOLD);
             String dot = (f & 2) != 0 ? "\u25CF " : "";
             float dw = dot.isEmpty() ? 0 : tp.measureText(dot), avail = Math.max(0, cw - 17 * d);
             CharSequence text = TextUtils.ellipsize(s, tp, Math.max(0, avail - dw), TextUtils.TruncateAt.END);
             float tw = dw + tp.measureText(text, 0, text.length());
-            float at = (f & 4) != 0 ? x + cw - 9 * d - tw : (f & 8) != 0 ? x + (cw - d - tw) / 2f : x + 8 * d;
+            float at = x + (cw - d - tw) / 2f;   // every name stands in the middle of its column
             float base = inner / 2f - (tp.ascent() + tp.descent()) / 2f;
             if (dw > 0) { tp.setColor(cAccent); cv.drawText(dot, at, base, tp); }
             tp.setColor(sorted ? cAccent : cMuted);
@@ -624,7 +668,7 @@ class NativeRows extends FrameLayout {
             String s = r.optString(3);
             if (s.isEmpty()) return;
             tp.setTextSize(railFont);
-            tp.setTypeface(BOLD);
+            bold(tp, BOLD);
             tp.setColor(cAccentText);
             float bw = tp.measureText(s) + 28 * d, br = rx + rw - 26 * d, bt = top + th / 2 - 17 * d;
             soft.setColor(cAccent);

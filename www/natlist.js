@@ -148,12 +148,46 @@
     const top = b.top + hh, ah = b.bottom - top;
     const hit = (fx, fy) => { const e = document.elementFromPoint(b.left + b.width * fx, top + ah * fy); return !!e && tw.contains(e); };
     const active = ah > 0 && [[.04, .03], [.5, .03], [.04, .5], [.5, .5], [.04, .9]].every(p => hit(p[0], p[1]));
-    const frame = { shown: true, active, x: b.left, y: b.top, w: b.width, h: Math.max(0, b.height), head: hh, rail: railSpec(b), holes: holes(), bg: v('--bg'), surface: v('--surface') };
+    const frame = { shown: true, active, x: b.left, y: b.top, w: b.width, h: Math.max(0, b.height), head: hh, rail: railSpec(b), holes: holes(), bg: v('--bg'), surface: v('--surface'), snap: !Auth.hasPin() };   // no picture of a locked archive is kept
     const fs = JSON.stringify(frame); if (fs !== NL.frame) { NL.frame = fs; call('frame', frame); }
 
     NL.shown = true;
   }
   const later = () => { if (!NL.q) NL.q = requestAnimationFrame(sync); };
+
+  // the smoothness check (Settings): the app goes through its screens by itself and counts late frames; no record is changed
+  const PERF = {
+    ru: ['Проверка плавности', 'Программа сама листает список, вкладки, карточку и меню', 'Идёт проверка, не трогайте экран', 'Отправить', 'Закрыть', 'Прокрутка вниз', 'Прокрутка вбок', 'Вкладки', 'Карточка', 'Боковое меню', 'кадров', 'с опозданием', 'самый долгий', 'открытие', 'Не получилось проверить'],
+    tk: ['Ýumşaklyk barlagy', 'Programma sanawy, bölümleri, kartoçkany we menýuny özi açyp görýär', 'Barlanýar, ekrana degmäň', 'Ibermek', 'Ýapmak', 'Aşak aýlamak', 'Gapdala aýlamak', 'Bölümler', 'Kartoçka', 'Gapdal menýu', 'kadr', 'gijä galan', 'iň uzyny', 'açylyşy', 'Barlap bolmady'],
+    en: ['Smoothness check', 'The app scrolls the list and opens tabs, a card and the menu by itself', 'Checking, do not touch the screen', 'Send', 'Close', 'Scrolling down', 'Scrolling sideways', 'Tabs', 'Card', 'Side menu', 'frames', 'late', 'longest', 'opens in', 'The check failed'],
+  };
+  const P9 = i => (PERF[LANG] || PERF.en)[i];
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const drawn = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  window.perfRow = () => NL.failed ? null : [P9(0), P9(1)];
+  window.perfCheck = async function () {
+    if (NL.busy) return; NL.busy = true;
+    const lines = []; let info = null;
+    const part = async (label, run) => {
+      await P.meterStart({}); const opened = await run(); await wait(250); const m = await P.meterStop({}); info = m;
+      lines.push(`${P9(label)}: ${m.frames} ${P9(10)}, ${P9(11)} ${m.frames ? Math.round(m.late / m.frames * 100) : 0}%, ${P9(12)} ${Math.round(m.worst)} ms${opened ? `, ${P9(13)} ${opened} ms` : ''}`);
+    };
+    const tab = UI.tab;
+    try {
+      toast(P9(2), 2500);
+      goRoute('books'); await wait(1500);
+      await part(5, () => P.auto({ vy: 2600, ms: 4000 }).then(() => 0));
+      await part(6, () => P.auto({ vx: 500, ms: 2500 }).then(() => 0));
+      await part(7, async () => { for (const ty of [...tabList().filter(x => x !== UI.tab), tab]) { switchTab(ty, { top: false }); await wait(600); } return 0; });
+      await wait(400);
+      if (UI.list && UI.list.length) await part(8, async () => { const t0 = performance.now(); await openCard(UI.list[0].uuid); await drawn(); const ms = Math.round(performance.now() - t0); await wait(700); await closeCard(true); await wait(500); return ms; });
+      await part(9, async () => { const t0 = performance.now(); openMenu(); await drawn(); const ms = Math.round(performance.now() - t0); await wait(700); const s = $('.dscrim'); if (s) s.click(); await wait(500); return ms; });
+      const text = [`Gazna ${APP_VERSION} · ${info.phone} · ${Math.round(info.hz)} Hz`, ...lines].join('\n');
+      const send = await ask({ title: P9(0), html: `<div class="hint" style="padding:4px 0;white-space:pre-line">${esc(text)}</div>`, buttons: [{ label: P9(4), v: null }, { label: P9(3), v: 1, cls: 'b1' }] });
+      if (send) { extBegin(); try { await Native.plugin('Share').share({ text }); } finally { extEnd(); } }
+    } catch (e) { console.warn('perf', e); toast(P9(14)); }
+    finally { NL.busy = false; try { await P.meterStop({}); } catch (e) { /* not running */ } }
+  };
 
   renderWindow = function (force) { // eslint-disable-line no-global-assign
     if (NL.failed) return orig.renderWindow(force);
