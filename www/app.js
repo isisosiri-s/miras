@@ -13,6 +13,7 @@ if (IS_PC) {
 }
 
 async function afterUnlock() {
+  if (window.natGhost) natGhost();
   await Native.setShotBlock(H.shot);
   UI.firstPaint = true; // first list build waits one frame: the app frame appears (and fades in) before the heavy work
   let ls = UI.lockState; UI.lockState = null; // set by doLock (in memory only): restore the screen the person was on

@@ -21,7 +21,8 @@ if (fs.existsSync(sp)) {
       const re = new RegExp('(<style name="' + name.replace(/\./g, '\\.') + '"[^>]*>)');
       if (re.test(s)) { s = s.replace(re, '$1\n' + items); console.log('splash patch: ' + name); } else console.log('splash patch: style not found ' + name);
     };
-    const win = '        <item name="android:windowBackground">@drawable/gazna_window_bg</item>';
+    // the navigation bar too: without it the theme's pale bar flashed for a moment when the system splash left
+    const win = '        <item name="android:windowBackground">@drawable/gazna_window_bg</item>\n        <item name="android:navigationBarColor">@color/gazna_splash_bg</item>\n        <item name="android:enforceNavigationBarContrast">false</item>';
     inject('AppTheme.NoActionBar', win);
     inject('AppTheme.NoActionBarLaunch', win + '\n        <item name="android:windowSplashScreenBackground">@color/gazna_splash_bg</item>\n        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>');
     s = s.replace('</resources>', '    <!-- GAZNA_SPLASH -->\n</resources>');
@@ -392,7 +393,7 @@ public class GaznaIntentPlugin extends Plugin {
 // 7) TRIAL: native records list, installed next to the normal app under its own package id and name
 {
   const dir = 'android/app/src/main/java/app/gazna/archive';
-  for (const f of ['GaznaListPlugin.java', 'NativeRows.java']) fs.copyFileSync(path.join('android-native', f), path.join(dir, f));
+  for (const f of ['GaznaListPlugin.java', 'NativeRows.java', 'NativeTop.java']) fs.copyFileSync(path.join('android-native', f), path.join(dir, f));
   const edit = (file, from, to) => {
     const s = fs.readFileSync(file, 'utf8');
     if (!from.test(s)) throw new Error('trial patch: not found in ' + file + ': ' + from);

@@ -175,7 +175,7 @@ class NativeRows extends FrameLayout {
     }
 
     // the smoothness check: the list runs by itself (down and sideways, turning back at the ends), css px per second
-    void auto(float vy, float vx, final int ms, final Runnable done) {
+    void auto(float vy, float vx, final int ms, final boolean slider, final Runnable done) {   // slider: as if the finger pulled it down and up
         final float[] v = { vy * d, vx * d };
         final long[] t = { 0, 0 };   // start, previous frame
         fling.forceFinished(true); list.stopScroll();
@@ -183,6 +183,10 @@ class NativeRows extends FrameLayout {
             @Override public void doFrame(long now) {
                 if (t[0] == 0) { t[0] = now; t[1] = now; }
                 float dt = Math.min(0.05f, (now - t[1]) / 1e9f); t[1] = now;
+                if (slider) {
+                    float k = Math.min(1f, (now - t[0]) / 1e6f / ms);
+                    railTo(k < .5f ? k * 2 : (1 - k) * 2); rail.invalidate();
+                }
                 if (v[0] != 0) {
                     if (!list.canScrollVertically(v[0] > 0 ? 1 : -1)) v[0] = -v[0];
                     user = true; list.scrollBy(0, Math.round(v[0] * dt));

@@ -33,6 +33,7 @@ import org.json.JSONObject;
 public class GaznaListPlugin extends Plugin {
     private FrameLayout back;
     private NativeRows rows;
+    private NativeTop top;
     private boolean active, forwarding, swallow;   // swallow: the rest of a held finger's gesture is dropped
     private float ax, ay, aw, ah, hh;      // table area and header height in CSS px of the page
     private float[][] holes = new float[0][];
@@ -73,6 +74,8 @@ public class GaznaListPlugin extends Plugin {
             }
         });
         back.addView(rows, new FrameLayout.LayoutParams(0, 0));
+        top = new NativeTop(getContext());
+        back.addView(top, new FrameLayout.LayoutParams(-1, -1));
         back.setVisibility(View.INVISIBLE);
         parent.addView(back, parent.indexOfChild(web), new ViewGroup.LayoutParams(-1, -1));
         web.setBackgroundColor(Color.TRANSPARENT);
@@ -90,10 +93,13 @@ public class GaznaListPlugin extends Plugin {
     private boolean route(View web, MotionEvent e) {
         int a = e.getActionMasked();
         if (a == MotionEvent.ACTION_DOWN) {
+            if (active) top.down(e.getX() / d(), e.getY() / d());
             swallow = false;
             forwarding = active && inside(e.getX() / d(), e.getY() / d());
             if (forwarding) notifyListeners("down", new JSObject());
         }
+        if (a == MotionEvent.ACTION_MOVE) top.move(e.getX() / d(), e.getY() / d());
+        else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) top.up();
         if (!forwarding) return false;
         if (swallow) {
             if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) forwarding = false;
@@ -130,7 +136,10 @@ public class GaznaListPlugin extends Plugin {
         ui(call, new Runnable() { public void run() {
             boolean shown = Boolean.TRUE.equals(call.getBoolean("shown", false));
             active = shown && Boolean.TRUE.equals(call.getBoolean("active", false));
-            if (!shown) { dropShots.run(); back.setVisibility(View.INVISIBLE); return; }
+            if (!shown) { top.set(null); dropShots.run(); back.setVisibility(View.INVISIBLE); return; }
+            View page = getBridge().getWebView();
+            top.setTranslationX(page.getLeft() - back.getLeft()); top.setTranslationY(page.getTop() - back.getTop());
+            top.set(call.getData().optJSONObject("top"));
             ax = call.getFloat("x", 0f); ay = call.getFloat("y", 0f); aw = call.getFloat("w", 0f); ah = call.getFloat("h", 0f);
             JSArray hs = call.getArray("holes", new JSArray());
             float[][] out = new float[hs.length()][4];
@@ -248,7 +257,7 @@ public class GaznaListPlugin extends Plugin {
         getActivity().runOnUiThread(new Runnable() { public void run() {
             try {
                 ensure();
-                rows.auto(call.getFloat("vy", 0f), call.getFloat("vx", 0f), call.getInt("ms", 2000), new Runnable() { public void run() { call.resolve(); } });
+                rows.auto(call.getFloat("vy", 0f), call.getFloat("vx", 0f), call.getInt("ms", 2000), Boolean.TRUE.equals(call.getBoolean("rail", false)), new Runnable() { public void run() { call.resolve(); } });
             } catch (Exception e) { call.reject(String.valueOf(e)); }
         } });
     }

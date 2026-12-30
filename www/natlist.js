@@ -6,12 +6,12 @@
   if (!(Native.cap && Capacitor.getPlatform() === 'android')) return;
   const P = Native.plugin('GaznaList') || Native.cap.registerPlugin('GaznaList');
   const root = document.documentElement, orig = { renderWindow, refreshList, tabAnim, toggleSel };
-  const NL = { handles: new Map(), sets: new Map(), sent: new Map(), records: null, job: null, appear: '', next: 1, list: null, cid: 0, rev: null, gen: 0, style: '', head: '', frame: '', state: '', sel: false, top: 0, lockMs: null, hold: 0, left: 0, pt: 0, x: 0, y: 0, q: 0, shown: false, drawn: false, failed: false };
+  const NL = { handles: new Map(), sets: new Map(), sent: new Map(), records: null, job: null, appear: '', next: 1, list: null, cid: 0, rev: null, gen: 0, style: '', head: '', frame: '', state: '', sel: false, top: 0, lockMs: null, hold: 0, left: 0, pt: 0, x: 0, y: 0, q: 0, shown: false, drawn: false, failed: false, ghost: null };
   // the splash stays until the first rows are really on screen (app.js asks)
   window.natPending = () => !NL.failed && !NL.drawn && DB.unlocked && UI.route === 'books' && !(UI._lastKey !== undefined && UI.list && !UI.list.length);
 
   const fail = e => { // any native error: fall back to the ordinary page list
-    console.warn('natlist', e); if (NL.failed) return; NL.failed = true; root.classList.remove('natlist');
+    console.warn('natlist', e); if (NL.failed) return; NL.failed = true; root.classList.remove('natlist', 'nattop'); unghost();
     const rows = $('#rows'); if (rows) { rows.style.height = rows.style.width = rows.style.paddingTop = ''; }
     if (UI.vr) UI.vr.from = -1; P.frame({ shown: false }).catch(() => {}); if (UI.route === 'books') orig.refreshList();
   };
@@ -100,17 +100,87 @@
     return c.width && c.height ? { x: c.left - b.left, y: c.top - b.top, w: c.width, h: c.height } : null;
   }
 
+  // the buttons, tiles and kind tabs above the list: measured on the page, drawn by Android (the page's own stay, unseen, for the touches)
+  const argb = s => {
+    const m = /^rgba?\(([^)]+)\)/.exec(s) || /^color\(srgb ([^)]+)\)/.exec(s); if (!m) return null;
+    const p = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number), k = s[0] === 'c' ? 255 : 1, a = p.length > 3 ? p[3] : 1;
+    return a ? '#' + [a * 255, p[0] * k, p[1] * k, p[2] * k].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('') : null;
+  };
+  const r1 = v => Math.round(v * 10) / 10;
+  const geom = b => ({ x: r1(b.left), y: r1(b.top), w: r1(b.width), h: r1(b.height) });
+  function iconShapes(svg) {
+    return [...svg.querySelectorAll('path,circle,rect')].map(e => {
+      const cs = getComputedStyle(e), o = {}, n = a => +e.getAttribute(a) || 0;
+      if (e.tagName === 'path') o.d = e.getAttribute('d');
+      else if (e.tagName === 'circle') o.circle = [n('cx'), n('cy'), n('r')];
+      else o.d = `M${n('x')} ${n('y')}h${n('width')}v${n('height')}h${-n('width')}z`;
+      const f = argb(cs.fill), l = argb(cs.stroke);
+      if (f) o.fill = f;
+      if (l) { o.line = l; o.lw = parseFloat(cs.strokeWidth) || 1; o.round = cs.strokeLinecap === 'round'; }
+      return o;
+    });
+  }
+  function scrape(el, out, g, op, isRoot) {
+    const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden' || el.classList.contains('vpill')) return;
+    if (!isRoot) op *= +cs.opacity; // the roots are made unseen by us: their own opacity does not count
+    const b = el.getBoundingClientRect();
+    if (el.tagName === 'svg') { const v = (el.getAttribute('viewBox') || '0 0 24 24').split(/\s+/).map(Number); if (b.width) out.push({ t: 2, g, o: op, ...geom(b), vw: v[2], vh: v[3], s: iconShapes(el) }); return; }
+    if (b.width && b.height) {
+      const fill = argb(cs.backgroundColor), lw = parseFloat(cs.borderTopWidth) || 0, line = lw && cs.borderTopStyle !== 'none' ? argb(cs.borderTopColor) : null;
+      if (fill || line) out.push({ t: 0, g, o: op, ...geom(b), r: parseFloat(cs.borderTopLeftRadius) || 0, ...(fill ? { fill } : {}), ...(line ? { line, lw } : {}) });
+    }
+    for (const n of el.childNodes) {
+      if (n.nodeType === 1) scrape(n, out, g, op, false);
+      else if (n.nodeType === 3 && n.textContent.trim()) {
+        const rg = document.createRange(); rg.selectNodeContents(n); const tb = rg.getBoundingClientRect(); if (!tb.width) continue;
+        const clip = cs.overflow === 'hidden' ? Math.min(tb.width, b.width) : tb.width;
+        out.push({ t: 1, g, o: op, ...geom(tb), w: r1(clip), tw: r1(tb.width), s: n.textContent.replace(/\s+/g, ' '), fs: parseFloat(cs.fontSize), fw: +cs.fontWeight || 400, c: argb(cs.color), tnum: cs.fontVariantNumeric.includes('tabular') });
+      }
+    }
+  }
+  function topSpec() {
+    if (IS_PC) return null;
+    const row = $('#vtabs .vtrow');
+    if (row && row.scrollWidth > row.clientWidth + 1) return null; // a strip that scrolls sideways stays the page's own
+    const items = [], press = []; let pill = null, g = 0;
+    for (const e of $$('#mbMenu, #tbRec, #tbPin, #chips .ftile, #vtabs .vtrow')) {
+      const b = e.getBoundingClientRect(); if (!b.width || !b.height) continue;
+      let op = 1; for (let p = e.parentElement; p && p !== root; p = p.parentElement) op *= +getComputedStyle(p).opacity;
+      g++;
+      const before = items.length;
+      scrape(e, items, g, op, true);
+      if (e !== row) press.push([g, b.left, b.top, b.width, b.height, e.classList.contains('ftile') ? .97 : .9]);
+      else {
+        const p = row.querySelector('.vpill');
+        if (p) {
+          const ps = getComputedStyle(p), drag = row.classList.contains('drag');
+          pill = { at: before + (argb(getComputedStyle(row).backgroundColor) ? 1 : 0), x: r1(b.left + row.clientLeft + (parseFloat(p.style.left) || 0)), y: r1(b.top + row.clientTop + p.offsetTop), w: r1(parseFloat(p.style.width) || p.offsetWidth), h: p.offsetHeight, fill: argb(ps.backgroundColor), o: op * ps.opacity, sy: drag ? (animLevel() >= 3 ? 1.14 : 1.1) : 1, glide: !drag && animLevel() > 1 };
+        }
+      }
+    }
+    return items.length ? { items, press, pill } : null;
+  }
+  // after the PIN: the lock screen stays over the app until the rows are really drawn, so no empty screen is seen in between
+  function unghost() { if (NL.ghost) { NL.ghost.remove(); NL.ghost = null; } }
+  window.natGhost = () => {
+    const s = $('.lockscr'); if (NL.failed || NL.ghost || !s) return;
+    const g = s.cloneNode(true); g.classList.add('natghost'); g.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+    document.body.appendChild(g); NL.ghost = g; NL.drawn = false; NL.list = null;
+    setTimeout(unghost, 1500); // whatever happens, it does not stay
+  };
+
   function sync() {
     NL.q = 0; if (NL.failed) return;
     // how long the app may stay in the background before the PIN is asked (Android keeps or drops the picture of the screen by it)
     const lockMs = DB.unlocked && Auth.hasPin() && H.autolock >= 0 ? H.autolock * 1000 : -1;
     if (lockMs !== NL.lockMs) { NL.lockMs = lockMs; call('guard', { lockMs }); }
-    if (NL.hold && (document.querySelector('.lockscr') || !DB.unlocked || Date.now() > NL.hold)) NL.hold = 0;
+    if (NL.hold && (document.querySelector('.lockscr:not(.natghost)') || !DB.unlocked || Date.now() > NL.hold)) NL.hold = 0;
     const tw = $('#tw'), rows = $('#rows'), th = $('#th');
-    const on = !!(!NL.hold && DB.unlocked && UI.route === 'books' && tw && rows && th && UI.list && UI.list.length && !document.querySelector('.lockscr'));
+    const on = !!(!NL.hold && DB.unlocked && UI.route === 'books' && tw && rows && th && UI.list && UI.list.length && !document.querySelector('.lockscr:not(.natghost)'));
+    if (NL.ghost && DB.unlocked && $('#main') && (UI.route !== 'books' || (UI.list && !UI.list.length))) unghost();
     if (!on) {
       if (rows && UI.route === 'books' && (!UI.list || !UI.list.length)) rows.style.height = rows.style.width = '';
-      if (NL.shown) { NL.shown = false; NL.frame = ''; root.classList.remove('natlist'); call('frame', { shown: false }); }
+      if (NL.shown) { NL.shown = false; NL.frame = ''; const had = root.classList.contains('nattop'); root.classList.remove('natlist', 'nattop'); call('frame', { shown: false, sync: had || undefined }); }
       return;
     }
     if (!root.classList.contains('natlist')) root.classList.add('natlist'); // only on a change: every class write wakes the observer
@@ -145,7 +215,7 @@
       if (restyle) msg.style = style;
       if (changed) msg.data = { cid, put, order: list.map(r => handle(r.uuid)), gen: ++NL.gen };
       if (moved || changed) msg.scroll = { x: NL.x, y: NL.y };
-      const sent = call('apply', msg); if (changed) sent.then(() => { NL.drawn = true; });
+      const sent = call('apply', msg); if (changed) sent.then(() => { NL.drawn = true; if (NL.ghost) requestAnimationFrame(() => requestAnimationFrame(unghost)); });
       if (changed) { NL.list = list; NL.cid = cid; NL.cl = cols; NL.rev = DB.rev; NL.job = { list, cols, cid, i: 0 }; clearTimeout(NL.pt); NL.pt = setTimeout(pump, 480); } // after the tab animation, not in the middle of it
     } else {
       if (put.length) call('rows', { cid, put });
@@ -158,8 +228,14 @@
     const top = b.top + hh, ah = b.bottom - top;
     const hit = (fx, fy) => { const e = document.elementFromPoint(b.left + b.width * fx, top + ah * fy); return !!e && tw.contains(e); };
     const active = ah > 0 && [[.04, .03], [.5, .03], [.04, .5], [.5, .5], [.04, .9]].every(p => hit(p[0], p[1]));
-    const frame = { shown: true, active, x: b.left, y: b.top, w: b.width, h: Math.max(0, b.height), head: hh, rail: railSpec(b), holes: holes(), bg: v('--bg'), surface: v('--surface') };
-    const fs = JSON.stringify(frame); if (fs !== NL.frame) { NL.frame = fs; call('frame', { ...frame, sync: sync1 }); }
+    const frame = { shown: true, active, x: b.left, y: b.top, w: b.width, h: Math.max(0, b.height), head: hh, rail: railSpec(b), holes: holes(), bg: v('--bg'), surface: v('--surface'), top: topSpec() };
+    const fs = JSON.stringify(frame), nt = root.classList.contains('nattop');
+    // on: Android draws first, then the page's own become unseen; off: the page shows its own, and Android drops its copy in that same frame
+    if (nt && !frame.top) root.classList.remove('nattop');
+    if (fs !== NL.frame) {
+      NL.frame = fs; const sent = call('frame', { ...frame, sync: sync1 || !NL.shown || (nt && !frame.top) || undefined });
+      if (!nt && frame.top) sent.then(() => { if (NL.shown && NL.frame === fs) root.classList.add('nattop'); });
+    }
 
     NL.shown = true;
   }
@@ -178,6 +254,7 @@
   async function windowPart(part, label, open) {
     const n = UI.layers.length;
     await part(`${P9(label)}, ${P9(16)}`, async () => { open(); await wait(0); });
+    if (document.activeElement) document.activeElement.blur();
     if (UI.layers.length > n) await part(`${P9(label)}, ${P9(17)}`, () => history.back());
   }
   async function glide(el, ms) { // scroll an element to its end and back, frame by frame
@@ -193,7 +270,7 @@
     if (!plain) return;
     const was = { q: UI.q, filter: UI.filter, colf: UI.colf, sort: UI.sort };
     const top = () => { const w = $('#tw'); if (w) w.scrollTop = 0; };
-    const find = v => () => { const q = $('#q'); q.value = v; q.dispatchEvent(new Event('input')); return wait(160); };
+    const find = v => () => { const q = $('#q'); q.value = v; UI.q = v; refreshList(); renderTabs(); top(); }; // what typing does, without its short pause
     const word = String(plain.title || plain.inv || '').slice(0, 3);
     if ($('#q') && word) { await part(P9(21), find(word)); await part(P9(21), find(was.q)); }
     for (const f of ['scanned', 'not', 'all']) { const b = $(`.ftile[data-f="${f}"]`); if (b) await part(`${P9(22)} «${b.querySelector('.tl').textContent}»`, () => { $(`.ftile[data-f="${f}"]`).click(); }); }
@@ -211,7 +288,7 @@
     await part(`${P9(26)}, ${P9(17)}`, () => clearSel());
     const tw = $('#tw');
     if (tw && tw.scrollHeight - tw.clientHeight > tw.clientHeight * 2) {
-      await part(P9(27), () => glide(tw, 2500), 250, false);
+      await part(P9(27), () => P.auto({ rail: true, ms: 2500 }), 250, false);
       tw.scrollTop = tw.scrollHeight / 2; await wait(500);
       const jb = $('#jmpbtn'); if (jb) { jb.dataset.dir = 'up'; await part(P9(28), () => jb.click()); }
     }
@@ -227,6 +304,7 @@
   window.perfCheck = async function () {
     if (NL.busy) return; NL.busy = true;
     const lines = [], tab = UI.tab; let info = null;
+    const focus = HTMLElement.prototype.focus; HTMLElement.prototype.focus = function () {}; // no keyboard while the check opens its windows
     const unlocked = () => { if (document.hidden || document.querySelector('.lockscr')) throw new Error('interrupted'); };
     // one measured step: `run` starts the action; "in N ms" = until the first frame after it
     const part = async (name, run, pause = 700, timed = true) => {
@@ -274,7 +352,7 @@
       const send = await ask({ title: P9(0), html: `<div class="hint" style="padding:4px 0;white-space:pre-line;max-height:55vh;overflow:auto">${esc(text)}</div>`, buttons: [{ label: P9(4), v: null }, { label: P9(3), v: 1, cls: 'b1' }] });
       if (send) { extBegin(); try { await Native.plugin('Share').share({ text }); } finally { extEnd(); } }
     } catch (e) { console.warn('perf', e); toast(P9(15)); }
-    finally { NL.busy = false; try { await P.meterStop({}); } catch (e) { /* not running */ } }
+    finally { NL.busy = false; HTMLElement.prototype.focus = focus; try { await P.meterStop({}); } catch (e) { /* not running */ } }
   };
 
   renderWindow = function (force) { // eslint-disable-line no-global-assign
