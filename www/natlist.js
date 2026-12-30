@@ -203,7 +203,7 @@
       goRoute('settings'); await wait(700);
       await screen(t('set_backup'), 'backup', 'settings');
       await screen(t('nav_books'), 'books');
-      const text = [`Gazna ${APP_VERSION} · ${info.phone} · ${Math.round(info.hz)} Hz`, ...lines].join('\n');
+      const text = [`Gazna ${APP_VERSION} · ${info.phone} · ${Math.round(info.hz)} Hz`, ...(window.natCardOn ? [`${P9(8)}: ${natCardOn() ? 'Android' : 'WebView'}`] : []), ...lines].join('\n');
       const send = await ask({ title: P9(0), html: `<div class="hint" style="padding:4px 0;white-space:pre-line;max-height:55vh;overflow:auto">${esc(text)}</div>`, buttons: [{ label: P9(4), v: null }, { label: P9(3), v: 1, cls: 'b1' }] });
       if (send) { extBegin(); try { await Native.plugin('Share').share({ text }); } finally { extEnd(); } }
     } catch (e) { console.warn('perf', e); toast(P9(15)); }
