@@ -1,11 +1,12 @@
 'use strict';
 /* TRIAL: the rows of the records list are drawn by Android (native RecyclerView under the transparent page).
-   Header, tabs, tiles, search, menus, card and selection bar stay the page's own; only renderWindow() is replaced. */
+   The header and the slider are drawn by Android too (the page's ones are unseen but keep their logic and the header's touches);
+   tabs, tiles, search, menus, card and selection bar stay the page's own. */
 (function () {
   if (!(Native.cap && Capacitor.getPlatform() === 'android')) return;
   const P = Native.plugin('GaznaList') || Native.cap.registerPlugin('GaznaList');
   const root = document.documentElement, orig = { renderWindow, refreshList, tabAnim, toggleSel };
-  const NL = { handles: new Map(), sets: new Map(), sent: new Map(), records: null, job: null, appear: '', px: 0, next: 1, list: null, cid: 0, rev: null, gen: 0, style: '', frame: '', state: '', x: 0, y: 0, q: 0, shown: false, drawn: false, failed: false };
+  const NL = { handles: new Map(), sets: new Map(), sent: new Map(), records: null, job: null, appear: '', next: 1, list: null, cid: 0, rev: null, gen: 0, style: '', head: '', frame: '', state: '', x: 0, y: 0, q: 0, shown: false, drawn: false, failed: false };
   // the splash stays until the first rows are really on screen (app.js asks)
   window.natPending = () => !NL.failed && !NL.drawn && DB.unlocked && UI.route === 'books' && !(UI._lastKey !== undefined && UI.list && !UI.list.length);
 
@@ -36,7 +37,7 @@
     for (let i = Math.max(0, from); i < Math.min(list.length, to); i++) {
       const r = list[i], h = handle(r.uuid), e = sent.get(h);
       if (e && e.rev === DB.rev) continue;
-      const row = [h, r.uuid, r.pin ? 1 : 0];
+      const row = [h, r.uuid, r.pin ? 1 : 0, String(r.inv || '').replace(/\s+/g, ' ').trim()];
       for (const c of cols) row.push(c.kind === 'check' ? (r[c.key] ? 1 : 0) : c.kind === 'id' ? String(r.id) : String(cellText(c, r) ?? '').replace(/[ \t\r\n\f]+/g, ' ').replace(/^ | $/g, ''));
       const sig = JSON.stringify(row);
       if (!e || e.sig !== sig) put.push(row);
@@ -61,7 +62,7 @@
   // elements of the page that sit on top of the list and must keep their own touches
   function holes() {
     const out = [];
-    for (const s of ['.fab', '#jmpbtn.on', '#srail']) {
+    for (const s of ['.fab', '#jmpbtn.on']) {
       const e = $(s); if (!e) continue;
       const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || e.classList.contains('fabhide') || e.classList.contains('hidden')) continue;
       const b = e.getBoundingClientRect(); if (b.width && b.height) out.push([b.left, b.top, b.width, b.height]);
@@ -81,6 +82,20 @@
     const cv = document.createElement('canvas').getContext('2d'); cv.font = '100px ' + fam;
     const base = cv.measureText(sample).width / 100;
     probeKey = key; probeVal = dom && base ? Math.round(dom / base * 10) / 10 : parseFloat(rem) || 16; return probeVal;
+  }
+
+  // the header as the page shows it: Android draws it, together with the rows
+  function headSpec(px) {
+    const cells = [...$('#th').children].map(sp => {
+      const cl = sp.classList, i = sp.querySelector('i'), rz = sp.querySelector('.rz');
+      return [i ? i.textContent : '', (cl.contains('srt') ? 1 : 0) | (cl.contains('flt') ? 2 : 0) | (cl.contains('num') ? 4 : 0) | (cl.contains('mid') ? 8 : 0) | (rz ? 16 : 0) | (rz && rz.classList.contains('on') ? 32 : 0)];
+    });
+    return { cells, font: Math.round(px * 7.4) / 10, rail: Math.round(px * 8.5) / 10 };
+  }
+  function railSpec(b) { // where the page's own (now unseen) slider is
+    const r = $('#srail'); if (!r || r.style.display !== 'block') return null;
+    const c = r.getBoundingClientRect();
+    return c.width && c.height ? { x: c.left - b.left, y: c.top - b.top, w: c.width, h: c.height } : null;
   }
 
   function sync() {
@@ -103,18 +118,20 @@
     if (rows.style.paddingBottom !== '0px') rows.style.paddingBottom = '0px';
 
     const style = {
-      cols: colSpec(cols), rowH: rh, font: textPx(), level: animLevel(), inl: sideInset(), dark: root.dataset.theme === 'dark',
+      cols: colSpec(cols), rowH: rh, font: textPx(), level: animLevel(), inl: sideInset(), dark: root.dataset.theme === 'dark', slow: root.classList.contains('slow'),
       maxX: Math.max(0, tw.scrollWidth - tw.clientWidth), padBottom: Math.max(0, tw.scrollHeight - hh - UI.list.length * rh),
-      colors: { surface: v('--surface'), text: v('--text'), muted: v('--muted'), border: v('--border'), bar: v('--bar'), ok: v('--ok'), outline: v('--outline'), rowHl: v('--row-hl'), rowSel: v('--row-sel'), accent: v('--accent'), accentText: v('--accent-text') },
+      colors: { surface: v('--surface'), text: v('--text'), muted: v('--muted'), border: v('--border'), bar: v('--bar'), ok: v('--ok'), outline: v('--outline'), rowHl: v('--row-hl'), rowSel: v('--row-sel'), chip: v('--chip'), accent: v('--accent'), accentText: v('--accent-text') },
     };
     const ss = JSON.stringify(style), restyle = ss !== NL.style; if (restyle) NL.style = ss;
     const list = UI.list, cid = colId(cols), first = Math.floor(tw.scrollTop / rh);
     const changed = NL.list !== list || NL.cid !== cid || NL.rev !== DB.rev;
     const put = collect(list, cols, cid, first - 20, first + 50, []); // the rows on screen go first
     const moved = !NL.shown || restyle || Math.abs(tw.scrollTop - NL.y) > 1 || Math.abs(tw.scrollLeft - NL.x) > 1;
-    if (moved || changed) { NL.y = tw.scrollTop; NL.x = tw.scrollLeft; NL.px = NL.x; }
-    if (changed || restyle || NL.appear) {
+    if (moved || changed) { NL.y = tw.scrollTop; NL.x = tw.scrollLeft; }
+    const head = headSpec(style.font), hs = JSON.stringify(head), rehead = hs !== NL.head; if (rehead) NL.head = hs;
+    if (changed || restyle || rehead || NL.appear) {
       const msg = { appear: NL.appear }; NL.appear = '';
+      if (rehead) msg.head = head;
       if (restyle) msg.style = style;
       if (changed) msg.data = { cid, put, order: list.map(r => handle(r.uuid)), gen: ++NL.gen };
       if (moved || changed) msg.scroll = { x: NL.x, y: NL.y };
@@ -131,7 +148,7 @@
     const top = b.top + hh, ah = b.bottom - top;
     const hit = (fx, fy) => { const e = document.elementFromPoint(b.left + b.width * fx, top + ah * fy); return !!e && tw.contains(e); };
     const active = ah > 0 && [[.04, .03], [.5, .03], [.04, .5], [.5, .5], [.04, .9]].every(p => hit(p[0], p[1]));
-    const frame = { shown: true, active, x: b.left, y: top, w: b.width, h: Math.max(0, ah), holes: holes(), bg: v('--bg') };
+    const frame = { shown: true, active, x: b.left, y: b.top, w: b.width, h: Math.max(0, b.height), head: hh, rail: railSpec(b), holes: holes(), bg: v('--bg') };
     const fs = JSON.stringify(frame); if (fs !== NL.frame) { NL.frame = fs; call('frame', frame); }
 
     NL.shown = true;
@@ -172,8 +189,9 @@
     const tw = $('#tw'); if (!tw || p.gen !== NL.gen) return;
     UI.lastScroll = Date.now();
     tw.scrollTop = p.y; tw.scrollLeft = p.x; NL.y = tw.scrollTop; NL.x = tw.scrollLeft;
-    if (Math.abs(p.x - NL.px) > .1) { NL.px = p.x; call('paintX', { x: p.x }); } // rows move sideways in the same frame as the header
   });
+  // the slider is held: like on the page, the + and jump buttons do not react to this scrolling
+  P.addListener('rail', p => { UI.vr.drag = !!p.on; if (!p.on) updateRail(); });
   // Android shows a row it has no contents for: send it (again), whatever the reason
   P.addListener('need', p => { if (p.gen === NL.gen) near(p.from, p.to, true); });
   const fake = (u, cb) => { const tr = { dataset: { u } }; return { closest: s => s === '.tr' ? tr : (s === '[data-cb]' && cb ? tr : null) }; };

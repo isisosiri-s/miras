@@ -8,6 +8,7 @@ import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.os.Build;
 import android.text.Layout;
 import android.os.SystemClock;
 import android.text.StaticLayout;
@@ -49,7 +50,7 @@ class NativeRows extends FrameLayout {
     private final HashMap<Integer, HashMap<Integer, JSONArray>> sets = new HashMap<>();   // column set -> handle -> [handle, uuid, pinned, cells...]
     private HashMap<Integer, JSONArray> store = new HashMap<>();   // the set on screen
     private int cid;
-    private float wantX;           // where the finger is; offX follows it once the header has been painted there
+    private float wantX;           // where the finger is (offX: what is drawn)
     private int[] order = new int[0];
     private final HashSet<Integer> sel = new HashSet<>();
     private int cur = -1, hl = -1, gen;
@@ -59,7 +60,7 @@ class NativeRows extends FrameLayout {
     private boolean[] stick = new boolean[0];
     private int lastStick = -1, rowPx = 1;
     private float rowCss = 66, inl, maxX, offX;
-    private int cSurface, cText, cMuted, cBorder, cBar, cOk, cOutline, cRowHl, cRowSel, cPin, cPinSel, cPinLine, cPinBottom, cAccent, cAccentText;
+    private int cChip, cSurface, cText, cMuted, cBorder, cBar, cOk, cOutline, cRowHl, cRowSel, cPin, cPinSel, cPinLine, cPinBottom, cAccent, cAccentText;
     private int level = 2;
     private long hlStart, lastScroll;
     private boolean longFired;
@@ -67,6 +68,22 @@ class NativeRows extends FrameLayout {
     private final Runnable longPress = new Runnable() { public void run() { fireLong(); } };
     private TextPaint text, inv, id, num;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private boolean dark, slow;
+
+    // header of the table: labels and marks as the page has them (the page keeps taking its touches)
+    private final Head head;
+    private int headPx;
+    private String[] hLabel = new String[0];
+    private int[] hFlags = new int[0];
+    private float hFont = 12;
+
+    // fast scroll slider of the right edge (.srail of the page), px in this view
+    private final Rail rail;
+    private boolean railShown;
+    private float rx, ry, rw, rh, railFont = 14, railK, railOnT, pdx, pdy;
+    private int railMode, lastPos = -1;   // 0 none, 1 finger down, 2 dragging, 3 ignored
+    private boolean railEdge;
+    private long railT;
 
     private final RecyclerView list;
     private final LinearLayoutManager lm;
@@ -87,7 +104,7 @@ class NativeRows extends FrameLayout {
         list = new RecyclerView(c) {
             @Override public boolean onTouchEvent(MotionEvent e) {
                 // a tap on the empty space under the last row (closes the card on wide screens, like on the page)
-                if (e.getActionMasked() == MotionEvent.ACTION_UP && findChildViewUnder(e.getX(), e.getY()) == null && Math.abs(e.getY() - y0) < slop) out.event("empty", new JSObject());
+                if (e.getActionMasked() == MotionEvent.ACTION_UP && findChildViewUnder(e.getX(), e.getY()) == null && Math.abs(e.getY() - (y0 - headPx)) < slop) out.event("empty", new JSObject());
                 return super.onTouchEvent(e);
             }
         };
@@ -105,7 +122,54 @@ class NativeRows extends FrameLayout {
                 else if (state == RecyclerView.SCROLL_STATE_IDLE && user) { report(); user = false; }
             }
         });
+        list.addItemDecoration(new Glow());
+        head = new Head(c);
+        rail = new Rail(c);
         addView(list, new FrameLayout.LayoutParams(-1, -1));
+        addView(head, new FrameLayout.LayoutParams(-1, 0));
+        addView(rail, new FrameLayout.LayoutParams(-1, -1));
+        // the thumb follows the list in the same frame, however the list was moved
+        list.getViewTreeObserver().addOnPreDrawListener(() -> {
+            int y = posY();
+            if (y != lastPos) { lastPos = y; rail.invalidate(); }
+            return true;
+        });
+    }
+
+    // header height, and where the slider is (px of this view; h <= 0: no slider)
+    void frame(int headHeight, float x, float y, float w, float h) {
+        if (headHeight != headPx) {
+            headPx = headHeight;
+            FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) head.getLayoutParams();
+            lp.height = headPx; head.setLayoutParams(lp);
+            lp = (FrameLayout.LayoutParams) list.getLayoutParams();
+            lp.topMargin = headPx; list.setLayoutParams(lp);
+        }
+        railShown = h > 0; rx = x; ry = y; rw = w; rh = h;
+        head.invalidate(); rail.invalidate();
+    }
+
+    // flags: 1 sorted, 2 filtered, 4 right aligned, 8 centred, 16 has a resize handle, 32 the handle is held
+    void head(JSONObject s) {
+        JSONArray a = s.optJSONArray("cells");
+        int n = a == null ? 0 : a.length();
+        hLabel = new String[n]; hFlags = new int[n];
+        for (int i = 0; i < n; i++) {
+            JSONArray c = a.optJSONArray(i);
+            hLabel[i] = c.optString(0); hFlags[i] = c.optInt(1);
+        }
+        hFont = (float) s.optDouble("font", 12) * d;
+        railFont = (float) s.optDouble("rail", 14) * d;
+        head.invalidate();
+    }
+
+    void slide(int dir) {
+        for (View v : new View[] { list, head }) {
+            v.animate().cancel();
+            v.setTranslationX((dir < 0 ? -28 : 28) * d);
+            v.setAlpha(0.6f);
+            v.animate().translationX(0).alpha(1f).setDuration(220).setStartDelay(0).setInterpolator(new PathInterpolator(.2f, .8f, .2f, 1f)).start();
+        }
     }
 
     private int posY() {
@@ -114,10 +178,12 @@ class NativeRows extends FrameLayout {
         return v == null ? 0 : p * rowPx - v.getTop();
     }
 
-    private void report() {
+    private void report() { report(posY()); }
+
+    private void report(int y) {
         JSObject o = new JSObject();
         o.put("x", (double) (wantX / d));
-        o.put("y", posY() * (double) rowCss / rowPx);
+        o.put("y", y * (double) rowCss / rowPx);
         o.put("gen", gen);
         out.event("scroll", o);
     }
@@ -141,9 +207,11 @@ class NativeRows extends FrameLayout {
         cBar = parse(c.optString("bar"), 0xFF5B3A1E); cOk = parse(c.optString("ok"), 0xFF147A33);
         cOutline = parse(c.optString("outline"), 0xFF8C7A63); cRowHl = parse(c.optString("rowHl"), 0xFFF5EBD8);
         cRowSel = parse(c.optString("rowSel"), 0xFFEFE3CC);
+        cChip = parse(c.optString("chip"), 0xFFE4D7C3);
         cAccent = parse(c.optString("accent"), 0xFF5B3A1E); cAccentText = parse(c.optString("accentText"), 0xFFFFFFFF);
         level = s.optInt("level", 2);
-        boolean dark = s.optBoolean("dark");
+        dark = s.optBoolean("dark");
+        slow = s.optBoolean("slow");
         cPin = dark ? 0xFF4A3918 : 0xFFFFEFC2;
         cPinSel = dark ? 0xFF5A4520 : 0xFFFFE29A;
         cPinLine = dark ? 0x66FFB93C : 0x73A0690A;
@@ -174,6 +242,7 @@ class NativeRows extends FrameLayout {
         else adapter.notifyDataSetChanged();           // keeps the views: no empty frame
         y = y * rowPx / oldRow;
         lm.scrollToPositionWithOffset(y / rowPx, -(y % rowPx));
+        head.invalidate(); rail.invalidate();
     }
 
     // a row on screen without contents is asked for, again and again until it is there
@@ -252,7 +321,10 @@ class NativeRows extends FrameLayout {
         redraw();
     }
 
-    private void redraw() { for (int i = 0; i < list.getChildCount(); i++) list.getChildAt(i).invalidate(); }
+    private void redraw() {
+        for (int i = 0; i < list.getChildCount(); i++) list.getChildAt(i).invalidate();
+        list.invalidate(); head.invalidate(); rail.invalidate();
+    }
 
     // the list appears like #rows.listin of the page: a short fade; level 3: the first ten rows come up one after another
     void appear(final boolean wave) {
@@ -303,7 +375,7 @@ class NativeRows extends FrameLayout {
             fresh = true;
             calm(this);
             cells = new StaticLayout[type.length];
-            int k = 3;
+            int k = 4;
             for (int i = 0; i < type.length; i++) {
                 if (type[i] == CB) continue;
                 int at = k++;
@@ -351,7 +423,7 @@ class NativeRows extends FrameLayout {
             paint.setColor(bg);
             cv.drawRect(0, 0, w, h, paint);
             for (int pass = 0; pass < 2; pass++) {
-                int k = 3;
+                int k = 4;
                 for (int i = 0; i < type.length; i++) {
                     int at = type[i] == CB ? -1 : k++;
                     if (stick[i] != (pass == 1)) continue;
@@ -379,6 +451,11 @@ class NativeRows extends FrameLayout {
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(cBorder);
             cv.drawRect(0, inner, w, h, paint);
+            if (pinned && level > 1 && !slow) {
+                int glow = dark ? 0x4DFFAA28 : 0x7AFFAA28;
+                fade(cv, 0, 0, w, 7 * d, glow, 0x00FFAA28);
+                fade(cv, 0, inner - 7 * d, w, inner, 0x00FFAA28, glow);
+            }
             // box-shadows are off at animation level 1, on the page too
             if (pinned && level > 1) { paint.setColor(0xFFF2A81D); cv.drawRect(inl, 0, inl + 5 * d, inner - d, paint); }
             if (flash > 0) {
@@ -423,6 +500,191 @@ class NativeRows extends FrameLayout {
         }
     }
 
+    private void fade(Canvas cv, float l, float t, float r, float b, int top, int bottom) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(0xFF000000);
+        paint.setShader(new LinearGradient(0, t, 0, b, top, bottom, Shader.TileMode.CLAMP));
+        cv.drawRect(l, t, r, b, paint);
+        paint.setShader(null);
+    }
+
+    // the outer light of a pinned row falls on its neighbours
+    private class Glow extends RecyclerView.ItemDecoration {
+        @Override public void onDrawOver(Canvas cv, RecyclerView parent, RecyclerView.State state) {
+            if (level <= 1 || slow) return;
+            for (int i = 0; i < parent.getChildCount(); i++) {
+                Row v = (Row) parent.getChildAt(i);
+                if (v.r == null || v.r.optInt(2) != 1) continue;
+                float t = v.getTop() + v.getTranslationY(), b = v.getBottom() + v.getTranslationY();
+                fade(cv, 0, t - 8 * d, v.getWidth(), t, 0x00FFB93C, 0x52FFB93C);
+                fade(cv, 0, b, v.getWidth(), b + 8 * d, 0x52FFB93C, 0x00FFB93C);
+            }
+        }
+    }
+
+    private class Head extends View {
+        private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF bar = new RectF();
+
+        Head(Context c) { super(c); }
+
+        @Override protected void onDraw(Canvas cv) {
+            int w = getWidth(), h = getHeight();
+            if (type.length == 0 || h == 0) return;
+            float inner = h - d;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(cChip);
+            cv.drawRect(0, 0, w, h, paint);
+            for (int pass = 0; pass < 2; pass++) {
+                for (int i = 0; i < type.length; i++) {
+                    if (stick[i] != (pass == 1)) continue;
+                    float x = inl + (stick[i] ? colX[i] : colX[i] - offX), cw = colW[i];
+                    if (x > w || x + cw < 0) continue;
+                    paint.setStyle(Paint.Style.FILL);
+                    if (stick[i]) { paint.setColor(cChip); cv.drawRect(x, 0, x + cw, h, paint); }
+                    cv.save();
+                    cv.clipRect(x, 0, x + cw, inner);
+                    if (i < hLabel.length) label(cv, x, cw, inner, hLabel[i], hFlags[i]);
+                    cv.restore();
+                    paint.setStyle(Paint.Style.FILL);
+                    paint.setColor(cBorder);
+                    cv.drawRect(x + cw - d, 0, x + cw, inner, paint);
+                    if (i == lastStick && level > 1) {
+                        paint.setColor(0xFF000000);
+                        paint.setShader(new LinearGradient(x + cw, 0, x + cw + 5 * d, 0, 0x14000000, 0x00000000, Shader.TileMode.CLAMP));
+                        cv.drawRect(x + cw, 0, x + cw + 5 * d, inner, paint);
+                        paint.setShader(null);
+                    }
+                }
+            }
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(cBorder);
+            cv.drawRect(0, inner, w, h, paint);
+        }
+
+        private void label(Canvas cv, float x, float cw, float inner, String s, int f) {
+            boolean sorted = (f & 1) != 0;
+            tp.setTextSize(hFont);
+            tp.setTypeface(sorted && Build.VERSION.SDK_INT >= 28 ? Typeface.create(Typeface.DEFAULT, 800, false) : Typeface.DEFAULT_BOLD);
+            String dot = (f & 2) != 0 ? "\u25CF " : "";
+            float dw = dot.isEmpty() ? 0 : tp.measureText(dot), avail = Math.max(0, cw - 17 * d);
+            CharSequence text = TextUtils.ellipsize(s, tp, Math.max(0, avail - dw), TextUtils.TruncateAt.END);
+            float tw = dw + tp.measureText(text, 0, text.length());
+            float at = (f & 4) != 0 ? x + cw - 9 * d - tw : (f & 8) != 0 ? x + (cw - d - tw) / 2f : x + 8 * d;
+            float base = inner / 2f - (tp.ascent() + tp.descent()) / 2f;
+            if (dw > 0) { tp.setColor(cAccent); cv.drawText(dot, at, base, tp); }
+            tp.setColor(sorted ? cAccent : cMuted);
+            cv.drawText(text, 0, text.length(), at + dw, base, tp);
+            if ((f & 16) != 0) {
+                boolean held = (f & 32) != 0;
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(held ? cAccent : (cMuted & 0x00FFFFFF) | 0x66000000);
+                bar.set(x + cw - 8 * d, inner * .28f, x + cw - 5 * d, inner * .72f);
+                cv.drawRoundRect(bar, 2 * d, 2 * d, paint);
+            }
+        }
+    }
+
+    // ---------- the slider ----------
+    private int maxY() { return Math.max(0, order.length * rowPx + list.getPaddingBottom() - list.getHeight()); }
+
+    private class Rail extends View {
+        private final TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint soft = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF box = new RectF();
+
+        Rail(Context c) { super(c); }
+
+        @Override protected void onDraw(Canvas cv) {
+            if (!railShown || order.length == 0) return;
+            boolean on = railMode == 2;
+            float want = on ? 1 : 0;
+            long now = SystemClock.uptimeMillis();
+            if (railOnT != want) {
+                float step = level > 1 ? Math.max(1, now - railT) / 120f : 1;
+                railOnT = want > railOnT ? Math.min(want, railOnT + step) : Math.max(want, railOnT - step);
+                if (railOnT != want) postInvalidateOnAnimation();
+            }
+            railT = now;
+            float th = 52 * d, max = maxY();
+            float k = on ? railK : max > 0 ? Math.max(0, Math.min(1, posY() / max)) : 0;
+            float top = ry + k * (rh - th), width = (4 + 10 * railOnT) * d, right = rx + rw - 4 * d;
+            soft.setColor(cAccent);
+            soft.setAlpha(Math.round((.55f + .45f * railOnT) * 255));
+            box.set(right - width, top, right, top + th);
+            float round = Math.min(4 * d, width / 2);
+            cv.drawRoundRect(box, round, round, soft);
+            if (!on) return;
+            int i = Math.round(k * Math.max(0, order.length - 1));
+            JSONArray r = store.get(order[i]);
+            if (r == null) { checkSoon(60); return; }
+            String s = r.optString(3);
+            if (s.isEmpty()) return;
+            tp.setTextSize(railFont);
+            tp.setTypeface(Typeface.DEFAULT_BOLD);
+            tp.setColor(cAccentText);
+            float bw = tp.measureText(s) + 28 * d, br = rx + rw - 26 * d, bt = top + th / 2 - 17 * d;
+            soft.setColor(cAccent);
+            soft.setShadowLayer(8 * d, 0, 3 * d, 0x4D000000);
+            box.set(br - bw, bt, br, bt + 34 * d);
+            cv.drawRoundRect(box, 17 * d, 17 * d, soft);
+            soft.clearShadowLayer();
+            cv.drawText(s, br - bw + 14 * d, bt + 17 * d - (tp.ascent() + tp.descent()) / 2f, tp);
+        }
+    }
+
+    private void railTo(float k) {
+        int y = Math.round(Math.max(0, Math.min(1, k)) * maxY());
+        lastScroll = SystemClock.uptimeMillis();
+        lm.scrollToPositionWithOffset(y / rowPx, -(y % rowPx));
+        report(y);
+        checkSoon(60);
+    }
+
+    private void drag(float y) {
+        float th = 52 * d;
+        railK = Math.max(0, Math.min(1, (y - ry - th / 2) / Math.max(1, rh - th)));
+        railTo(railK);
+        rail.invalidate();
+    }
+
+    private void railMark(boolean on) {
+        JSObject o = new JSObject();
+        o.put("on", on);
+        out.event("rail", o);
+    }
+
+    // the slider wakes up only when the finger moves along it; a short tap jumps there (not at the very screen edge)
+    private boolean railTouch(MotionEvent e) {
+        int a = e.getActionMasked();
+        float x = e.getX(), y = e.getY();
+        if (a == MotionEvent.ACTION_DOWN) {
+            railMode = 0;
+            if (!railShown || x < rx || x >= rx + rw || y < ry || y >= ry + rh) return false;
+            railMode = 1; pdx = x; pdy = y; railEdge = x > getWidth() - 24 * d;
+            removeCallbacks(longPress);
+            fling.forceFinished(true);
+            list.stopScroll();
+            user = false;
+            return true;
+        }
+        if (railMode == 0) return false;
+        if (a == MotionEvent.ACTION_MOVE) {
+            if (railMode == 1) {
+                float dx = Math.abs(x - pdx), dy = Math.abs(y - pdy);
+                if (dy > 6 * d && dy > dx * 1.5f) { railMode = 2; railT = SystemClock.uptimeMillis(); railMark(true); }
+                else if (dx > 10 * d) railMode = 3;
+            }
+            if (railMode == 2) drag(y);
+        } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+            if (railMode == 2) { railMode = 0; railT = SystemClock.uptimeMillis(); railMark(false); }
+            else if (railMode == 1 && a == MotionEvent.ACTION_UP && !railEdge) { float th = 52 * d; railTo((pdy - ry - th / 2) / Math.max(1, rh - th)); }
+            railMode = 0;
+            rail.invalidate();
+        }
+        return true;
+    }
+
     private static class Holder extends RecyclerView.ViewHolder {
         Holder(View v) { super(v); }
     }
@@ -459,7 +721,7 @@ class NativeRows extends FrameLayout {
     }
 
     private void fireLong() {
-        View v = list.findChildViewUnder(x0, y0);
+        View v = list.findChildViewUnder(x0, y0 - headPx);
         if (v == null) return;
         longFired = true;
         v.setPressed(false);
@@ -469,16 +731,13 @@ class NativeRows extends FrameLayout {
     // ---------- sideways scrolling of the columns ----------
     private void move(float x) {
         lastScroll = SystemClock.uptimeMillis();
-        wantX = Math.max(0, Math.min(maxX, x));
+        offX = wantX = Math.max(0, Math.min(maxX, x));   // header and rows are both drawn here: one frame
+        redraw();
         report();
     }
 
-    void paintX(float xCss) {
-        offX = Math.max(0, Math.min(maxX, xCss * d));
-        redraw();
-    }
-
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        if (railTouch(e)) return true;
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
             fling.forceFinished(true);
             x0 = lx = e.getX(); y0 = e.getY(); pan = false;

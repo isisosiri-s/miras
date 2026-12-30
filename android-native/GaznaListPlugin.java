@@ -6,7 +6,6 @@ import android.webkit.WebView;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -24,7 +23,7 @@ public class GaznaListPlugin extends Plugin {
     private FrameLayout back;
     private NativeRows rows;
     private boolean active, forwarding;
-    private float ax, ay, aw, ah;          // list area in CSS px of the page
+    private float ax, ay, aw, ah, hh;      // table area and header height in CSS px of the page
     private float[][] holes = new float[0][];
 
     private float d() { return getContext().getResources().getDisplayMetrics().density; }
@@ -47,7 +46,7 @@ public class GaznaListPlugin extends Plugin {
     }
 
     private boolean inside(float x, float y) {
-        if (x < ax || y < ay || x >= ax + aw || y >= ay + ah) return false;
+        if (x < ax || y < ay + hh || x >= ax + aw || y >= ay + ah) return false;   // the header's touches stay with the page
         for (float[] h : holes) if (x >= h[0] && y >= h[1] && x < h[0] + h[2] && y < h[1] + h[3]) return false;
         return true;
     }
@@ -90,6 +89,10 @@ public class GaznaListPlugin extends Plugin {
                 for (int k = 0; k < 4; k++) out[i][k] = (float) h.optDouble(k);
             }
             holes = out;
+            hh = call.getFloat("head", 0f);
+            JSONObject rl = call.getData().optJSONObject("rail");
+            if (rl == null) rows.frame(Math.round(hh * d()), 0, 0, 0, 0);
+            else rows.frame(Math.round(hh * d()), (float) rl.optDouble("x") * d(), (float) rl.optDouble("y") * d(), (float) rl.optDouble("w") * d(), (float) rl.optDouble("h") * d());
             View web = getBridge().getWebView();
             back.setBackgroundColor(NativeRows.parse(call.getString("bg"), 0xFFF6F1E9));
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) rows.getLayoutParams();
@@ -122,8 +125,9 @@ public class GaznaListPlugin extends Plugin {
     public void apply(final PluginCall call) {
         painted(call, new Runnable() { public void run() {
             JSObject m = call.getData();
-            JSONObject s = m.optJSONObject("style"), data = m.optJSONObject("data"), to = m.optJSONObject("scroll");
+            JSONObject s = m.optJSONObject("style"), data = m.optJSONObject("data"), to = m.optJSONObject("scroll"), hd = m.optJSONObject("head");
             if (s != null) rows.style(s);
+            if (hd != null) rows.head(hd);
             if (data != null) rows.data(data);
             if (to != null) rows.to((float) to.optDouble("x", 0), (float) to.optDouble("y", 0));
             String a = m.optString("appear");
@@ -141,15 +145,7 @@ public class GaznaListPlugin extends Plugin {
     public void scrollTo(final PluginCall call) { painted(call, new Runnable() { public void run() { rows.to(call.getFloat("x", 0f), call.getFloat("y", 0f)); } }); }
 
     @PluginMethod
-    public void paintX(final PluginCall call) { painted(call, new Runnable() { public void run() { rows.paintX(call.getFloat("x", 0f)); } }); }
-
-    @PluginMethod
     public void slide(final PluginCall call) {
-        painted(call, new Runnable() { public void run() {
-            int dir = call.getInt("dir", 1);
-            rows.setTranslationX((dir < 0 ? -28 : 28) * d());
-            rows.setAlpha(0.6f);
-            rows.animate().translationX(0).alpha(1f).setDuration(220).setStartDelay(0).setInterpolator(new PathInterpolator(.2f, .8f, .2f, 1f)).start();
-        } });
+        painted(call, new Runnable() { public void run() { rows.slide(call.getInt("dir", 1)); } });
     }
 }
