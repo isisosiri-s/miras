@@ -5,7 +5,9 @@
   if (!(Native.cap && Capacitor.getPlatform() === 'android')) return;
   const P = Native.plugin('GaznaList') || Native.cap.registerPlugin('GaznaList');
   const root = document.documentElement, orig = { renderWindow, refreshList, tabAnim, toggleSel };
-  const NL = { handles: new Map(), sets: new Map(), sent: new Map(), records: null, job: null, appear: '', px: 0, next: 1, list: null, cid: 0, rev: null, gen: 0, style: '', frame: '', state: '', x: 0, y: 0, q: 0, shown: false, failed: false };
+  const NL = { handles: new Map(), sets: new Map(), sent: new Map(), records: null, job: null, appear: '', px: 0, next: 1, list: null, cid: 0, rev: null, gen: 0, style: '', frame: '', state: '', x: 0, y: 0, q: 0, shown: false, drawn: false, failed: false };
+  // the splash stays until the first rows are really on screen (app.js asks)
+  window.natPending = () => !NL.failed && !NL.drawn && DB.unlocked && UI.route === 'books' && !(UI._lastKey !== undefined && UI.list && !UI.list.length);
 
   const fail = e => { // any native error: fall back to the ordinary page list
     console.warn('natlist', e); if (NL.failed) return; NL.failed = true; root.classList.remove('natlist');
@@ -84,7 +86,7 @@
   function sync() {
     NL.q = 0; if (NL.failed) return;
     const tw = $('#tw'), rows = $('#rows'), th = $('#th');
-    const on = !!(DB.unlocked && UI.route === 'books' && tw && rows && th && UI.list && UI.list.length && !document.querySelector('.lockscr, #splash:not(.out)'));
+    const on = !!(DB.unlocked && UI.route === 'books' && tw && rows && th && UI.list && UI.list.length && !document.querySelector('.lockscr'));
     if (!on) {
       if (rows && UI.route === 'books' && (!UI.list || !UI.list.length)) rows.style.height = rows.style.width = '';
       if (NL.shown) { NL.shown = false; NL.frame = ''; root.classList.remove('natlist'); call('frame', { shown: false }); }
@@ -116,7 +118,7 @@
       if (restyle) msg.style = style;
       if (changed) msg.data = { cid, put, order: list.map(r => handle(r.uuid)), gen: ++NL.gen };
       if (moved || changed) msg.scroll = { x: NL.x, y: NL.y };
-      call('apply', msg);
+      const sent = call('apply', msg); if (changed) sent.then(() => { NL.drawn = true; });
       if (changed) { NL.list = list; NL.cid = cid; NL.cl = cols; NL.rev = DB.rev; const idle = !NL.job; NL.job = { list, cols, cid }; if (idle) setTimeout(pump, 60); }
     } else {
       if (put.length) call('rows', { cid, put });
@@ -141,13 +143,13 @@
     const rows = $('#rows'); if (!rows || !UI.list || !UI.list.length) return;
     UI.vr.pre = null;
     rows.style.paddingTop = (UI.list.length * UI.vr.rh) + 'px';
-    if (force === true) sync(); else later();
+    if (force === true && NL.list === UI.list) sync(); else later();
   };
   refreshList = function () { // eslint-disable-line no-global-assign
     const rows = $('#rows'); if (rows && !NL.failed && UI.route === 'books' && !computeList().length) rows.style.height = rows.style.width = '';
     orig.refreshList.apply(this, arguments);
     const r2 = $('#rows');
-    if (!NL.failed && r2 && r2.classList.contains('listin') && animLevel() > 1) { NL.appear = animLevel() >= 3 ? 'wave' : 'fade'; sync(); }
+    if (!NL.failed && r2 && r2.classList.contains('listin') && animLevel() > 1) NL.appear = animLevel() >= 3 ? 'wave' : 'fade';
     later();
   };
   // selection: only the tapped row and the selection bar change (the page version looks for the row element, which does not exist here)
@@ -157,11 +159,11 @@
     if (!isWide() && UI.sel.size === 0 && UI.selMode) { clearSel(); return; }
     renderSelbar(); later();
   };
-  tabAnim = function (w, dir) { orig.tabAnim(w, dir); if (!NL.failed && animLevel() >= 3) call('slide', { dir: dir < 0 ? -1 : 1 }); }; // eslint-disable-line no-global-assign
+  tabAnim = function (w, dir) { orig.tabAnim(w, dir); if (!NL.failed && animLevel() >= 3) { later(); requestAnimationFrame(() => call('slide', { dir: dir < 0 ? -1 : 1 })); } }; // eslint-disable-line no-global-assign
 
   // the page scrolls (slider, jump button, header swipe, restored place) -> move the native list
   document.addEventListener('scroll', e => {
-    const tw = e.target; if (NL.failed || !NL.shown || !tw || tw.id !== 'tw') return;
+    const tw = e.target; if (NL.failed || !NL.shown || !tw || tw.id !== 'tw' || NL.list !== UI.list) return; // a new list: sync() brings the position with it
     if (Math.abs(tw.scrollTop - NL.y) > 1 || Math.abs(tw.scrollLeft - NL.x) > 1) { NL.y = tw.scrollTop; NL.x = tw.scrollLeft; rowsAt(NL.y); call('scrollTo', { x: NL.x, y: NL.y }); }
   }, { capture: true, passive: true });
 

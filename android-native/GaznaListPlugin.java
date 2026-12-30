@@ -105,10 +105,15 @@ public class GaznaListPlugin extends Plugin {
 
     // runs after the page has painted what it shows now: header and rows change in the same frame. Calls keep their order.
     private void painted(final PluginCall call, final Runnable r) {
-        ui(call, new Runnable() { public void run() {
-            getBridge().getWebView().postVisualStateCallback(0, new WebView.VisualStateCallback() {
-                @Override public void onComplete(long id) { try { r.run(); } catch (Exception e) { Log.w("GaznaList", e); } }
-            });
+        getActivity().runOnUiThread(new Runnable() { public void run() {
+            try {
+                ensure();
+                getBridge().getWebView().postVisualStateCallback(0, new WebView.VisualStateCallback() {
+                    @Override public void onComplete(long id) {
+                        try { r.run(); call.resolve(); } catch (Exception e) { Log.w("GaznaList", e); call.reject(String.valueOf(e)); }
+                    }
+                });
+            } catch (Exception e) { call.reject(String.valueOf(e)); }
         } });
     }
 
