@@ -141,12 +141,12 @@ async function delColumnFlow(c) {
 // move the data of one column into another (optionally deleting the source column afterwards)
 async function moveColumnData(src) {
   const srcOk = ['text', 'number', 'date', 'list'].includes(src.kind);
-  const targets = liveCols().filter(c => c.key !== src.key && c.kind === 'text' && c.key !== 'inv');
+  const targets = liveCols().filter(c => c.key !== src.key && c.kind === 'text');
   if (!srcOk || !targets.length) { toast(t('col_move_none')); return false; }
   const recs = DB.records.filter(r => !r.purged);
   const val = (c, r) => String(cellText(c, r) ?? '').trim();
   const plan = (tc, pol) => {
-    let move = 0, conf = 0; const todo = [];
+    let move = 0, conf = 0, dup = 0; let todo = [];
     for (const r of recs) {
       const v = val(src, r); if (!v) continue;
       const cur = String(r[tc.key] ?? '').trim();
@@ -158,9 +158,21 @@ async function moveColumnData(src) {
         else if (pol === 'join') todo.push([r, cur + ' / ' + v]);
       }
     }
-    return { move, conf, todo };
+    if (tc.key === 'inv') { // an inventory number stays unique within its kind
+      const taken = new Set(recs.filter(r => isLive(r) && r.inv).map(r => tyOf(r) + '|' + invKey(r.inv)));
+      todo = todo.filter(([r, v]) => {
+        if (!hasInvType(tyOf(r))) { dup++; return false; }
+        if (!isLive(r)) return true;
+        const k = tyOf(r) + '|' + invKey(v);
+        if (taken.has(k) && !(r.inv && invKey(r.inv) === invKey(v))) { dup++; return false; }
+        taken.add(k); return true;
+      });
+      move = todo.filter(([r]) => !String(r.inv ?? '').trim()).length;
+    }
+    return { move, conf, dup, todo };
   };
-  const tgtDef = targets.find(c => c.key === 'author') || targets[0];
+  const looksInv = /(инв|inv|inw|envanter)/.test(norm(colName(src)));
+  const tgtDef = targets.find(c => c.key === (looksInv ? 'inv' : 'author')) || targets[0];
   const res = await ask({
     title: t('col_move_title', { x: colName(src) }),
     html: `<div class="fld"><div class="lbl">${t('col_move_to')}</div><select class="inp" id="mvT">${targets.map(c => `<option value="${c.key}" ${c.key === tgtDef.key ? 'selected' : ''}>${esc(colName(c))}</option>`).join('')}</select></div>
@@ -168,7 +180,7 @@ async function moveColumnData(src) {
       <label class="setrow" style="padding:8px 0"><input type="checkbox" id="mvD" checked style="margin-right:10px"><span class="tt">${t('col_move_del', { x: esc(colName(src)) })}</span></label>
       <div class="hint" id="mvI" style="padding:4px 0"></div>`,
     onMount: m => {
-      const upd = () => { const p = plan(colDef($('#mvT', m).value), $('#mvP', m).value); $('#mvI', m).textContent = t('col_move_info', { a: p.move, b: p.conf }); };
+      const upd = () => { const p = plan(colDef($('#mvT', m).value), $('#mvP', m).value); $('#mvI', m).textContent = t('col_move_info', { a: p.move, b: p.conf }) + (p.dup ? '. ' + t('col_move_dup', { n: p.dup }) : ''); };
       $('#mvT', m).onchange = upd; $('#mvP', m).onchange = upd; upd();
     },
     buttons: [{ label: t('btn_cancel'), v: null }, { label: t('col_move_go'), cls: 'b1', v: m => ({ key: $('#mvT', m).value, pol: $('#mvP', m).value, del: $('#mvD', m).checked }) }]
@@ -179,7 +191,7 @@ async function moveColumnData(src) {
   if (!bk) return false;
   if (bk === 'bk') { const n = await createBackup(); if (n) toast(t('backup_done', { f: n })); }
   for (const [r, v] of p.todo) updateRecord(r, { [tc.key]: v });
-  if (res.del && !src.b) deleteColumn(src.key);
+  if (res.del && !src.b && !p.dup) deleteColumn(src.key); // values that could not be moved stay where they are
   UI.listKey = ''; scheduleSave();
   toast(t('col_move_done', { n: p.todo.length }), 2500);
   return true;

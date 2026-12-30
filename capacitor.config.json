@@ -4,5 +4,5 @@
   "webDir": "www",
   "backgroundColor": "#4A2D17",
   "android": { "allowMixedContent": false, "backgroundColor": "#4A2D17" },
-  "plugins": { "PrivacyScreen": { "enable": true }, "CapacitorHttp": { "enabled": true } }
+  "plugins": { "PrivacyScreen": { "enable": false }, "CapacitorHttp": { "enabled": true } }
 }

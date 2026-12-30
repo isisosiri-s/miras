@@ -46,7 +46,10 @@ class NativeRows extends FrameLayout {
 
     private final float d;
     private final Listener out;
-    private final HashMap<Integer, JSONArray> store = new HashMap<>();   // handle -> [handle, uuid, pinned, cells...]
+    private final HashMap<Integer, HashMap<Integer, JSONArray>> sets = new HashMap<>();   // column set -> handle -> [handle, uuid, pinned, cells...]
+    private HashMap<Integer, JSONArray> store = new HashMap<>();   // the set on screen
+    private int cid;
+    private float wantX;           // where the finger is; offX follows it once the header has been painted there
     private int[] order = new int[0];
     private final HashSet<Integer> sel = new HashSet<>();
     private int cur = -1, hl = -1, gen;
@@ -113,7 +116,7 @@ class NativeRows extends FrameLayout {
 
     private void report() {
         JSObject o = new JSObject();
-        o.put("x", (double) (offX / d));
+        o.put("x", (double) (wantX / d));
         o.put("y", posY() * (double) rowCss / rowPx);
         o.put("gen", gen);
         out.event("scroll", o);
@@ -126,7 +129,7 @@ class NativeRows extends FrameLayout {
         list.stopScroll();
         int y = Math.max(0, Math.round(yCss * rowPx / rowCss));
         lm.scrollToPositionWithOffset(y / rowPx, -(y % rowPx));
-        offX = Math.max(0, Math.min(maxX, xCss * d));
+        offX = wantX = Math.max(0, Math.min(maxX, xCss * d));
         redraw();
     }
 
@@ -152,6 +155,7 @@ class NativeRows extends FrameLayout {
         inl = (float) s.optDouble("inl", 0) * d;
         maxX = (float) s.optDouble("maxX", 0) * d;
         offX = Math.min(offX, maxX);
+        wantX = Math.min(wantX, maxX);
         text = tp(fs * 0.9f, cText, false); inv = tp(fs * 0.9f, cText, true);
         id = tp(fs * 0.8f, cMuted, false); num = tp(fs * 0.9f, cText, false);
         JSONArray cols = s.optJSONArray("cols");
@@ -171,10 +175,17 @@ class NativeRows extends FrameLayout {
         lm.scrollToPositionWithOffset(y / rowPx, -(y % rowPx));
     }
 
-    void data(JSONObject s) {
-        if (s.optBoolean("reset")) store.clear();
+    private HashMap<Integer, JSONArray> put(JSONObject s) {
+        HashMap<Integer, JSONArray> set = sets.get(s.optInt("cid"));
+        if (set == null) { set = new HashMap<>(); sets.put(s.optInt("cid"), set); }
         JSONArray put = s.optJSONArray("put");
-        if (put != null) for (int i = 0; i < put.length(); i++) { JSONArray r = put.optJSONArray(i); store.put(r.optInt(0), r); }
+        if (put != null) for (int i = 0; i < put.length(); i++) { JSONArray r = put.optJSONArray(i); set.put(r.optInt(0), r); }
+        return set;
+    }
+
+    void data(JSONObject s) {
+        store = put(s);
+        cid = s.optInt("cid");
         JSONArray o = s.optJSONArray("order");
         if (o != null) {
             int[] next = new int[o.length()];
@@ -184,6 +195,20 @@ class NativeRows extends FrameLayout {
         gen = s.optInt("gen");
         user = false;
         adapter.notifyDataSetChanged();
+    }
+
+    // rows that follow later (the rest of the tab, or changed ones)
+    void more(JSONObject s) {
+        put(s);
+        if (s.optInt("cid") != cid) return;
+        for (int i = 0; i < list.getChildCount(); i++) refresh(list.getChildAt(i));
+    }
+
+    private void refresh(View v) {
+        int p = list.getChildAdapterPosition(v);
+        if (p < 0 || p >= order.length) return;
+        JSONArray r = store.get(order[p]);
+        if (r != ((Row) v).r) ((Row) v).bind(r);
     }
 
     void state(JSONObject s) {
@@ -396,6 +421,9 @@ class NativeRows extends FrameLayout {
             out.event(name, o);
         }
 
+        // a row kept aside by the list may have received its contents meanwhile
+        @Override public void onViewAttachedToWindow(Holder h) { refresh(h.itemView); }
+
         @Override public void onBindViewHolder(Holder h, int pos) { ((Row) h.itemView).bind(store.get(order[pos])); }
         @Override public int getItemCount() { return order.length; }
     }
@@ -411,9 +439,13 @@ class NativeRows extends FrameLayout {
     // ---------- sideways scrolling of the columns ----------
     private void move(float x) {
         lastScroll = SystemClock.uptimeMillis();
-        offX = Math.max(0, Math.min(maxX, x));
-        redraw();
+        wantX = Math.max(0, Math.min(maxX, x));
         report();
+    }
+
+    void paintX(float xCss) {
+        offX = Math.max(0, Math.min(maxX, xCss * d));
+        redraw();
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
@@ -444,10 +476,10 @@ class NativeRows extends FrameLayout {
 
     @Override public boolean onTouchEvent(MotionEvent e) {
         if (!pan) return true;
-        if (e.getActionMasked() == MotionEvent.ACTION_MOVE) { move(offX + lx - e.getX()); lx = e.getX(); }
+        if (e.getActionMasked() == MotionEvent.ACTION_MOVE) { move(wantX + lx - e.getX()); lx = e.getX(); }
         else if (e.getActionMasked() == MotionEvent.ACTION_UP) {
             vt.computeCurrentVelocity(1000);
-            fling.fling(Math.round(offX), 0, -Math.round(vt.getXVelocity()), 0, 0, Math.round(maxX), 0, 0);
+            fling.fling(Math.round(wantX), 0, -Math.round(vt.getXVelocity()), 0, 0, Math.round(maxX), 0, 0);
             postInvalidateOnAnimation();
         }
         return true;

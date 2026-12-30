@@ -9,6 +9,7 @@ const Native = {
   async setShotBlock(on) {
     try {
       if (window.GaznaNative && GaznaNative.setProtect) return GaznaNative.setProtect(on);
+      if (this.cap) { try { (this.plugin('GaznaReady') || this.cap.registerPlugin('GaznaReady')).shot({ on: !!on }).catch(() => { }); } catch (_) { /* remembered next time */ } }
       const p = this.plugin('PrivacyScreen'); if (p) return on ? p.enable() : p.disable();
     } catch (e) { console.warn('shot', e); }
   },

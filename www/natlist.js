@@ -5,7 +5,7 @@
   if (!(Native.cap && Capacitor.getPlatform() === 'android')) return;
   const P = Native.plugin('GaznaList') || Native.cap.registerPlugin('GaznaList');
   const root = document.documentElement, orig = { renderWindow, refreshList, tabAnim, toggleSel };
-  const NL = { handles: new Map(), sigs: new Map(), next: 1, list: null, cols: '', rev: null, gen: 0, style: '', frame: '', state: '', x: 0, y: 0, q: 0, shown: false, failed: false };
+  const NL = { handles: new Map(), sets: new Map(), sent: new Map(), records: null, job: null, appear: '', px: 0, next: 1, list: null, cid: 0, rev: null, gen: 0, style: '', frame: '', state: '', x: 0, y: 0, q: 0, shown: false, failed: false };
 
   const fail = e => { // any native error: fall back to the ordinary page list
     console.warn('natlist', e); if (NL.failed) return; NL.failed = true; root.classList.remove('natlist');
@@ -21,21 +21,33 @@
     for (const c of cols) out.push({ t: c.kind === 'id' ? 1 : c.key === 'inv' ? 2 : c.kind === 'number' ? 4 : c.kind === 'check' ? 5 : 3, w: colW(c), s: SL[c.kind === 'id' ? 'id' : c.key === 'inv' ? 'inv' : '-'] !== undefined });
     return out;
   }
-  function sendData(cols) {
-    const list = UI.list, colSig = cols.map(c => c.key + ':' + c.kind).join('|') + '|' + LANG;
-    if (NL.list === list && NL.cols === colSig && NL.rev === DB.rev) return;
-    const reset = NL.cols !== colSig; if (reset) NL.sigs.clear();
-    const fresh = NL.rev !== DB.rev || reset, put = [], order = new Array(list.length);
-    for (let i = 0; i < list.length; i++) {
-      const r = list[i], h = handle(r.uuid); order[i] = h;
-      if (!fresh && NL.sigs.has(h)) continue;
+  // rows are kept on the Android side per column set, so a tab already seen is not sent again
+  function colId(cols) {
+    if (NL.records !== DB.records) { NL.records = DB.records; NL.sent.clear(); NL.list = null; NL.job = null; }
+    const sig = cols.map(c => c.key + ':' + c.kind).join('|') + '|' + LANG; let id = NL.sets.get(sig);
+    if (!id) { id = NL.sets.size + 1; NL.sets.set(sig, id); }
+    if (!NL.sent.has(id)) NL.sent.set(id, new Map());
+    return id;
+  }
+  function collect(list, cols, cid, from, to, put) { // rows of list[from, to) that Android does not have yet (or that changed)
+    const sent = NL.sent.get(cid);
+    for (let i = Math.max(0, from); i < Math.min(list.length, to); i++) {
+      const r = list[i], h = handle(r.uuid), e = sent.get(h);
+      if (e && e.rev === DB.rev) continue;
       const row = [h, r.uuid, r.pin ? 1 : 0];
       for (const c of cols) row.push(c.kind === 'check' ? (r[c.key] ? 1 : 0) : c.kind === 'id' ? String(r.id) : String(cellText(c, r) ?? '').replace(/[ \t\r\n\f]+/g, ' ').replace(/^ | $/g, ''));
       const sig = JSON.stringify(row);
-      if (NL.sigs.get(h) !== sig) { NL.sigs.set(h, sig); put.push(row); }
+      if (!e || e.sig !== sig) put.push(row);
+      sent.set(h, { rev: DB.rev, sig });
     }
-    NL.list = list; NL.cols = colSig; NL.rev = DB.rev;
-    call('data', { reset, put, order, gen: ++NL.gen });
+    return put;
+  }
+  function pump() { // the rest of the tab goes over in small pieces, between the person's touches
+    const j = NL.job; if (!j || NL.failed) return;
+    if (Date.now() - (UI.lastScroll || 0) < 200) return void setTimeout(pump, 200);
+    const put = []; while (j.i < j.list.length && put.length < 300) { collect(j.list, j.cols, j.cid, j.i, j.i + 300, put); j.i += 300; }
+    if (put.length) call('rows', { cid: j.cid, put });
+    if (j.i < j.list.length) setTimeout(pump, 40); else NL.job = null;
   }
 
   // elements of the page that sit on top of the list and must keep their own touches
@@ -87,8 +99,23 @@
       maxX: Math.max(0, tw.scrollWidth - tw.clientWidth), padBottom: Math.max(0, tw.scrollHeight - hh - UI.list.length * rh),
       colors: { surface: v('--surface'), text: v('--text'), muted: v('--muted'), border: v('--border'), bar: v('--bar'), ok: v('--ok'), outline: v('--outline'), rowHl: v('--row-hl'), rowSel: v('--row-sel'), accent: v('--accent'), accentText: v('--accent-text') },
     };
-    const ss = JSON.stringify(style), restyle = ss !== NL.style; if (restyle) { NL.style = ss; call('style', style); }
-    sendData(cols);
+    const ss = JSON.stringify(style), restyle = ss !== NL.style; if (restyle) NL.style = ss;
+    const list = UI.list, cid = colId(cols), first = Math.floor(tw.scrollTop / rh);
+    const changed = NL.list !== list || NL.cid !== cid || NL.rev !== DB.rev;
+    const put = collect(list, cols, cid, first - 20, first + 50, []); // the rows on screen go first
+    const moved = !NL.shown || restyle || Math.abs(tw.scrollTop - NL.y) > 1 || Math.abs(tw.scrollLeft - NL.x) > 1;
+    if (moved || changed) { NL.y = tw.scrollTop; NL.x = tw.scrollLeft; NL.px = NL.x; }
+    if (changed || restyle || NL.appear) {
+      const msg = { appear: NL.appear }; NL.appear = '';
+      if (restyle) msg.style = style;
+      if (changed) msg.data = { cid, put, order: list.map(r => handle(r.uuid)), gen: ++NL.gen };
+      if (moved || changed) msg.scroll = { x: NL.x, y: NL.y };
+      call('apply', msg);
+      if (changed) { NL.list = list; NL.cid = cid; NL.rev = DB.rev; const idle = !NL.job; NL.job = { list, cols, cid, i: 0 }; if (idle) setTimeout(pump, 60); }
+    } else {
+      if (put.length) call('rows', { cid, put });
+      if (moved) call('scrollTo', { x: NL.x, y: NL.y });
+    }
     const st = { sel: [...UI.sel].map(handle), cur: UI.card && UI.card.uuid ? handle(UI.card.uuid) : -1, hl: UI.hlU ? handle(UI.hlU) : -1 };
     const sts = JSON.stringify(st); if (sts !== NL.state) { NL.state = sts; call('state', st); }
 
@@ -99,7 +126,6 @@
     const frame = { shown: true, active, x: b.left, y: top, w: b.width, h: Math.max(0, ah), holes: holes(), bg: v('--bg') };
     const fs = JSON.stringify(frame); if (fs !== NL.frame) { NL.frame = fs; call('frame', frame); }
 
-    if (!NL.shown || restyle || Math.abs(tw.scrollTop - NL.y) > 1 || Math.abs(tw.scrollLeft - NL.x) > 1) { NL.y = tw.scrollTop; NL.x = tw.scrollLeft; call('scrollTo', { x: NL.x, y: NL.y }); }
     NL.shown = true;
   }
   const later = () => { if (!NL.q) NL.q = requestAnimationFrame(sync); };
@@ -115,7 +141,7 @@
     const rows = $('#rows'); if (rows && !NL.failed && UI.route === 'books' && !computeList().length) rows.style.height = rows.style.width = '';
     orig.refreshList.apply(this, arguments);
     const r2 = $('#rows');
-    if (!NL.failed && r2 && r2.classList.contains('listin') && animLevel() > 1) { sync(); if (NL.shown) call('appear', { wave: animLevel() >= 3 }); }
+    if (!NL.failed && r2 && r2.classList.contains('listin') && animLevel() > 1) { NL.appear = animLevel() >= 3 ? 'wave' : 'fade'; sync(); }
     later();
   };
   // selection: only the tapped row and the selection bar change (the page version looks for the row element, which does not exist here)
@@ -138,6 +164,7 @@
     const tw = $('#tw'); if (!tw || p.gen !== NL.gen) return;
     UI.lastScroll = Date.now();
     tw.scrollTop = p.y; tw.scrollLeft = p.x; NL.y = tw.scrollTop; NL.x = tw.scrollLeft;
+    if (Math.abs(p.x - NL.px) > .1) { NL.px = p.x; call('paintX', { x: p.x }); } // rows move sideways in the same frame as the header
   });
   const fake = (u, cb) => { const tr = { dataset: { u } }; return { closest: s => s === '.tr' ? tr : (s === '[data-cb]' && cb ? tr : null) }; };
   P.addListener('down', () => { const a = document.activeElement; if (a && a.tagName === 'INPUT') a.blur(); });

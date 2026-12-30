@@ -235,6 +235,9 @@ public class MainActivity extends BridgeActivity {
                 public boolean shouldKeepOnScreen() { return !gaznaReady && SystemClock.uptimeMillis() - t0 < 7000; }
             });
         } catch (Throwable e) { /* the app starts without the held splash */ }
+        // screenshot protection follows the saved setting from the very start: without this the window is protected until the page
+        // has loaded even when the setting is off (a black second in screen recordings between the two splash screens)
+        if (getSharedPreferences("gazna", MODE_PRIVATE).getBoolean("shot", true)) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         registerPlugin(GaznaBarsPlugin.class);
         registerPlugin(GaznaFilesPlugin.class);
         registerPlugin(GaznaReadyPlugin.class);
@@ -260,6 +263,12 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "GaznaReady")
 public class GaznaReadyPlugin extends Plugin {
+    @PluginMethod
+    public void shot(PluginCall call) {
+        getContext().getSharedPreferences("gazna", android.content.Context.MODE_PRIVATE).edit().putBoolean("shot", call.getBoolean("on", true)).apply();
+        call.resolve();
+    }
+
     @PluginMethod
     public void done(PluginCall call) {
         MainActivity.gaznaReady = true;

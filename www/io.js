@@ -241,28 +241,31 @@ function guessKind(values) {
 
 const ALIASES = [
   ['id', /^(id|#|№|n°|п\/п|№ ?п\/п)$/],
-  ['inv', /(инв|inv|inwent|envanter|inventar)/],
-  ['restored', /(реставр|rejele|restor)/],
+  ['inv', /(инв|inv|inw|envanter)/], // "inw": Turkmen «Inw. №»
+  ['restored', /(реставр|rejele|restor|abatla|dikeldil)/],
   ['scanned', null], // handled specially below
   ['title', /(назван|наименован|заглав|^ady|\bady\b|title|^name$|book name|kitap ad|имя книги)/],
   ['author', /(автор|awtor|author|yazar|muallif|составител)/],
   ['lang', /(язык|^dili?$|language|^lang)/],
   // "век"/"год" only as whole words (not "человек", "пригодность"); the date of the WORK, not of acquisition / registration
-  ['date', /(дата|(^|[^а-яё])век|(^|[^а-яё])год|^sene|asyr|centur|^date|year|tarih|yuzyil)/, /(поступ|приобрет|получ|регистр|учет|учёт|внесен|рожд|смерт|acqui|receiv|regist|added|birth|death|kabul|alnan|hasaba|girizil)/],
+  ['date', /(дата|(^|[^а-яё])век|(^|[^а-яё])год|^sene|asyr|centur|^date|year|tarih|yuzyil|^yyly|edilen yyly|yazylan yyly)/, /(поступ|приобрет|получ|регистр|учет|учёт|внесен|рожд|смерт|acqui|receiv|regist|added|birth|death|kabul|alnan|hasaba|girizil)/],
   ['type', /^(вид|тип|gornus|type|kind)/],
   // "страниц" (pages), not "стран" which is also "страна" (country)
-  ['pages', /(страниц|^стр$|лист|sahyp|warak|page|leaf|leaves|^pp?$)/],
-  ['loc', /(хранен|мест|\byer|saklan|locat|storage|shelf|полка|шкаф)/],
+  ['pages', /(страниц|^стр$|(кол-во|колво|число) стр|folio|лист|sahyp|warak|page|leaf|leaves|^pp?$)/],
+  ['loc', /(хранен|мест|\byer|saklan|locat|storage|shelf|полка|шкаф)/, /(издан|переписк|написан|печат|создан|рожд|cap edil|chap edil|gocur|yazylan|publi|copy|origin|birth)/],
+  ['note', /^(примечани|прим$|bellik|notes?$)/],
+  ['comment', /^(комментари|teswir|comments?$)/],
 ];
 function matchHeader(h) {
-  const n = norm(h).replace(/[.:;,()]/g, '').trim();
+  const plain = s => norm(s).replace(/[.:;,()]/g, '').replace(/\s+/g, ' ').trim();
+  const n = plain(h);
   if (!n) return null;
-  // exact match against current column names in all languages
-  for (const c of liveCols()) {
+  // exact match against current column names in all languages; built-in columns win over the user's own ones of the same name
+  for (const c of [...liveCols()].sort((a, b) => (builtinOf(a.key) ? 0 : 1) - (builtinOf(b.key) ? 0 : 1))) {
     const names = new Set();
-    if (c.names) for (const l of LANGS_ALL) if (c.names[l]) names.add(norm(c.names[l]));
+    if (c.names) for (const l of LANGS_ALL) if (c.names[l]) names.add(plain(c.names[l]));
     const b = builtinOf(c.key);
-    if (b) for (const l of LANGS_ALL) { names.add(norm(I18N[l][b.i18n])); if (b.card) names.add(norm(I18N[l][b.card])); }
+    if (b) for (const l of LANGS_ALL) { names.add(plain(I18N[l][b.i18n])); if (b.card) names.add(plain(I18N[l][b.card])); }
     names.delete('');
     if (names.has(n)) return c.key;
   }
@@ -278,17 +281,31 @@ function parseWorkbook(buf) {
   const get = n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: '', blankrows: false }).filter(r => r.some(c => cellStr(c) !== ''));
   const named = wb.SheetNames.filter(n => sheetType(n));
   if (wb.SheetNames.length < 2 || !named.length) return get(wb.SheetNames[0]);
-  // several sheets named after the kinds: one table, the sheet name goes into a "Kind" column; columns are matched by header
-  const head = []; const parts = [];
+  // several sheets named after the kinds: one table. Columns of the same meaning («Инв. №» on one sheet, «Inw. №» on another) become one
+  const head = [], keys = []; const parts = [];
   for (const n of wb.SheetNames) {
     const rows = get(n); if (rows.length < 2) continue;
-    const h = rows[0].map(cellStr); h.forEach(x => { if (x && !head.includes(x)) head.push(x); });
-    parts.push({ h, rows: rows.slice(1), ty: sheetType(n) });
+    const taken = new Set(), at = [];
+    rows[0].map(cellStr).forEach((x, i) => {
+      if (!x) return;
+      let k = matchHeader(x) || 'h:' + norm(x); if (taken.has(k)) k = 'h:' + norm(x) + '#' + i;
+      taken.add(k);
+      let slot = keys.indexOf(k); if (slot < 0) { slot = keys.push(k) - 1; head.push(x); }
+      at[slot] = i;
+    });
+    parts.push({ at, rows: rows.slice(1), ty: sheetType(n) });
   }
-  const out = [[...head, t('col_type')]];
-  for (const p of parts) for (const r of p.rows) out.push([...head.map(x => { const i = p.h.indexOf(x); return i < 0 ? '' : r[i]; }), p.ty ? t('type_' + p.ty) : '']);
-  return out;
+  const table = []; for (const p of parts) for (const r of p.rows) table.push({ ty: p.ty, r: head.map((_, s) => p.at[s] === undefined ? '' : r[p.at[s]]) });
+  // the file has its own kind column with real kinds in it: keep it, the sheet name only fills the gaps; otherwise the sheet name is the kind
+  const own = keys.indexOf('type');
+  if (own >= 0 && looksLikeKinds(table.map(x => x.r[own]))) {
+    return [head, ...table.map(x => { if (!toType(cellStr(x.r[own])) && x.ty) x.r[own] = t('type_' + x.ty); return x.r; })];
+  }
+  if (own >= 0) head[own] += ' (Excel)';
+  return [[...head, t('col_type')], ...table.map(x => [...x.r, x.ty ? t('type_' + x.ty) : ''])];
 }
+// at least half of the filled cells name a record kind (a column «Вид» with something else in it is the user's own column)
+function looksLikeKinds(values) { const v = values.map(cellStr).filter(Boolean); return !v.length || v.filter(x => toType(x)).length * 2 >= v.length; }
 const TYPE_MS = /(рукопис|golyazma|manuscript|ркп|manuskript|handschrift)/;
 function toType(s) { const n = norm(s); if (!n) return ''; if (TYPE_MS.test(n)) return 'manuscript'; if (/(литограф|lithograph|dasbasma|das basma|печат|^cap|printed|tipograf)/.test(n)) return 'printed'; if (/(книг|kitap|book|livre|buch)/.test(n)) return 'book'; if (/(фольклор|folklor|halk dored)/.test(n)) return 'folklore'; if (/(фотокоп|photocop|surat nusga|surat)/.test(n)) return 'photocopy'; if (/(издани|нешир|nesir|publication|izdan)/.test(n)) return 'publication'; return null; }
 
@@ -300,8 +317,9 @@ function buildImportPlan(rows, fileName) {
   head.forEach((h, idx) => {
     const values = body.map(r => r[idx]);
     if (!h && values.every(v => cellStr(v) === '')) return;
-    const name = h || ('?' + (idx + 1));
+    let name = h || ('?' + (idx + 1));
     let target = matchHeader(h);
+    if (target === 'type' && !looksLikeKinds(values)) { target = null; name += ' (Excel)'; }
     if (target === 'id') { cols.push({ idx, name, target: 'ignore', reason: 'id' }); return; }
     if (target && used.has(target)) target = null;
     if (target) { used.add(target); cols.push({ idx, name, target, kind: colDef(target).kind }); return; }
