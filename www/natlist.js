@@ -42,13 +42,19 @@
     }
     return put;
   }
-  function pump() { // the rest of the tab goes over in small pieces, between the person's touches
-    const j = NL.job; if (!j || NL.failed) return;
-    if (Date.now() - (UI.lastScroll || 0) < 200) return void setTimeout(pump, 200);
-    const put = []; while (j.i < j.list.length && put.length < 300) { collect(j.list, j.cols, j.cid, j.i, j.i + 300, put); j.i += 300; }
+  function pump() { // the rest of the tab goes over in one piece, right after the rows on screen
+    const j = NL.job; NL.job = null; if (!j || NL.failed) return;
+    const put = collect(j.list, j.cols, j.cid, 0, j.list.length, []);
     if (put.length) call('rows', { cid: j.cid, put });
-    if (j.i < j.list.length) setTimeout(pump, 40); else NL.job = null;
   }
+  // rows around a place of the list, sent ahead of everything else
+  function near(from, to, again) {
+    const list = NL.list, sent = NL.sent.get(NL.cid); if (NL.failed || !list || !sent) return;
+    if (again) for (let i = Math.max(0, from - 20); i < Math.min(list.length, to + 50); i++) sent.delete(handle(list[i].uuid));
+    const put = collect(list, NL.cl, NL.cid, from - 20, to + 50, []);
+    if (put.length) call('rows', { cid: NL.cid, put });
+  }
+  const rowsAt = y => { const i = Math.floor(y / (UI.vr.rh || rowHeightPx())); near(i, i); };
 
   // elements of the page that sit on top of the list and must keep their own touches
   function holes() {
@@ -111,7 +117,7 @@
       if (changed) msg.data = { cid, put, order: list.map(r => handle(r.uuid)), gen: ++NL.gen };
       if (moved || changed) msg.scroll = { x: NL.x, y: NL.y };
       call('apply', msg);
-      if (changed) { NL.list = list; NL.cid = cid; NL.rev = DB.rev; const idle = !NL.job; NL.job = { list, cols, cid, i: 0 }; if (idle) setTimeout(pump, 60); }
+      if (changed) { NL.list = list; NL.cid = cid; NL.cl = cols; NL.rev = DB.rev; const idle = !NL.job; NL.job = { list, cols, cid }; if (idle) setTimeout(pump, 60); }
     } else {
       if (put.length) call('rows', { cid, put });
       if (moved) call('scrollTo', { x: NL.x, y: NL.y });
@@ -156,7 +162,7 @@
   // the page scrolls (slider, jump button, header swipe, restored place) -> move the native list
   document.addEventListener('scroll', e => {
     const tw = e.target; if (NL.failed || !NL.shown || !tw || tw.id !== 'tw') return;
-    if (Math.abs(tw.scrollTop - NL.y) > 1 || Math.abs(tw.scrollLeft - NL.x) > 1) { NL.y = tw.scrollTop; NL.x = tw.scrollLeft; call('scrollTo', { x: NL.x, y: NL.y }); }
+    if (Math.abs(tw.scrollTop - NL.y) > 1 || Math.abs(tw.scrollLeft - NL.x) > 1) { NL.y = tw.scrollTop; NL.x = tw.scrollLeft; rowsAt(NL.y); call('scrollTo', { x: NL.x, y: NL.y }); }
   }, { capture: true, passive: true });
 
   // the native list scrolls under the finger -> keep the page (header, + button, slider, jump button) in step
@@ -166,6 +172,8 @@
     tw.scrollTop = p.y; tw.scrollLeft = p.x; NL.y = tw.scrollTop; NL.x = tw.scrollLeft;
     if (Math.abs(p.x - NL.px) > .1) { NL.px = p.x; call('paintX', { x: p.x }); } // rows move sideways in the same frame as the header
   });
+  // Android shows a row it has no contents for: send it (again), whatever the reason
+  P.addListener('need', p => { if (p.gen === NL.gen) near(p.from, p.to, true); });
   const fake = (u, cb) => { const tr = { dataset: { u } }; return { closest: s => s === '.tr' ? tr : (s === '[data-cb]' && cb ? tr : null) }; };
   P.addListener('down', () => { const a = document.activeElement; if (a && a.tagName === 'INPUT') a.blur(); });
   P.addListener('tap', p => { onRowClick({ target: fake(p.uuid, p.cb) }); later(); });

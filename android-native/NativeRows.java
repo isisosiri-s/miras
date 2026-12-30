@@ -99,7 +99,7 @@ class NativeRows extends FrameLayout {
         list.setClipToPadding(false);
         list.setAdapter(adapter);
         list.addOnScrollListener(new RecyclerView.OnScrollListener() {
-            @Override public void onScrolled(RecyclerView r, int dx, int dy) { if (user) { lastScroll = SystemClock.uptimeMillis(); report(); } }
+            @Override public void onScrolled(RecyclerView r, int dx, int dy) { if (user) { lastScroll = SystemClock.uptimeMillis(); report(); checkSoon(60); } }
             @Override public void onScrollStateChanged(RecyclerView r, int state) {
                 if (state == RecyclerView.SCROLL_STATE_DRAGGING) { user = true; removeCallbacks(longPress); }
                 else if (state == RecyclerView.SCROLL_STATE_IDLE && user) { report(); user = false; }
@@ -131,6 +131,7 @@ class NativeRows extends FrameLayout {
         lm.scrollToPositionWithOffset(y / rowPx, -(y % rowPx));
         offX = wantX = Math.max(0, Math.min(maxX, xCss * d));
         redraw();
+        checkSoon(60);
     }
 
     void style(JSONObject s) {
@@ -175,6 +176,34 @@ class NativeRows extends FrameLayout {
         lm.scrollToPositionWithOffset(y / rowPx, -(y % rowPx));
     }
 
+    // a row on screen without contents is asked for, again and again until it is there
+    private boolean checking;
+    private final Runnable check = new Runnable() {
+        public void run() {
+            checking = false;
+            int a = lm.findFirstVisibleItemPosition(), b = lm.findLastVisibleItemPosition(), from = -1, to = -1;
+            for (int p = a; a >= 0 && p <= b && p < order.length; p++) {
+                if (store.get(order[p]) != null) continue;
+                if (from < 0) from = p;
+                to = p;
+            }
+            if (from >= 0) {
+                JSObject o = new JSObject();
+                o.put("from", from); o.put("to", to); o.put("gen", gen);
+                out.event("need", o);
+                checkSoon(400);
+            } else {
+                for (int i = 0; i < list.getChildCount(); i++) refresh(list.getChildAt(i));
+            }
+        }
+    };
+
+    private void checkSoon(long ms) {
+        if (checking) return;
+        checking = true;
+        postDelayed(check, ms);
+    }
+
     private HashMap<Integer, JSONArray> put(JSONObject s) {
         HashMap<Integer, JSONArray> set = sets.get(s.optInt("cid"));
         if (set == null) { set = new HashMap<>(); sets.put(s.optInt("cid"), set); }
@@ -195,6 +224,7 @@ class NativeRows extends FrameLayout {
         gen = s.optInt("gen");
         user = false;
         adapter.notifyDataSetChanged();
+        checkSoon(60);
     }
 
     // rows that follow later (the rest of the tab, or changed ones)
