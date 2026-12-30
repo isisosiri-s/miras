@@ -6,7 +6,7 @@
   if (!(Native.cap && Capacitor.getPlatform() === 'android')) return;
   const P = Native.plugin('GaznaList') || Native.cap.registerPlugin('GaznaList');
   const root = document.documentElement, orig = { renderWindow, refreshList, tabAnim, toggleSel };
-  const NL = { handles: new Map(), sets: new Map(), sent: new Map(), records: null, job: null, appear: '', next: 1, list: null, cid: 0, rev: null, gen: 0, style: '', head: '', frame: '', state: '', x: 0, y: 0, q: 0, shown: false, drawn: false, failed: false };
+  const NL = { handles: new Map(), sets: new Map(), sent: new Map(), records: null, job: null, appear: '', next: 1, list: null, cid: 0, rev: null, gen: 0, style: '', head: '', frame: '', state: '', sel: false, top: 0, lockMs: null, hold: 0, left: 0, pt: 0, x: 0, y: 0, q: 0, shown: false, drawn: false, failed: false };
   // the splash stays until the first rows are really on screen (app.js asks)
   window.natPending = () => !NL.failed && !NL.drawn && DB.unlocked && UI.route === 'books' && !(UI._lastKey !== undefined && UI.list && !UI.list.length);
 
@@ -45,10 +45,12 @@
     }
     return put;
   }
-  function pump() { // the rest of the tab goes over in one piece, right after the rows on screen
-    const j = NL.job; NL.job = null; if (!j || NL.failed) return;
-    const put = collect(j.list, j.cols, j.cid, 0, j.list.length, []);
+  function pump() { // the rest of the tab goes over in small portions, so no frame has to wait for thousands of rows
+    const j = NL.job; if (!j || NL.failed) return;
+    const put = collect(j.list, j.cols, j.cid, j.i, j.i + 300, []);
     if (put.length) call('rows', { cid: j.cid, put });
+    j.i += 300;
+    if (j.i < j.list.length) NL.pt = setTimeout(pump, 32); else NL.job = null;
   }
   // rows around a place of the list, sent ahead of everything else
   function near(from, to, again) {
@@ -100,16 +102,24 @@
 
   function sync() {
     NL.q = 0; if (NL.failed) return;
+    // how long the app may stay in the background before the PIN is asked (Android keeps or drops the picture of the screen by it)
+    const lockMs = DB.unlocked && Auth.hasPin() && H.autolock >= 0 ? H.autolock * 1000 : -1;
+    if (lockMs !== NL.lockMs) { NL.lockMs = lockMs; call('guard', { lockMs }); }
+    if (NL.hold && (document.querySelector('.lockscr') || !DB.unlocked || Date.now() > NL.hold)) NL.hold = 0;
     const tw = $('#tw'), rows = $('#rows'), th = $('#th');
-    const on = !!(DB.unlocked && UI.route === 'books' && tw && rows && th && UI.list && UI.list.length && !document.querySelector('.lockscr'));
+    const on = !!(!NL.hold && DB.unlocked && UI.route === 'books' && tw && rows && th && UI.list && UI.list.length && !document.querySelector('.lockscr'));
     if (!on) {
       if (rows && UI.route === 'books' && (!UI.list || !UI.list.length)) rows.style.height = rows.style.width = '';
       if (NL.shown) { NL.shown = false; NL.frame = ''; root.classList.remove('natlist'); call('frame', { shown: false }); }
       return;
     }
     if (!root.classList.contains('natlist')) root.classList.add('natlist'); // only on a change: every class write wakes the observer
+    // selection mode changes the height of the top: the rows stay where they are on the screen
+    const b = tw.getBoundingClientRect(), selChange = NL.shown && !!UI.selMode !== NL.sel, sync1 = selChange || undefined;
+    if (selChange && tw.scrollTop > 0) tw.scrollTop += b.top - NL.top;
+    NL.sel = !!UI.selMode; NL.top = b.top;
     const cols = tableCols(), rh = UI.vr.rh || rowHeightPx(), cs = getComputedStyle(root), v = n => cs.getPropertyValue(n).trim();
-    const b = tw.getBoundingClientRect(), hh = th.offsetHeight, total = layout(cols).total + sideInset();
+    const hh = th.offsetHeight, total = layout(cols).total + sideInset();
     const h = (UI.list.length * rh) + 'px', w = total + 'px';
     if (rows.style.height) rows.style.height = '';
     if (rows.style.width !== w) rows.style.width = w;
@@ -130,26 +140,26 @@
     if (moved || changed) { NL.y = tw.scrollTop; NL.x = tw.scrollLeft; }
     const head = headSpec(style.font), hs = JSON.stringify(head), rehead = hs !== NL.head; if (rehead) NL.head = hs;
     if (changed || restyle || rehead || NL.appear) {
-      const msg = { appear: NL.appear }; NL.appear = '';
+      const msg = { appear: NL.appear, sync: sync1 }; NL.appear = '';
       if (rehead) msg.head = head;
       if (restyle) msg.style = style;
       if (changed) msg.data = { cid, put, order: list.map(r => handle(r.uuid)), gen: ++NL.gen };
       if (moved || changed) msg.scroll = { x: NL.x, y: NL.y };
       const sent = call('apply', msg); if (changed) sent.then(() => { NL.drawn = true; });
-      if (changed) { NL.list = list; NL.cid = cid; NL.cl = cols; NL.rev = DB.rev; const idle = !NL.job; NL.job = { list, cols, cid }; if (idle) setTimeout(pump, 320); } // after the tab animation, not in the middle of it
+      if (changed) { NL.list = list; NL.cid = cid; NL.cl = cols; NL.rev = DB.rev; NL.job = { list, cols, cid, i: 0 }; clearTimeout(NL.pt); NL.pt = setTimeout(pump, 480); } // after the tab animation, not in the middle of it
     } else {
       if (put.length) call('rows', { cid, put });
       if (moved) call('scrollTo', { x: NL.x, y: NL.y });
     }
     const st = { sel: [...UI.sel].map(handle), cur: UI.card && UI.card.uuid ? handle(UI.card.uuid) : -1, hl: UI.hlU ? handle(UI.hlU) : -1 };
-    const sts = JSON.stringify(st); if (sts !== NL.state) { NL.state = sts; call('state', st); }
+    const sts = JSON.stringify(st); if (sts !== NL.state) { NL.state = sts; call('state', { ...st, sync: sync1 }); }
 
     // touches go to the native list only when nothing of the page (drawer, dialog, card ...) covers it
     const top = b.top + hh, ah = b.bottom - top;
     const hit = (fx, fy) => { const e = document.elementFromPoint(b.left + b.width * fx, top + ah * fy); return !!e && tw.contains(e); };
     const active = ah > 0 && [[.04, .03], [.5, .03], [.04, .5], [.5, .5], [.04, .9]].every(p => hit(p[0], p[1]));
-    const frame = { shown: true, active, x: b.left, y: b.top, w: b.width, h: Math.max(0, b.height), head: hh, rail: railSpec(b), holes: holes(), bg: v('--bg'), surface: v('--surface'), snap: !Auth.hasPin() };   // no picture of a locked archive is kept
-    const fs = JSON.stringify(frame); if (fs !== NL.frame) { NL.frame = fs; call('frame', frame); }
+    const frame = { shown: true, active, x: b.left, y: b.top, w: b.width, h: Math.max(0, b.height), head: hh, rail: railSpec(b), holes: holes(), bg: v('--bg'), surface: v('--surface') };
+    const fs = JSON.stringify(frame); if (fs !== NL.frame) { NL.frame = fs; call('frame', { ...frame, sync: sync1 }); }
 
     NL.shown = true;
   }
@@ -157,13 +167,62 @@
 
   // the smoothness check (Settings): the app goes through its screens by itself and counts late frames; no record is changed
   const PERF = {
-    ru: ['Проверка плавности', 'Программа сама открывает и закрывает все свои экраны', 'Идёт проверка, не трогайте экран', 'Отправить', 'Закрыть', 'Прокрутка вниз', 'Прокрутка вбок', 'Вкладка', 'Карточка', 'Закреплённая карточка', 'Боковое меню', 'кадров', 'с опозданием', 'самый долгий', 'за', 'Не получилось проверить', 'открытие', 'закрытие', 'пропущено (нет записей)', 'Раздел', 'пропущено (нет закреплённых)'],
-    tk: ['Ýumşaklyk barlagy', 'Programma ähli ekranlaryny özi açyp ýapýar', 'Barlanýar, ekrana degmäň', 'Ibermek', 'Ýapmak', 'Aşak aýlamak', 'Gapdala aýlamak', 'Bölüm goýmasy', 'Kartoçka', 'Berkidilen kartoçka', 'Gapdal menýu', 'kadr', 'gijä galan', 'iň uzyny', 'wagty', 'Barlap bolmady', 'açylyşy', 'ýapylyşy', 'geçildi (ýazgy ýok)', 'Bölüm', 'geçildi (berkidilen ýok)'],
-    en: ['Smoothness check', 'The app opens and closes all of its screens by itself', 'Checking, do not touch the screen', 'Send', 'Close', 'Scrolling down', 'Scrolling sideways', 'Tab', 'Card', 'Pinned card', 'Side menu', 'frames', 'late', 'longest', 'in', 'The check failed', 'opening', 'closing', 'skipped (no records)', 'Screen', 'skipped (nothing pinned)'],
+    ru: ['Проверка плавности', 'Программа сама открывает и закрывает все свои экраны', 'Идёт проверка, не трогайте экран', 'Отправить', 'Закрыть', 'Прокрутка вниз', 'Прокрутка вбок', 'Вкладка', 'Карточка', 'Закреплённая карточка', 'Боковое меню', 'кадров', 'с опозданием', 'самый долгий', 'за', 'Не получилось проверить', 'открытие', 'закрытие', 'пропущено (нет записей)', 'Раздел', 'пропущено (нет закреплённых)', 'Поиск', 'Фильтр', 'Сортировка по колонке', 'Фильтр по колонке', 'Меню колонки', 'Режим выделения', 'Ползунок', 'Кнопка вверх/вниз', 'Новая запись (без сохранения)', 'Стрелки в карточке', 'Изменить вид', 'Прокрутка раздела', 'Окно новой папки', 'Окно экспорта', 'Смена темы'],
+    tk: ['Ýumşaklyk barlagy', 'Programma ähli ekranlaryny özi açyp ýapýar', 'Barlanýar, ekrana degmäň', 'Ibermek', 'Ýapmak', 'Aşak aýlamak', 'Gapdala aýlamak', 'Bölüm goýmasy', 'Kartoçka', 'Berkidilen kartoçka', 'Gapdal menýu', 'kadr', 'gijä galan', 'iň uzyny', 'wagty', 'Barlap bolmady', 'açylyşy', 'ýapylyşy', 'geçildi (ýazgy ýok)', 'Bölüm', 'geçildi (berkidilen ýok)', 'Gözleg', 'Süzgüç', 'Sütün boýunça tertip', 'Sütün süzgüji', 'Sütün menýusy', 'Saýlama tertibi', 'Ýörite slaýder', 'Ýokary/aşak düwmesi', 'Täze ýazgy (saklanmaýar)', 'Kartoçkadaky oklar', 'Görnüşini üýtget', 'Bölümi aýlamak', 'Täze bukja penjiresi', 'Eksport penjiresi', 'Temany çalyşmak'],
+    en: ['Smoothness check', 'The app opens and closes all of its screens by itself', 'Checking, do not touch the screen', 'Send', 'Close', 'Scrolling down', 'Scrolling sideways', 'Tab', 'Card', 'Pinned card', 'Side menu', 'frames', 'late', 'longest', 'in', 'The check failed', 'opening', 'closing', 'skipped (no records)', 'Screen', 'skipped (nothing pinned)', 'Search', 'Filter', 'Sort by column', 'Column filter', 'Column menu', 'Selection mode', 'Slider', 'Up/down button', 'New record (not saved)', 'Card arrows', 'Change kind', 'Scrolling a screen', 'New folder window', 'Export window', 'Theme switch'],
   };
   const P9 = i => (PERF[LANG] || PERF.en)[i];
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const drawn = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+  // open a window of the page and close it again without choosing anything
+  async function windowPart(part, label, open) {
+    const n = UI.layers.length;
+    await part(`${P9(label)}, ${P9(16)}`, async () => { open(); await wait(0); });
+    if (UI.layers.length > n) await part(`${P9(label)}, ${P9(17)}`, () => history.back());
+  }
+  async function glide(el, ms) { // scroll an element to its end and back, frame by frame
+    const max = el.scrollHeight - el.clientHeight, t0 = performance.now();
+    await new Promise(res => { const step = now => { const k = Math.min(1, (now - t0) / ms); el.scrollTop = max * (k < .5 ? k * 2 : (1 - k) * 2); if (k < 1 && el.isConnected) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
+  }
+  async function rollPart(part) {
+    const el = [...document.querySelectorAll('#main, #main *')].find(e => e.scrollHeight - e.clientHeight > 60 && /auto|scroll/.test(getComputedStyle(e).overflowY));
+    if (el) await part(P9(32), () => glide(el, 1800), 250, false);
+  }
+  // everything that can be done with the records list; the view is put back as it was, nothing is saved
+  async function listParts(part, plain) {
+    if (!plain) return;
+    const was = { q: UI.q, filter: UI.filter, colf: UI.colf, sort: UI.sort };
+    const top = () => { const w = $('#tw'); if (w) w.scrollTop = 0; };
+    const find = v => () => { const q = $('#q'); q.value = v; q.dispatchEvent(new Event('input')); return wait(160); };
+    const word = String(plain.title || plain.inv || '').slice(0, 3);
+    if ($('#q') && word) { await part(P9(21), find(word)); await part(P9(21), find(was.q)); }
+    for (const f of ['scanned', 'not', 'all']) { const b = $(`.ftile[data-f="${f}"]`); if (b) await part(`${P9(22)} «${b.querySelector('.tl').textContent}»`, () => { $(`.ftile[data-f="${f}"]`).click(); }); }
+    if ($('#tbRec')) { await part(`${P9(22)} «${t('f_recent')}»`, () => $('#tbRec').click()); await part(`${P9(22)} «${t('f_recent')}»`, () => $('#tbRec').click()); }
+    UI.filter = was.filter; renderChips(); refreshList(); await wait(500);
+    const col = tableCols().find(c => c.kind !== 'id' && c.kind !== 'check');
+    if (col) {
+      await part(P9(23), () => { UI.sort = { key: col.key, dir: 1 }; refreshList(); top(); });
+      await part(P9(23), () => { UI.sort = was.sort; refreshList(); top(); });
+      await part(P9(24), () => { UI.colf = { [col.key]: [cellVal(col, plain)] }; renderChips(); refreshList(); });
+      await part(P9(24), () => { UI.colf = was.colf; renderChips(); refreshList(); });
+      await windowPart(part, 25, () => { colMenu(col.key); });
+    }
+    await part(`${P9(26)}, ${P9(16)}`, () => enterSelMode(plain.uuid));
+    await part(`${P9(26)}, ${P9(17)}`, () => clearSel());
+    const tw = $('#tw');
+    if (tw && tw.scrollHeight - tw.clientHeight > tw.clientHeight * 2) {
+      await part(P9(27), () => glide(tw, 2500), 250, false);
+      tw.scrollTop = tw.scrollHeight / 2; await wait(500);
+      const jb = $('#jmpbtn'); if (jb) { jb.dataset.dir = 'up'; await part(P9(28), () => jb.click()); }
+    }
+    await windowPart(part, 29, () => { addRecord(); });   // closing it: nothing was typed, nothing is saved
+    if (UI.card) await closeCard(true);
+    await openCard(plain.uuid); await wait(700);
+    if (UI.card && cardNeighbour(1)) { await part(P9(30), () => cardNav(1)); await part(P9(30), () => cardNav(-1)); }
+    if (UI.card && $('#f_type') && enabledTypes().length > 1) await windowPart(part, 31, () => { $('#f_type').click(); });
+    if (UI.card) await closeCard(true);
+    await wait(500);
+  }
   window.perfRow = () => NL.failed ? null : [P9(0), P9(1)];
   window.perfCheck = async function () {
     if (NL.busy) return; NL.busy = true;
@@ -192,13 +251,21 @@
       const pinned = list.find(r => r.pin) || DB.records.find(r => isLive(r) && r.pin && tabs.includes(tyOf(r)));
       if (pinned) await card(9, pinned); else lines.push(`${P9(9)}: ${P9(20)}`);
       if (UI.tab !== tab) { switchTab(tab, { top: false }); await wait(700); }
+      await listParts(part, plain);
       await part(`${P9(10)}, ${P9(16)}`, () => openMenu());
       await part(`${P9(10)}, ${P9(17)}`, () => { const s = $('.dscrim'); if (s) s.click(); });
-      if (H.repOn !== false) await screen(t('nav_reports'), 'reports');
-      await screen(t('nav_stats'), 'stats');
+      if (H.repOn !== false) {
+        await screen(t('nav_reports'), 'reports'); await rollPart(part);
+        if ($('#rpFab')) await windowPart(part, 33, () => $('#rpFab').click());
+      }
+      await screen(t('nav_stats'), 'stats'); await rollPart(part);
       await screen(t('nav_import'), 'ie');
-      await screen(t('nav_trash'), 'trash');
-      await screen(t('nav_settings'), 'settings');
+      if ($('#iXlsx')) await windowPart(part, 34, () => $('#iXlsx').click());
+      await screen(t('nav_trash'), 'trash'); await rollPart(part);
+      await screen(t('nav_settings'), 'settings'); await rollPart(part);
+      { const root = document.documentElement, th = root.dataset.theme;
+        await part(P9(35), () => { root.dataset.theme = th === 'dark' ? 'light' : 'dark'; });
+        await part(P9(35), () => { root.dataset.theme = th; }); }
       await screen(t('set_columns'), 'columns', 'settings');
       goRoute('settings'); await wait(700);
       await screen(t('set_backup'), 'backup', 'settings');
@@ -215,7 +282,7 @@
     const rows = $('#rows'); if (!rows || !UI.list || !UI.list.length) return;
     UI.vr.pre = null;
     rows.style.paddingTop = (UI.list.length * UI.vr.rh) + 'px';
-    if (force === true && NL.list === UI.list) sync(); else later();
+    if (force === true && NL.list === UI.list && !!UI.selMode === NL.sel) sync(); else later(); // a selection change waits until the whole top is rebuilt
   };
   refreshList = function () { // eslint-disable-line no-global-assign
     const rows = $('#rows'); if (rows && !NL.failed && UI.route === 'books' && !computeList().length) rows.style.height = rows.style.width = '';
@@ -263,6 +330,12 @@
     }
   }).observe(root, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'style', 'data-theme', 'data-font'] });
   for (const ev of ['resize', 'orientationchange', 'transitionend', 'animationend']) window.addEventListener(ev, later, true);
-  document.addEventListener('visibilitychange', later);
+  // back from the background: if the PIN is about to be asked, the list stays hidden until the lock screen is there; otherwise it is placed again
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { NL.left = Date.now(); return; }
+    if (DB.unlocked && Auth.hasPin() && H.autolock > 0 && NL.left && Date.now() - NL.left >= H.autolock * 1000) NL.hold = Date.now() + 8000;
+    NL.frame = ''; later();
+  });
+  window.natPicture = () => !NL.failed && NL.shown;   // the bars keep the page's colours while a picture of the screen covers the return
   later();
 })();

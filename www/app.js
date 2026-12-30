@@ -62,10 +62,12 @@ function onVisibility() {
       else { flushSave(); try { backupOnLeave(); } catch (e) { /* optional */ } } // with 'lock at once' there is no key left to make a copy
     }
   } else {
-    cover.classList.remove('on');
+    // the PIN is about to be asked: the cover stays until the lock screen is built, so the old screen is not drawn for a moment
+    const due = DB.unlocked && H.autolock > 0 && _hiddenAt && Date.now() - _hiddenAt >= H.autolock * 1000;
+    if (!due) cover.classList.remove('on');
     if (DB.unlocked) setTimeout(() => { try { autoBackupMaybe(); } catch (e) { /* optional */ } }, 4000);
     if (UI.ext) setTimeout(() => { UI.ext = 0; }, 3000); // back from the picker: it may have been cancelled without any event
-    if (DB.unlocked && H.autolock > 0 && _hiddenAt && Date.now() - _hiddenAt >= H.autolock * 1000) doLock();
+    if (due) doLock().finally(() => cover.classList.remove('on'));
     _hiddenAt = 0;
   }
 }
@@ -135,9 +137,11 @@ boot();
         // a tap: the pill just glides to the new kind (no stretch, no bounce; the stretched glass look is only for dragging)
         const dur = durFor(L - curL);
         lastPill.get(key).a = { t0: performance.now(), dur, fL: curL, tL: L, fW: curW, tW: W };
+        // moved by transform only: the glide then runs apart from the page's own work (left / width made the page lay itself out on every frame)
+        p.style.transformOrigin = '0 50%';
         if (p.animate) p.animate([
-          { left: curL + 'px', width: curW + 'px' },
-          { left: L + 'px', width: W + 'px' }
+          { transform: 'translateX(' + (curL - L) + 'px) scaleX(' + (W ? curW / W : 1) + ')' },
+          { transform: 'none' }
         ], { duration: dur, easing: 'cubic-bezier(' + EASE.join(',') + ')' });
         // the new label turns light only when the pill is half way, so the colour follows the pill
         row.classList.add('mv'); setTimeout(() => row.classList.remove("mv"), Math.round(dur / 2));

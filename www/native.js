@@ -57,6 +57,7 @@ const Native = {
         if (!this.cap) return;
         const P = this.plugin('GaznaBars') || this.cap.registerPlugin('GaznaBars');
         if (document.hidden) {
+          if (window.natPicture && natPicture() && H.autolock !== 0) return; // a picture of the screen is shown on the way back: the bars stay as they are
           const pin = typeof Auth !== 'undefined' && Auth.hasPin && Auth.hasPin();
           const cs = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
           const c = pin ? '#36200F' : (/^#[0-9a-f]{6}$/i.test(cs) ? cs : '#1C1712');

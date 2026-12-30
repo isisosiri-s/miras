@@ -6,6 +6,7 @@ import android.graphics.Rect;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.FrameMetrics;
 import android.view.PixelCopy;
@@ -32,16 +33,19 @@ import org.json.JSONObject;
 public class GaznaListPlugin extends Plugin {
     private FrameLayout back;
     private NativeRows rows;
-    private boolean active, forwarding;
+    private boolean active, forwarding, swallow;   // swallow: the rest of a held finger's gesture is dropped
     private float ax, ay, aw, ah, hh;      // table area and header height in CSS px of the page
     private float[][] holes = new float[0][];
     // a picture of the page's own parts, taken when the app is left: shown under the page until the page has drawn itself again
-    private boolean snapOk, paused;
+    private boolean paused, stopped, shownForShot;
+    private int lockMs = -1;               // PIN lock: after this long in the background the page locks (-1: it does not lock)
+    private long leftAt;
     private final ArrayList<ImageView> shots = new ArrayList<>();
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable dropShots = new Runnable() { public void run() {
         for (ImageView v : shots) back.removeView(v);
         shots.clear();
+        if (shownForShot) { shownForShot = false; back.setVisibility(View.INVISIBLE); }
     } };
     // the smoothness check
     private Window.OnFrameMetricsAvailableListener meter;
@@ -56,7 +60,17 @@ public class GaznaListPlugin extends Plugin {
         ViewGroup parent = (ViewGroup) web.getParent();
         back = new FrameLayout(getContext());
         rows = new NativeRows(getContext(), new NativeRows.Listener() {
-            public void event(String name, JSObject data) { notifyListeners(name, data); }
+            public void event(String name, JSObject data) {
+                // a long press changes the page (selection): the list moves under the finger, which must not count as scrolling
+                if ("long".equals(name)) main.post(new Runnable() { public void run() {
+                    if (!forwarding) return;
+                    swallow = true;
+                    MotionEvent c = MotionEvent.obtain(SystemClock.uptimeMillis(), SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, 0, 0, 0);
+                    rows.dispatchTouchEvent(c);
+                    c.recycle();
+                } });
+                notifyListeners(name, data);
+            }
         });
         back.addView(rows, new FrameLayout.LayoutParams(0, 0));
         back.setVisibility(View.INVISIBLE);
@@ -76,10 +90,15 @@ public class GaznaListPlugin extends Plugin {
     private boolean route(View web, MotionEvent e) {
         int a = e.getActionMasked();
         if (a == MotionEvent.ACTION_DOWN) {
+            swallow = false;
             forwarding = active && inside(e.getX() / d(), e.getY() / d());
             if (forwarding) notifyListeners("down", new JSObject());
         }
         if (!forwarding) return false;
+        if (swallow) {
+            if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) forwarding = false;
+            return true;
+        }
         MotionEvent copy = MotionEvent.obtain(e);
         copy.offsetLocation(web.getLeft() - back.getLeft() - rows.getLeft(), web.getTop() - back.getTop() - rows.getTop());
         rows.dispatchTouchEvent(copy);
@@ -89,9 +108,18 @@ public class GaznaListPlugin extends Plugin {
     }
 
     private void ui(final PluginCall call, final Runnable r) {
-        getActivity().runOnUiThread(new Runnable() {
+        final Runnable now = new Runnable() {
             public void run() {
                 try { ensure(); r.run(); call.resolve(); } catch (Exception e) { call.reject(String.valueOf(e)); }
+            }
+        };
+        getActivity().runOnUiThread(new Runnable() {
+            public void run() {
+                if (!Boolean.TRUE.equals(call.getBoolean("sync", false))) { now.run(); return; }
+                // together with the page: applied when the page's own change is ready to be drawn, so both appear in one frame
+                getBridge().getWebView().postVisualStateCallback(0, new WebView.VisualStateCallback() {
+                    @Override public void onComplete(long id) { now.run(); }
+                });
             }
         });
     }
@@ -102,7 +130,6 @@ public class GaznaListPlugin extends Plugin {
         ui(call, new Runnable() { public void run() {
             boolean shown = Boolean.TRUE.equals(call.getBoolean("shown", false));
             active = shown && Boolean.TRUE.equals(call.getBoolean("active", false));
-            snapOk = active && Boolean.TRUE.equals(call.getBoolean("snap", false));
             if (!shown) { dropShots.run(); back.setVisibility(View.INVISIBLE); return; }
             ax = call.getFloat("x", 0f); ay = call.getFloat("y", 0f); aw = call.getFloat("w", 0f); ah = call.getFloat("h", 0f);
             JSArray hs = call.getArray("holes", new JSArray());
@@ -126,27 +153,35 @@ public class GaznaListPlugin extends Plugin {
                 lp.width = w; lp.height = h; lp.leftMargin = l; lp.topMargin = t;
                 rows.setLayoutParams(lp);
             }
+            shownForShot = false;
             back.setVisibility(View.VISIBLE);
         } });
     }
 
+    @PluginMethod
+    public void guard(final PluginCall call) {
+        getActivity().runOnUiThread(new Runnable() { public void run() { lockMs = call.getInt("lockMs", -1); call.resolve(); } });
+    }
+
+    // the app is left: keep a picture of the whole screen (in memory only) to show until the page has drawn itself again
     @Override protected void handleOnPause() {
-        paused = true;
-        if (back == null || !snapOk || Build.VERSION.SDK_INT < 26 || back.getVisibility() != View.VISIBLE) return;
+        paused = true; stopped = false; leftAt = SystemClock.elapsedRealtime();
+        if (back == null || lockMs == 0 || Build.VERSION.SDK_INT < 26) return;
         try {
             main.removeCallbacks(dropShots); dropShots.run();
             View web = getBridge().getWebView();
-            shoot(web, 0, 0, web.getWidth(), Math.round(ay * d()));                       // everything above the list
-            for (float[] h : holes) shoot(web, Math.round(h[0] * d()), Math.round(h[1] * d()), Math.round(h[2] * d()), Math.round(h[3] * d()));   // the + and jump buttons
+            shoot(web, web.getWidth(), web.getHeight());
         } catch (Exception e) { Log.w("GaznaList", e); }
     }
 
-    private void shoot(View web, final int x, final int y, final int w, final int h) {
+    @Override protected void handleOnStop() { stopped = true; }
+
+    private void shoot(View web, final int w, final int h) {
         if (w <= 0 || h <= 0) return;
         final Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         int[] at = new int[2]; web.getLocationInWindow(at);
-        final int l = web.getLeft() - back.getLeft() + x, t = web.getTop() - back.getTop() + y;
-        PixelCopy.request(getActivity().getWindow(), new Rect(at[0] + x, at[1] + y, at[0] + x + w, at[1] + y + h), bmp, new PixelCopy.OnPixelCopyFinishedListener() {
+        final int l = web.getLeft() - back.getLeft(), t = web.getTop() - back.getTop();
+        PixelCopy.request(getActivity().getWindow(), new Rect(at[0], at[1], at[0] + w, at[1] + h), bmp, new PixelCopy.OnPixelCopyFinishedListener() {
             @Override public void onPixelCopyFinished(int result) {
                 if (result != PixelCopy.SUCCESS || !paused) return;
                 ImageView v = new ImageView(getContext());
@@ -155,12 +190,19 @@ public class GaznaListPlugin extends Plugin {
                 lp.leftMargin = l; lp.topMargin = t;
                 back.addView(v, lp);
                 shots.add(v);
+                if (back.getVisibility() != View.VISIBLE) { shownForShot = true; back.setVisibility(View.VISIBLE); }
             }
         }, main);
     }
 
     @Override protected void handleOnResume() {
         paused = false;
+        if (back == null) return;
+        // away for so long that the page will ask for the PIN: neither the picture nor the list may be seen
+        if (stopped && lockMs >= 0 && SystemClock.elapsedRealtime() - leftAt >= Math.max(0, lockMs - 1000)) {
+            stopped = false; dropShots.run(); back.setVisibility(View.INVISIBLE); active = false; return;
+        }
+        stopped = false;
         if (shots.isEmpty()) return;
         getBridge().getWebView().postVisualStateCallback(0, new WebView.VisualStateCallback() {
             @Override public void onComplete(long id) { main.postDelayed(dropShots, 250); }
