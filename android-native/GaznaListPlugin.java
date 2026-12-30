@@ -4,6 +4,7 @@ import android.graphics.Color;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -112,12 +113,15 @@ public class GaznaListPlugin extends Plugin {
     public void scrollTo(final PluginCall call) { ui(call, new Runnable() { public void run() { rows.to(call.getFloat("x", 0f), call.getFloat("y", 0f)); } }); }
 
     @PluginMethod
+    public void appear(final PluginCall call) { ui(call, new Runnable() { public void run() { rows.appear(Boolean.TRUE.equals(call.getBoolean("wave", false))); } }); }
+
+    @PluginMethod
     public void slide(final PluginCall call) {
         ui(call, new Runnable() { public void run() {
             int dir = call.getInt("dir", 1);
             rows.setTranslationX((dir < 0 ? -28 : 28) * d());
             rows.setAlpha(0.6f);
-            rows.animate().translationX(0).alpha(1f).setDuration(220).start();
+            rows.animate().translationX(0).alpha(1f).setDuration(220).setStartDelay(0).setInterpolator(new PathInterpolator(.2f, .8f, .2f, 1f)).start();
         } });
     }
 }

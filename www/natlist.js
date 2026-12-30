@@ -4,12 +4,12 @@
 (function () {
   if (!(Native.cap && Capacitor.getPlatform() === 'android')) return;
   const P = Native.plugin('GaznaList') || Native.cap.registerPlugin('GaznaList');
-  const root = document.documentElement, orig = { renderWindow, refreshList, tabAnim };
+  const root = document.documentElement, orig = { renderWindow, refreshList, tabAnim, toggleSel };
   const NL = { handles: new Map(), sigs: new Map(), next: 1, list: null, cols: '', rev: null, gen: 0, style: '', frame: '', state: '', x: 0, y: 0, q: 0, shown: false, failed: false };
 
   const fail = e => { // any native error: fall back to the ordinary page list
     console.warn('natlist', e); if (NL.failed) return; NL.failed = true; root.classList.remove('natlist');
-    const rows = $('#rows'); if (rows) { rows.style.height = rows.style.width = ''; }
+    const rows = $('#rows'); if (rows) { rows.style.height = rows.style.width = rows.style.paddingTop = ''; }
     if (UI.vr) UI.vr.from = -1; P.frame({ shown: false }).catch(() => {}); if (UI.route === 'books') orig.refreshList();
   };
   const call = (name, data) => P[name](data).catch(fail);
@@ -30,7 +30,7 @@
       const r = list[i], h = handle(r.uuid); order[i] = h;
       if (!fresh && NL.sigs.has(h)) continue;
       const row = [h, r.uuid, r.pin ? 1 : 0];
-      for (const c of cols) row.push(c.kind === 'check' ? (r[c.key] ? 1 : 0) : c.kind === 'id' ? String(r.id) : String(cellText(c, r) ?? ''));
+      for (const c of cols) row.push(c.kind === 'check' ? (r[c.key] ? 1 : 0) : c.kind === 'id' ? String(r.id) : String(cellText(c, r) ?? '').replace(/[ \t\r\n\f]+/g, ' ').replace(/^ | $/g, ''));
       const sig = JSON.stringify(row);
       if (NL.sigs.get(h) !== sig) { NL.sigs.set(h, sig); put.push(row); }
     }
@@ -49,6 +49,20 @@
     return out;
   }
 
+  let probe = null, probeKey = '', probeVal = 16;
+  function textPx() {
+    const rem = getComputedStyle(root).fontSize, fam = getComputedStyle(document.body).fontFamily, key = rem + fam + '|' + window.innerWidth;
+    if (key === probeKey) return probeVal;
+    const sample = '0123456789 abcdefghij';
+    probe = probe || document.createElement('span');
+    probe.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden;white-space:pre;font-weight:400;font-size:' + rem;
+    probe.textContent = sample; document.body.appendChild(probe);
+    const dom = probe.getBoundingClientRect().width; probe.remove();
+    const cv = document.createElement('canvas').getContext('2d'); cv.font = '100px ' + fam;
+    const base = cv.measureText(sample).width / 100;
+    probeKey = key; probeVal = dom && base ? Math.round(dom / base * 10) / 10 : parseFloat(rem) || 16; return probeVal;
+  }
+
   function sync() {
     NL.q = 0; if (NL.failed) return;
     const tw = $('#tw'), rows = $('#rows'), th = $('#th');
@@ -62,15 +76,16 @@
     const cols = tableCols(), rh = UI.vr.rh || rowHeightPx(), cs = getComputedStyle(root), v = n => cs.getPropertyValue(n).trim();
     const b = tw.getBoundingClientRect(), hh = th.offsetHeight, total = layout(cols).total + sideInset();
     const h = (UI.list.length * rh) + 'px', w = total + 'px';
-    if (rows.style.height !== h) rows.style.height = h;
+    if (rows.style.height) rows.style.height = '';
     if (rows.style.width !== w) rows.style.width = w;
     if (rows.firstChild) rows.textContent = '';
-    rows.style.paddingTop = rows.style.paddingBottom = '0px';
+    if (rows.style.paddingTop !== h) rows.style.paddingTop = h; // the spacer: the page's own bottom space stays under it
+    if (rows.style.paddingBottom !== '0px') rows.style.paddingBottom = '0px';
 
     const style = {
-      cols: colSpec(cols), rowH: rh, font: parseFloat(cs.fontSize) || 16, inl: sideInset(), dark: root.dataset.theme === 'dark',
+      cols: colSpec(cols), rowH: rh, font: textPx(), level: animLevel(), inl: sideInset(), dark: root.dataset.theme === 'dark',
       maxX: Math.max(0, tw.scrollWidth - tw.clientWidth), padBottom: Math.max(0, tw.scrollHeight - hh - UI.list.length * rh),
-      colors: { surface: v('--surface'), text: v('--text'), muted: v('--muted'), border: v('--border'), bar: v('--bar'), ok: v('--ok'), outline: v('--outline'), rowHl: v('--row-hl'), rowSel: v('--row-sel') },
+      colors: { surface: v('--surface'), text: v('--text'), muted: v('--muted'), border: v('--border'), bar: v('--bar'), ok: v('--ok'), outline: v('--outline'), rowHl: v('--row-hl'), rowSel: v('--row-sel'), accent: v('--accent'), accentText: v('--accent-text') },
     };
     const ss = JSON.stringify(style), restyle = ss !== NL.style; if (restyle) { NL.style = ss; call('style', style); }
     sendData(cols);
@@ -93,12 +108,22 @@
     if (NL.failed) return orig.renderWindow(force);
     const rows = $('#rows'); if (!rows || !UI.list || !UI.list.length) return;
     UI.vr.pre = null;
-    rows.style.height = (UI.list.length * UI.vr.rh) + 'px';
+    rows.style.paddingTop = (UI.list.length * UI.vr.rh) + 'px';
     if (force === true) sync(); else later();
   };
   refreshList = function () { // eslint-disable-line no-global-assign
     const rows = $('#rows'); if (rows && !NL.failed && UI.route === 'books' && !computeList().length) rows.style.height = rows.style.width = '';
-    orig.refreshList.apply(this, arguments); later();
+    orig.refreshList.apply(this, arguments);
+    const r2 = $('#rows');
+    if (!NL.failed && r2 && r2.classList.contains('listin') && animLevel() > 1) { sync(); if (NL.shown) call('appear', { wave: animLevel() >= 3 }); }
+    later();
+  };
+  // selection: only the tapped row and the selection bar change (the page version looks for the row element, which does not exist here)
+  toggleSel = function (u) { // eslint-disable-line no-global-assign
+    if (NL.failed || !(isWide() || UI.selMode)) return orig.toggleSel(u);
+    if (UI.sel.has(u)) UI.sel.delete(u); else UI.sel.add(u);
+    if (!isWide() && UI.sel.size === 0 && UI.selMode) { clearSel(); return; }
+    renderSelbar(); later();
   };
   tabAnim = function (w, dir) { orig.tabAnim(w, dir); if (!NL.failed && animLevel() >= 3) call('slide', { dir: dir < 0 ? -1 : 1 }); }; // eslint-disable-line no-global-assign
 
@@ -106,7 +131,6 @@
   document.addEventListener('scroll', e => {
     const tw = e.target; if (NL.failed || !NL.shown || !tw || tw.id !== 'tw') return;
     if (Math.abs(tw.scrollTop - NL.y) > 1 || Math.abs(tw.scrollLeft - NL.x) > 1) { NL.y = tw.scrollTop; NL.x = tw.scrollLeft; call('scrollTo', { x: NL.x, y: NL.y }); }
-    later();
   }, { capture: true, passive: true });
 
   // the native list scrolls under the finger -> keep the page (header, + button, slider, jump button) in step
@@ -118,10 +142,16 @@
   const fake = (u, cb) => { const tr = { dataset: { u } }; return { closest: s => s === '.tr' ? tr : (s === '[data-cb]' && cb ? tr : null) }; };
   P.addListener('down', () => { const a = document.activeElement; if (a && a.tagName === 'INPUT') a.blur(); });
   P.addListener('tap', p => { onRowClick({ target: fake(p.uuid, p.cb) }); later(); });
-  P.addListener('long', p => { enterSelMode(p.uuid); later(); });
+  P.addListener('long', p => { if (navigator.vibrate) navigator.vibrate(20); enterSelMode(p.uuid); later(); });
   P.addListener('empty', () => { if (UI.card && isWide()) closeCard(false); });
 
-  new MutationObserver(later).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'data-theme', 'data-font'] });
+  new MutationObserver(list => {
+    for (const m of list) {
+      const t = m.target; if (t.id === 'sthumb' || t.id === 'sbub' || (t.parentNode && t.parentNode.id === 'sbub')) continue;
+      if (m.type === 'attributes' && m.oldValue === t.getAttribute(m.attributeName)) continue;
+      return later();
+    }
+  }).observe(root, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'style', 'data-theme', 'data-font'] });
   for (const ev of ['resize', 'orientationchange', 'transitionend', 'animationend']) window.addEventListener(ev, later, true);
   document.addEventListener('visibilitychange', later);
   later();

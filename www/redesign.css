@@ -454,4 +454,3 @@ html:not(.pc) .appbar .ib.addtop svg{width:22px;height:22px}
 
 /* TRIAL: native rows are drawn under the page, so everything behind the list must be see-through */
 html.natlist,html.natlist body,html.natlist #app,html.natlist .shell,html.natlist .main,html.natlist #tw,html.natlist #rows{background:transparent!important}
-html.natlist #rows::after{display:none}
