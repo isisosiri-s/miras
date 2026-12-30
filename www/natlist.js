@@ -136,7 +136,7 @@
       if (changed) msg.data = { cid, put, order: list.map(r => handle(r.uuid)), gen: ++NL.gen };
       if (moved || changed) msg.scroll = { x: NL.x, y: NL.y };
       const sent = call('apply', msg); if (changed) sent.then(() => { NL.drawn = true; });
-      if (changed) { NL.list = list; NL.cid = cid; NL.cl = cols; NL.rev = DB.rev; const idle = !NL.job; NL.job = { list, cols, cid }; if (idle) setTimeout(pump, 60); }
+      if (changed) { NL.list = list; NL.cid = cid; NL.cl = cols; NL.rev = DB.rev; const idle = !NL.job; NL.job = { list, cols, cid }; if (idle) setTimeout(pump, 320); } // after the tab animation, not in the middle of it
     } else {
       if (put.length) call('rows', { cid, put });
       if (moved) call('scrollTo', { x: NL.x, y: NL.y });
@@ -157,9 +157,9 @@
 
   // the smoothness check (Settings): the app goes through its screens by itself and counts late frames; no record is changed
   const PERF = {
-    ru: ['Проверка плавности', 'Программа сама листает список, вкладки, карточку и меню', 'Идёт проверка, не трогайте экран', 'Отправить', 'Закрыть', 'Прокрутка вниз', 'Прокрутка вбок', 'Вкладки', 'Карточка', 'Боковое меню', 'кадров', 'с опозданием', 'самый долгий', 'открытие', 'Не получилось проверить'],
-    tk: ['Ýumşaklyk barlagy', 'Programma sanawy, bölümleri, kartoçkany we menýuny özi açyp görýär', 'Barlanýar, ekrana degmäň', 'Ibermek', 'Ýapmak', 'Aşak aýlamak', 'Gapdala aýlamak', 'Bölümler', 'Kartoçka', 'Gapdal menýu', 'kadr', 'gijä galan', 'iň uzyny', 'açylyşy', 'Barlap bolmady'],
-    en: ['Smoothness check', 'The app scrolls the list and opens tabs, a card and the menu by itself', 'Checking, do not touch the screen', 'Send', 'Close', 'Scrolling down', 'Scrolling sideways', 'Tabs', 'Card', 'Side menu', 'frames', 'late', 'longest', 'opens in', 'The check failed'],
+    ru: ['Проверка плавности', 'Программа сама открывает и закрывает все свои экраны', 'Идёт проверка, не трогайте экран', 'Отправить', 'Закрыть', 'Прокрутка вниз', 'Прокрутка вбок', 'Вкладка', 'Карточка', 'Закреплённая карточка', 'Боковое меню', 'кадров', 'с опозданием', 'самый долгий', 'за', 'Не получилось проверить', 'открытие', 'закрытие', 'пропущено (нет записей)', 'Раздел', 'пропущено (нет закреплённых)'],
+    tk: ['Ýumşaklyk barlagy', 'Programma ähli ekranlaryny özi açyp ýapýar', 'Barlanýar, ekrana degmäň', 'Ibermek', 'Ýapmak', 'Aşak aýlamak', 'Gapdala aýlamak', 'Bölüm goýmasy', 'Kartoçka', 'Berkidilen kartoçka', 'Gapdal menýu', 'kadr', 'gijä galan', 'iň uzyny', 'wagty', 'Barlap bolmady', 'açylyşy', 'ýapylyşy', 'geçildi (ýazgy ýok)', 'Bölüm', 'geçildi (berkidilen ýok)'],
+    en: ['Smoothness check', 'The app opens and closes all of its screens by itself', 'Checking, do not touch the screen', 'Send', 'Close', 'Scrolling down', 'Scrolling sideways', 'Tab', 'Card', 'Pinned card', 'Side menu', 'frames', 'late', 'longest', 'in', 'The check failed', 'opening', 'closing', 'skipped (no records)', 'Screen', 'skipped (nothing pinned)'],
   };
   const P9 = i => (PERF[LANG] || PERF.en)[i];
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -167,25 +167,46 @@
   window.perfRow = () => NL.failed ? null : [P9(0), P9(1)];
   window.perfCheck = async function () {
     if (NL.busy) return; NL.busy = true;
-    const lines = []; let info = null;
-    const part = async (label, run) => {
-      await P.meterStart({}); const opened = await run(); await wait(250); const m = await P.meterStop({}); info = m;
-      lines.push(`${P9(label)}: ${m.frames} ${P9(10)}, ${P9(11)} ${m.frames ? Math.round(m.late / m.frames * 100) : 0}%, ${P9(12)} ${Math.round(m.worst)} ms${opened ? `, ${P9(13)} ${opened} ms` : ''}`);
+    const lines = [], tab = UI.tab; let info = null;
+    const unlocked = () => { if (document.hidden || document.querySelector('.lockscr')) throw new Error('interrupted'); };
+    // one measured step: `run` starts the action; "in N ms" = until the first frame after it
+    const part = async (name, run, pause = 700, timed = true) => {
+      unlocked(); await P.meterStart({}); const t0 = performance.now(); await run(); await drawn(); const ms = Math.round(performance.now() - t0);
+      await wait(pause); const m = await P.meterStop({}); info = m;
+      lines.push(`${name}: ${m.frames} ${P9(11)}, ${P9(12)} ${m.frames ? Math.round(m.late / m.frames * 100) : 0}%, ${P9(13)} ${Math.round(m.worst)} ms${timed ? `, ${P9(14)} ${ms} ms` : ''}`);
     };
-    const tab = UI.tab;
+    const card = async (label, r) => {
+      await part(`${P9(label)}, ${P9(16)}`, () => openCard(r.uuid));
+      await part(`${P9(label)}, ${P9(17)}`, () => closeCard(true));
+    };
+    const screen = async (name, route, from) => { await part(`${P9(19)} «${name}»`, () => goRoute(route, from)); };
     try {
       toast(P9(2), 2500);
       goRoute('books'); await wait(1500);
-      await part(5, () => P.auto({ vy: 2600, ms: 4000 }).then(() => 0));
-      await part(6, () => P.auto({ vx: 500, ms: 2500 }).then(() => 0));
-      await part(7, async () => { for (const ty of [...tabList().filter(x => x !== UI.tab), tab]) { switchTab(ty, { top: false }); await wait(600); } return 0; });
-      await wait(400);
-      if (UI.list && UI.list.length) await part(8, async () => { const t0 = performance.now(); await openCard(UI.list[0].uuid); await drawn(); const ms = Math.round(performance.now() - t0); await wait(700); await closeCard(true); await wait(500); return ms; });
-      await part(9, async () => { const t0 = performance.now(); openMenu(); await drawn(); const ms = Math.round(performance.now() - t0); await wait(700); const s = $('.dscrim'); if (s) s.click(); await wait(500); return ms; });
+      await part(P9(5), () => P.auto({ vy: 2600, ms: 4000 }), 250, false);
+      await part(P9(6), () => P.auto({ vx: 500, ms: 2500 }), 250, false);
+      const tabs = tabList();
+      if (tabs.length > 1) for (const ty of [...tabs.filter(x => x !== UI.tab), UI.tab]) await part(`${P9(7)} «${tabName(ty)}»`, () => switchTab(ty, { top: false }));
+      const list = UI.list || [], plain = list.find(r => !r.pin) || list[0];
+      if (plain) await card(8, plain); else lines.push(`${P9(8)}: ${P9(18)}`);
+      const pinned = list.find(r => r.pin) || DB.records.find(r => isLive(r) && r.pin && tabs.includes(tyOf(r)));
+      if (pinned) await card(9, pinned); else lines.push(`${P9(9)}: ${P9(20)}`);
+      if (UI.tab !== tab) { switchTab(tab, { top: false }); await wait(700); }
+      await part(`${P9(10)}, ${P9(16)}`, () => openMenu());
+      await part(`${P9(10)}, ${P9(17)}`, () => { const s = $('.dscrim'); if (s) s.click(); });
+      if (H.repOn !== false) await screen(t('nav_reports'), 'reports');
+      await screen(t('nav_stats'), 'stats');
+      await screen(t('nav_import'), 'ie');
+      await screen(t('nav_trash'), 'trash');
+      await screen(t('nav_settings'), 'settings');
+      await screen(t('set_columns'), 'columns', 'settings');
+      goRoute('settings'); await wait(700);
+      await screen(t('set_backup'), 'backup', 'settings');
+      await screen(t('nav_books'), 'books');
       const text = [`Gazna ${APP_VERSION} · ${info.phone} · ${Math.round(info.hz)} Hz`, ...lines].join('\n');
-      const send = await ask({ title: P9(0), html: `<div class="hint" style="padding:4px 0;white-space:pre-line">${esc(text)}</div>`, buttons: [{ label: P9(4), v: null }, { label: P9(3), v: 1, cls: 'b1' }] });
+      const send = await ask({ title: P9(0), html: `<div class="hint" style="padding:4px 0;white-space:pre-line;max-height:55vh;overflow:auto">${esc(text)}</div>`, buttons: [{ label: P9(4), v: null }, { label: P9(3), v: 1, cls: 'b1' }] });
       if (send) { extBegin(); try { await Native.plugin('Share').share({ text }); } finally { extEnd(); } }
-    } catch (e) { console.warn('perf', e); toast(P9(14)); }
+    } catch (e) { console.warn('perf', e); toast(P9(15)); }
     finally { NL.busy = false; try { await P.meterStop({}); } catch (e) { /* not running */ } }
   };
 
