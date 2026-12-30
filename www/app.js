@@ -54,6 +54,7 @@ async function handleIntent(r) {
 let _hiddenAt = 0;
 function onVisibility() {
   const cover = $('#cover');
+  if (UI.nativeList) return; // our own native list is on top: not a reason to cover or lock
   if (document.hidden) {
     if (DB.unlocked) { cover.classList.add('on'); cover.innerHTML = ''; }
     _hiddenAt = Date.now();

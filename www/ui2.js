@@ -267,7 +267,7 @@ async function viewSettings(main) {
   ${document.documentElement.classList.contains('pc') ? '' : G(t('set_g_theme'), rowSwitch('sThemeAuto', t('set_theme_auto'), t('set_theme_auto_sub'), !!H.themeAuto))}
   ${document.documentElement.classList.contains('pc') ? G(t('set_g_types'), typeOrder().map(k => { const lock = typeLocked(k); return rowSwitch('sTy_' + k, t('type_' + k + '_pl'), lock ? t('set_type_locked') : '', !!H.types[k], lock); }).join('')) : `<div class="grt">${t('set_g_types')}</div><div class="group" id="tyGrp">${typeOrder().map(k => { const lock = typeLocked(k); return `<div class="colrow tyrow" data-k="${k}"><button class="ib dgh" aria-label="${esc(t('set_types_hint'))}">${IC.drag}</button><span class="nm">${esc(t('type_' + k + '_pl'))}</span>${lock ? `<span class="cnote">${esc(t('set_type_locked'))}</span>` : ''}<button class="sw${H.types[k] ? ' on' : ''}${lock ? ' dis' : ''}" id="sTy_${k}" role="switch" aria-checked="${H.types[k] ? 'true' : 'false'}"></button></div>`; }).join('')}</div>`}
   ${G(t('set_g_sections'), rowSwitch('sRep', t('nav_reports'), t('set_rep_sub'), H.repOn !== false))}
-  ${G(t('set_g_list'), rowLink('sCols', t('set_columns')))}
+  ${G(t('set_g_list'), rowLink('sCols', t('set_columns')) + (Native.cap ? rowLink('sNative', 'Нативный список (проба)') : ''))}
   ${G(t('set_g_sec'), `${rowSwitch('sEnc', t('set_encrypt'), t('set_encrypt_sub'), hasPin)}${hasPin ? rowLink('sPw', t('set_password')) : ''}
   ${hasPin ? `<div class="setrow col"><div class="tt">${t('set_autolock')}</div><select class="inp" id="sAl">${alOpts.map(([v, l]) => `<option value="${v}" ${H.autolock === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
   ${rowSwitch('sBio', t('set_bio'), bioOk ? t('set_bio_sub') : t('set_bio_na'), H.bio && bioOk, !bioOk)}` : ''}
@@ -315,6 +315,7 @@ async function viewSettings(main) {
     const pin = await askNewPin(t('set_password'), true);
     if (pin) { await Auth.changePw(pin); if (H.bio) await Native.bioSave(pin); toast(t('pw_ok')); }
   };
+  { const nl = $('#sNative'); if (nl) nl.onclick = () => openNativeList(); }
   $('#sCols').onclick = () => goRoute('columns', 'settings'); $('#sBackup').onclick = () => goRoute('backup', 'settings');
 }
 
@@ -463,4 +464,29 @@ function viewImport(main) {
     toast(t('imp_result', { a: st.added, u: st.updated, s: st.skipped }) + (per && Object.keys(st.by).length > 1 ? ' — ' + per : ''), 5500);
     goRoute('books'); refreshList();
   };
+}
+
+// TRIAL: the records of the current kind (with its search / filters) shown by Android's own list
+async function openNativeList() {
+  const P = Native.plugin('GaznaList') || Native.cap.registerPlugin('GaznaList');
+  ensureFilter(); UI.listKey = '';
+  const list = computeList(), cols = tableCols();
+  if (!list.length) { toast(t('list_empty')); return; }
+  const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+  const data = {
+    title: cols.length && UI.tab ? tabName(UI.tab) : 'Gazna',
+    cols: cols.map(c => ({ key: c.key, kind: c.kind, name: colName(c), w: colW(c) })),
+    rows: list.map(r => [r.uuid, r.pin ? 1 : 0, ...cols.map(c => c.kind === 'check' ? (r[c.key] ? 1 : 0) : String(cellText(c, r) ?? ''))]),
+    colors: { bg: v('--bg'), surface: v('--surface'), text: v('--text'), muted: v('--muted'), border: v('--border'), bar: v('--bar'), barText: v('--bar-text'), ok: v('--ok'), bad: v('--bad'), pin: v('--row-hl') },
+    font: parseFloat(cs.fontSize) || 16, rowH: rowHeightPx(), secure: !!H.shot,
+  };
+  UI.nativeList = true;
+  let res = {};
+  try { res = await P.open(data); } catch (e) { console.warn('native list', e); toast(t('err_generic')); }
+  UI.nativeList = false;
+  if (res.leftAt) { // the app was left from the native screen: the usual auto-lock rules, counted from that moment
+    if (DB.unlocked && Auth.hasPin() && H.autolock >= 0 && Date.now() - res.leftAt >= H.autolock * 1000) doLock();
+    return;
+  }
+  if (res.uuid) { goRoute('books'); setTimeout(() => openCard(res.uuid), 350); }
 }

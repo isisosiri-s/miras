@@ -239,6 +239,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(GaznaFilesPlugin.class);
         registerPlugin(GaznaReadyPlugin.class);
         registerPlugin(GaznaIntentPlugin.class);
+        registerPlugin(GaznaListPlugin.class);
         super.onCreate(savedInstanceState);
         try { if (savedInstanceState == null) GaznaIntentPlugin.offer(this, getIntent()); } catch (Throwable e) { }
     }
@@ -378,5 +379,23 @@ public class GaznaIntentPlugin extends Plugin {
     if (m.includes('</activity>')) { m = m.replace('</activity>', block + '</activity>'); fs.writeFileSync(mp2, m); console.log('intents patch: ok'); }
     else console.log('intents patch: </activity> not found');
   }
+}
+// 7) TRIAL: native records list, installed next to the normal app under its own package id and name
+{
+  const dir = 'android/app/src/main/java/app/gazna/archive';
+  for (const f of ['GaznaListPlugin.java', 'NativeListActivity.java']) fs.copyFileSync(path.join('android-native', f), path.join(dir, f));
+  const edit = (file, from, to) => {
+    const s = fs.readFileSync(file, 'utf8');
+    if (!from.test(s)) throw new Error('trial patch: not found in ' + file + ': ' + from);
+    fs.writeFileSync(file, s.replace(from, to));
+  };
+  const mf = 'android/app/src/main/AndroidManifest.xml';
+  edit(mf, /<\/application>/, '    <activity android:name=".NativeListActivity" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />\n    </application>');
+  edit(gp, /applicationId "app\.gazna\.archive"/, 'applicationId "app.gazna.archive.trial"');
+  edit(gp, /dependencies \{/, 'dependencies {\n    implementation "androidx.recyclerview:recyclerview:1.3.2"');
+  const st = path.join(res, 'values/strings.xml');
+  for (const n of ['app_name', 'title_activity_main']) edit(st, new RegExp('<string name="' + n + '">[^<]*</string>'), '<string name="' + n + '">Gazna проба</string>');
+  const sc = path.join(res, 'xml/gazna_shortcuts.xml');
+  if (fs.existsSync(sc)) fs.writeFileSync(sc, fs.readFileSync(sc, 'utf8').replace(/android:targetPackage="app\.gazna\.archive"/g, 'android:targetPackage="app.gazna.archive.trial"'));
 }
 console.log('android patched');
