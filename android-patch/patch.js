@@ -383,14 +383,12 @@ public class GaznaIntentPlugin extends Plugin {
 // 7) TRIAL: native records list, installed next to the normal app under its own package id and name
 {
   const dir = 'android/app/src/main/java/app/gazna/archive';
-  for (const f of ['GaznaListPlugin.java', 'NativeListActivity.java']) fs.copyFileSync(path.join('android-native', f), path.join(dir, f));
+  for (const f of ['GaznaListPlugin.java', 'NativeRows.java']) fs.copyFileSync(path.join('android-native', f), path.join(dir, f));
   const edit = (file, from, to) => {
     const s = fs.readFileSync(file, 'utf8');
     if (!from.test(s)) throw new Error('trial patch: not found in ' + file + ': ' + from);
     fs.writeFileSync(file, s.replace(from, to));
   };
-  const mf = 'android/app/src/main/AndroidManifest.xml';
-  edit(mf, /<\/application>/, '    <activity android:name=".NativeListActivity" android:exported="false" android:theme="@android:style/Theme.Material.NoActionBar" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden" />\n    </application>');
   edit(gp, /applicationId "app\.gazna\.archive"/, 'applicationId "app.gazna.archive.trial"');
   edit(gp, /dependencies \{/, 'dependencies {\n    implementation "androidx.recyclerview:recyclerview:1.3.2"');
   const st = path.join(res, 'values/strings.xml');
