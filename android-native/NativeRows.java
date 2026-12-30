@@ -347,6 +347,9 @@ class NativeRows extends FrameLayout {
         v.setAlpha(1f); v.setTranslationY(0); v.setScaleX(1f); v.setScaleY(1f);
     }
 
+    // bold of the phone's chosen font (DEFAULT_BOLD can stay the factory one)
+    private static final Typeface BOLD = Typeface.create(Typeface.DEFAULT, Typeface.BOLD);
+
     private static int mix(int a, int b, float f) {
         return Color.argb(Math.round(Color.alpha(a) + (Color.alpha(b) - Color.alpha(a)) * f), Math.round(Color.red(a) + (Color.red(b) - Color.red(a)) * f),
                 Math.round(Color.green(a) + (Color.green(b) - Color.green(a)) * f), Math.round(Color.blue(a) + (Color.blue(b) - Color.blue(a)) * f));
@@ -356,7 +359,7 @@ class NativeRows extends FrameLayout {
         TextPaint p = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         p.setTextSize(css * d);
         p.setColor(color);
-        if (bold) p.setTypeface(Typeface.DEFAULT_BOLD);
+        if (bold) p.setTypeface(BOLD);
         return p;
     }
 
@@ -565,7 +568,7 @@ class NativeRows extends FrameLayout {
         private void label(Canvas cv, float x, float cw, float inner, String s, int f) {
             boolean sorted = (f & 1) != 0;
             tp.setTextSize(hFont);
-            tp.setTypeface(sorted && Build.VERSION.SDK_INT >= 28 ? Typeface.create(Typeface.DEFAULT, 800, false) : Typeface.DEFAULT_BOLD);
+            tp.setTypeface(sorted && Build.VERSION.SDK_INT >= 28 ? Typeface.create(Typeface.DEFAULT, 800, false) : BOLD);
             String dot = (f & 2) != 0 ? "\u25CF " : "";
             float dw = dot.isEmpty() ? 0 : tp.measureText(dot), avail = Math.max(0, cw - 17 * d);
             CharSequence text = TextUtils.ellipsize(s, tp, Math.max(0, avail - dw), TextUtils.TruncateAt.END);
@@ -621,7 +624,7 @@ class NativeRows extends FrameLayout {
             String s = r.optString(3);
             if (s.isEmpty()) return;
             tp.setTextSize(railFont);
-            tp.setTypeface(Typeface.DEFAULT_BOLD);
+            tp.setTypeface(BOLD);
             tp.setColor(cAccentText);
             float bw = tp.measureText(s) + 28 * d, br = rx + rw - 26 * d, bt = top + th / 2 - 17 * d;
             soft.setColor(cAccent);

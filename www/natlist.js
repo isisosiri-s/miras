@@ -21,7 +21,7 @@
   function colSpec(cols) {
     const SL = stickyLefts(cols), out = [];
     if (isWide() || UI.selMode) out.push({ t: 0, w: CB_W, s: true });
-    for (const c of cols) out.push({ t: c.kind === 'id' ? 1 : c.key === 'inv' ? 2 : c.kind === 'number' ? 4 : c.kind === 'check' ? 5 : 3, w: colW(c), s: SL[c.kind === 'id' ? 'id' : c.key === 'inv' ? 'inv' : '-'] !== undefined });
+    for (const c of cols) out.push({ t: c.kind === 'id' ? 1 : c.key === 'inv' ? 2 : c.kind === 'number' ? 4 : c.kind === 'check' ? 5 : 3, w: colW(c), s: SL[stkKey(c)] !== undefined });
     return out;
   }
   // rows are kept on the Android side per column set, so a tab already seen is not sent again
@@ -148,7 +148,7 @@
     const top = b.top + hh, ah = b.bottom - top;
     const hit = (fx, fy) => { const e = document.elementFromPoint(b.left + b.width * fx, top + ah * fy); return !!e && tw.contains(e); };
     const active = ah > 0 && [[.04, .03], [.5, .03], [.04, .5], [.5, .5], [.04, .9]].every(p => hit(p[0], p[1]));
-    const frame = { shown: true, active, x: b.left, y: b.top, w: b.width, h: Math.max(0, b.height), head: hh, rail: railSpec(b), holes: holes(), bg: v('--bg') };
+    const frame = { shown: true, active, x: b.left, y: b.top, w: b.width, h: Math.max(0, b.height), head: hh, rail: railSpec(b), holes: holes(), bg: v('--bg'), surface: v('--surface') };
     const fs = JSON.stringify(frame); if (fs !== NL.frame) { NL.frame = fs; call('frame', frame); }
 
     NL.shown = true;

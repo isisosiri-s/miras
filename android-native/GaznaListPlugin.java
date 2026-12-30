@@ -1,8 +1,6 @@
 package app.gazna.archive;
 
 import android.graphics.Color;
-import android.util.Log;
-import android.webkit.WebView;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -95,6 +93,7 @@ public class GaznaListPlugin extends Plugin {
             else rows.frame(Math.round(hh * d()), (float) rl.optDouble("x") * d(), (float) rl.optDouble("y") * d(), (float) rl.optDouble("w") * d(), (float) rl.optDouble("h") * d());
             View web = getBridge().getWebView();
             back.setBackgroundColor(NativeRows.parse(call.getString("bg"), 0xFFF6F1E9));
+            rows.setBackgroundColor(NativeRows.parse(call.getString("surface"), 0xFFFFFFFF));   // under the last row: as the page's table
             FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) rows.getLayoutParams();
             int l = web.getLeft() - back.getLeft() + Math.round(ax * d()), t = web.getTop() - back.getTop() + Math.round(ay * d());
             int w = Math.round(aw * d()), h = Math.round(ah * d());
@@ -106,24 +105,10 @@ public class GaznaListPlugin extends Plugin {
         } });
     }
 
-    // runs after the page has painted what it shows now: header and rows change in the same frame. Calls keep their order.
-    private void painted(final PluginCall call, final Runnable r) {
-        getActivity().runOnUiThread(new Runnable() { public void run() {
-            try {
-                ensure();
-                getBridge().getWebView().postVisualStateCallback(0, new WebView.VisualStateCallback() {
-                    @Override public void onComplete(long id) {
-                        try { r.run(); call.resolve(); } catch (Exception e) { Log.w("GaznaList", e); call.reject(String.valueOf(e)); }
-                    }
-                });
-            } catch (Exception e) { call.reject(String.valueOf(e)); }
-        } });
-    }
-
     // columns, order of the rows, the rows on screen and the scroll position arrive together
     @PluginMethod
     public void apply(final PluginCall call) {
-        painted(call, new Runnable() { public void run() {
+        ui(call, new Runnable() { public void run() {
             JSObject m = call.getData();
             JSONObject s = m.optJSONObject("style"), data = m.optJSONObject("data"), to = m.optJSONObject("scroll"), hd = m.optJSONObject("head");
             if (s != null) rows.style(s);
@@ -139,13 +124,13 @@ public class GaznaListPlugin extends Plugin {
     public void rows(final PluginCall call) { ui(call, new Runnable() { public void run() { rows.more(call.getData()); } }); }
 
     @PluginMethod
-    public void state(final PluginCall call) { painted(call, new Runnable() { public void run() { rows.state(call.getData()); } }); }
+    public void state(final PluginCall call) { ui(call, new Runnable() { public void run() { rows.state(call.getData()); } }); }
 
     @PluginMethod
-    public void scrollTo(final PluginCall call) { painted(call, new Runnable() { public void run() { rows.to(call.getFloat("x", 0f), call.getFloat("y", 0f)); } }); }
+    public void scrollTo(final PluginCall call) { ui(call, new Runnable() { public void run() { rows.to(call.getFloat("x", 0f), call.getFloat("y", 0f)); } }); }
 
     @PluginMethod
     public void slide(final PluginCall call) {
-        painted(call, new Runnable() { public void run() { rows.slide(call.getInt("dir", 1)); } });
+        ui(call, new Runnable() { public void run() { rows.slide(call.getInt("dir", 1)); } });
     }
 }

@@ -363,21 +363,26 @@ function applyLayout(cols) {
   tw.style.setProperty('--tpl', o.tpl);
   const inl = sideInset();
   tw.style.setProperty('--inl', inl + 'px');
-  for (const k of ['cb', 'id', 'inv']) tw.style.setProperty('--l-' + k, (o.L[k] || 0) + inl + 'px');
+  for (const k of new Set(['cb', 'id', 'inv', ...(cols[0] ? [stkKey(cols[0])] : [])])) tw.style.setProperty('--l-' + k, (o.L[k] || 0) + inl + 'px');
 }
 // sticky (frozen) left columns: checkbox, ID, inventory number (left offsets come from CSS variables)
 let _slC = null, _slS = null, _slW = null, _slV = null;
 function stickyLefts(cols) { // the same answer for every row of one render: compute once
-  const w = isWide(), sm = !!UI.selMode; if (_slC === cols && _slS === sm && _slW === w) return _slV;
+  const w = isWide() + ':' + window.innerWidth + ':' + (cols[0] ? colW(cols[0]) : 0), sm = !!UI.selMode; if (_slC === cols && _slS === sm && _slW === w) return _slV;
   _slV = stickyLeftsRaw(cols); _slC = cols; _slS = sm; _slW = w; return _slV;
 }
 function stickyLeftsRaw(cols) {
   const o = {};
-  if (isWide() || UI.selMode) { o.cb = 0; o.first = 'cb'; }
-  if (cols[0] && cols[0].kind === 'id') { o.id = 0; if (!o.first) o.first = 'id'; if (cols[1] && cols[1].key === 'inv') { o.inv = 0; o.last = 'inv'; } else o.last = 'id'; }
-  else if (cols[0] && cols[0].key === 'inv') { o.inv = 0; if (!o.first) o.first = 'inv'; o.last = 'inv'; } // the ID column is hidden by default: the inventory number stays frozen
+  const cb = isWide() || UI.selMode;
+  if (cb) { o.cb = 0; o.first = 'cb'; }
+  const c = cols[0]; if (!c) return o;
+  // whatever column is first stays in place; not when it is stretched over almost the whole screen (nothing could be scrolled then)
+  if (colW(c) + (cb ? CB_W : 0) > window.innerWidth - 56) return o;
+  const k = stkKey(c); o[k] = 0; if (!o.first) o.first = k; o.last = k;
+  if (c.kind === 'id' && cols[1] && cols[1].key === 'inv') { o.inv = 0; o.last = 'inv'; }
   return o;
 }
+const stkKey = c => c.kind === 'id' ? 'id' : c.key;
 const stk = (o, k) => o[k] !== undefined ? ` stk${o.first === k ? ' stkf' : ''}${o.last === k ? ' stkl' : ''}" style="left:var(--l-${k})` : '';
 const cellVal = (c, r) => String(cellText(c, r) ?? '').trim();
 function sortKeyOf(c, r) { if (c.kind === 'id') return r.id; if (c.kind === 'number') { const v = r[c.key]; return v === '' || v == null ? null : (typeof v === 'number' ? v : parseNum(String(v))); } if (c.kind === 'check') return r[c.key] ? 1 : 0; const v = cellVal(c, r); return v ? norm(v).replace(/\d+/g, m => m.padStart(12, '0')) : null; }
@@ -542,9 +547,9 @@ function rowHtml(r, cols, tpl) {
   const cb = (isWide() || UI.selMode) ? `<span class="cbc${stk(SL, 'cb')}" data-cb="1"><b class="cb ${sel ? 'on' : ''}">${sel ? IC.ok(14, 'currentColor') : ''}</b></span>` : '';
   const cells = cols.map(c => {
     if (c.kind === 'id') return `<span class="idc${stk(SL, 'id')}"><i>${r.id}</i></span>`;
-    if (c.kind === 'check') return `<span class="mid">${r[c.key] ? IC.ok(20) : IC.off(20)}</span>`;
-    if (c.kind === 'number') return `<span class="num"><i>${esc(cellText(c, r))}</i></span>`;
-    return `<span class="${c.key === 'inv' ? 'inv' + stk(SL, 'inv') : 'tx'}"><i>${esc(cellText(c, r))}</i></span>`;
+    if (c.kind === 'check') return `<span class="mid${stk(SL, c.key)}">${r[c.key] ? IC.ok(20) : IC.off(20)}</span>`;
+    if (c.kind === 'number') return `<span class="num${stk(SL, c.key)}"><i>${esc(cellText(c, r))}</i></span>`;
+    return `<span class="${(c.key === 'inv' ? 'inv' : 'tx') + stk(SL, c.key)}"><i>${esc(cellText(c, r))}</i></span>`;
   }).join('');
   const cur = UI.card && UI.card.uuid === r.uuid ? ' cur' : '';
   return `<div class="tr${sel ? ' sel' : ''}${cur}${r.pin ? ' pin' : ''}${UI.hlU === r.uuid ? ' hl' : ''}" data-u="${r.uuid}">${cb}${cells}</div>`;
@@ -553,7 +558,7 @@ function renderHead(cols, tpl) {
   const th = $('#th'); if (!th) return;
   const showCb = isWide() || UI.selMode;
   const SL = stickyLefts(cols);
-  th.innerHTML = (showCb ? `<span class="${stk(SL, 'cb').slice(1)}"></span>` : '') + cols.map(c => `<span data-k="${c.key}" class="${UI.sort && UI.sort.key === c.key ? 'srt ' : ''}${c.kind === 'number' ? 'num' : c.kind === 'check' ? 'mid' : ''}${UI.colf && UI.colf[c.key] ? ' flt' : ''}${c.kind === 'id' ? stk(SL, 'id') : c.key === 'inv' ? stk(SL, 'inv') : ''}"><i>${esc(colName(c))}${UI.sort && UI.sort.key === c.key ? (UI.sort.dir > 0 ? ' ▲' : ' ▼') : ''}</i><u class="rz" data-k="${c.key}"></u></span>`).join('');
+  th.innerHTML = (showCb ? `<span class="${stk(SL, 'cb').slice(1)}"></span>` : '') + cols.map(c => `<span data-k="${c.key}" class="${UI.sort && UI.sort.key === c.key ? 'srt ' : ''}${c.kind === 'number' ? 'num' : c.kind === 'check' ? 'mid' : ''}${UI.colf && UI.colf[c.key] ? ' flt' : ''}${stk(SL, stkKey(c))}"><i>${esc(colName(c))}${UI.sort && UI.sort.key === c.key ? (UI.sort.dir > 0 ? ' ▲' : ' ▼') : ''}</i><u class="rz" data-k="${c.key}"></u></span>`).join('');
 }
 function bindResize() {
   const th = $('#th'); if (!th) return;
@@ -727,7 +732,7 @@ function jmpUpdate() { const b = $('#jmpbtn'), tw = $('#tw'); if (!b || !tw || !
 function setSort(key, dir) { UI.sort = dir ? { key, dir } : null; H.sortBy = H.sortBy || {}; H.sortBy[UI.tab || ''] = UI.sort ? { ...UI.sort } : null; saveHeader(); refreshList(); } // the chosen order is a setting of THIS device (not synced)
 function autoFit(c) {
   const cv = document.createElement('canvas').getContext('2d'); const fs = parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.9;
-  cv.font = `${fs}px Inter, system-ui, sans-serif`; let mx = cv.measureText(colName(c)).width + 24;
+  cv.font = `${fs}px ${getComputedStyle(document.body).fontFamily}`; let mx = cv.measureText(colName(c)).width + 24;
   const recs = UI.list || []; const step = Math.max(1, Math.floor(recs.length / 3000));
   for (let i = 0; i < recs.length; i += step) { const w = cv.measureText(cellVal(c, recs[i])).width; if (w > mx) mx = w; }
   setColW(c, Math.min(420, mx + 20)); applyLayout(tableCols()); saveHeader();
