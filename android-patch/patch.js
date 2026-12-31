@@ -393,7 +393,7 @@ public class GaznaIntentPlugin extends Plugin {
 // 7) TRIAL: native records list, installed next to the normal app under its own package id and name
 {
   const dir = 'android/app/src/main/java/app/gazna/archive';
-  for (const f of ['GaznaListPlugin.java', 'NativeRows.java', 'NativeTop.java']) fs.copyFileSync(path.join('android-native', f), path.join(dir, f));
+  for (const f of ['GaznaListPlugin.java', 'NativeRows.java']) fs.copyFileSync(path.join('android-native', f), path.join(dir, f));
   const edit = (file, from, to) => {
     const s = fs.readFileSync(file, 'utf8');
     if (!from.test(s)) throw new Error('trial patch: not found in ' + file + ': ' + from);

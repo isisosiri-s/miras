@@ -454,8 +454,6 @@ html:not(.pc) .appbar .ib.addtop svg{width:22px;height:22px}
 /* TRIAL: native rows are drawn under the page, so everything behind the list must be see-through */
 html.natlist,html.natlist body,html.natlist #app,html.natlist .shell,html.natlist .main,html.natlist #tw,html.natlist #rows{background:transparent!important}
 html.natlist #th,html.natlist #srail{opacity:0}
-html.nattop .toolbar,html.nattop .vtabs{background:transparent!important}
-html.nattop #mbMenu,html.nattop #tbRec,html.nattop #tbPin,html.nattop #chips .ftile,html.nattop #vtabs .vtrow{opacity:0}
 .natghost{position:fixed!important;inset:0;z-index:99999}
 .natghost,.natghost *{animation:none!important;transition:none!important}
 

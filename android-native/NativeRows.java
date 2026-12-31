@@ -174,6 +174,20 @@ class NativeRows extends FrameLayout {
         }
     }
 
+    // tells when rows with contents are really on the screen (the lock screen waits for this)
+    void painted(final Runnable done) {
+        final int[] left = { 60, 2 };   // give up after, frames to let pass once they are there
+        Choreographer.getInstance().postFrameCallback(new Choreographer.FrameCallback() {
+            @Override public void doFrame(long now) {
+                View v = list.getChildAt(0);
+                boolean there = v != null && ((Row) v).r != null && isShown() && !list.isLayoutRequested();
+                if (there) left[1]--;
+                if (left[1] <= 0 || --left[0] <= 0) done.run();
+                else Choreographer.getInstance().postFrameCallback(this);
+            }
+        });
+    }
+
     // the smoothness check: the list runs by itself (down and sideways, turning back at the ends), css px per second
     void auto(float vy, float vx, final int ms, final boolean slider, final Runnable done) {   // slider: as if the finger pulled it down and up
         final float[] v = { vy * d, vx * d };
@@ -426,22 +440,21 @@ class NativeRows extends FrameLayout {
             fresh = true;
             calm(this);
             cells = new StaticLayout[type.length];
-            int k = 4;
-            for (int i = 0; i < type.length; i++) {
-                if (type[i] == CB) continue;
-                int at = k++;
-                if (r == null || type[i] == CHECK) continue;
-                String s = r.optString(at);
-                if (s.isEmpty()) continue;
-                TextPaint p = type[i] == ID ? id : type[i] == INV ? inv : type[i] == NUM ? num : text;
-                int w = Math.max(1, Math.round(colW[i] - 17 * d));
-                cells[i] = StaticLayout.Builder.obtain(s, 0, s.length(), p, w)
-                        .setMaxLines(type[i] == TEXT ? 2 : 1).setEllipsize(TextUtils.TruncateAt.END).setEllipsizedWidth(w)
-                        .setLineSpacing(0, type[i] == TEXT ? 1.06f : 1f).setIncludePad(false)
-                        .setTextDirection(TextDirectionHeuristics.LTR)
-                        .setAlignment(type[i] == NUM ? Layout.Alignment.ALIGN_OPPOSITE : Layout.Alignment.ALIGN_NORMAL).build();
-            }
             invalidate();
+        }
+
+        // laid out when the column is first drawn: columns off the screen cost nothing
+        private StaticLayout cell(int i, int at) {
+            if (cells[i] != null) return cells[i];
+            String s = r.optString(at);
+            if (s.isEmpty()) return null;
+            TextPaint p = type[i] == ID ? id : type[i] == INV ? inv : type[i] == NUM ? num : text;
+            int w = Math.max(1, Math.round(colW[i] - 17 * d));
+            return cells[i] = StaticLayout.Builder.obtain(s, 0, s.length(), p, w)
+                    .setMaxLines(type[i] == TEXT ? 2 : 1).setEllipsize(TextUtils.TruncateAt.END).setEllipsizedWidth(w)
+                    .setLineSpacing(0, type[i] == TEXT ? 1.06f : 1f).setIncludePad(false)
+                    .setTextDirection(TextDirectionHeuristics.LTR)
+                    .setAlignment(type[i] == NUM ? Layout.Alignment.ALIGN_OPPOSITE : Layout.Alignment.ALIGN_NORMAL).build();
         }
 
         @Override protected void drawableStateChanged() { super.drawableStateChanged(); invalidate(); }
@@ -486,7 +499,7 @@ class NativeRows extends FrameLayout {
                     cv.clipRect(x, 0, x + colW[i], h);
                     if (type[i] == CB) box(cv, x + colW[i] / 2f, inner / 2f, isSel);
                     else if (type[i] == CHECK) mark(cv, x + colW[i] / 2f, inner / 2f, r.optInt(at) == 1);
-                    else if (cells[i] != null) { cv.translate(x + 8 * d, (inner - cells[i].getHeight()) / 2f); cells[i].draw(cv); }
+                    else { StaticLayout c = cell(i, at); if (c != null) { cv.translate(x + 8 * d, (inner - c.getHeight()) / 2f); c.draw(cv); } }
                     cv.restore();
                     paint.setStyle(Paint.Style.FILL);
                     paint.setColor(pinned ? cPinLine : cBorder);
