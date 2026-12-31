@@ -69,7 +69,7 @@ class NativeRows extends FrameLayout {
     private long hlStart, lastScroll;
     private boolean longFired;
     private final LruCache<String, Layout> made = new LruCache<>(3000);   // prepared cell texts
-    long layoutNs, drawNs;          // the smoothness check: time spent on rows while the slider runs
+    long layoutNs, drawNs, textNs;  // the smoothness check: time spent on rows while the slider runs (textNs: the part of drawNs that prepares texts)
     int autoFrames;
     private final PathInterpolator ease = new PathInterpolator(.25f, .1f, .25f, 1f), easeOut = new PathInterpolator(0f, 0f, .58f, 1f);
     private final Runnable longPress = new Runnable() { public void run() { fireLong(); } };
@@ -203,7 +203,7 @@ class NativeRows extends FrameLayout {
         final float[] v = { vy * d, vx * d };
         final long[] t = { 0, 0 };   // start, previous frame
         fling.forceFinished(true); list.stopScroll();
-        layoutNs = drawNs = 0; autoFrames = 0;
+        layoutNs = drawNs = textNs = 0; autoFrames = 0;
         if (slider) railMark(true);   // the page behaves as when the finger holds the slider
         Choreographer.getInstance().postFrameCallback(new Choreographer.FrameCallback() {
             @Override public void doFrame(long now) {
@@ -450,6 +450,18 @@ class NativeRows extends FrameLayout {
         return p;
     }
 
+    private Shader edgeShade;
+    private void edge(Canvas cv, float x, float h) {
+        if (edgeShade == null) edgeShade = new LinearGradient(0, 0, 5 * d, 0, 0x14000000, 0x00000000, Shader.TileMode.CLAMP);
+        paint.setColor(0xFF000000);
+        paint.setShader(edgeShade);
+        cv.save();
+        cv.translate(x, 0);
+        cv.drawRect(0, 0, 5 * d, h, paint);
+        cv.restore();
+        paint.setShader(null);
+    }
+
     // ---------- one row ----------
     private class Row extends View {
         private JSONArray r;
@@ -479,7 +491,11 @@ class NativeRows extends FrameLayout {
             // a text prepared once serves every row that shows it (and the row when it comes back)
             String key = type[i] + " " + w + " " + s;
             Layout kept = made.get(key);
-            if (kept == null) made.put(key, kept = prepare(s, p, w, side, type[i] == TEXT));
+            if (kept == null) {
+                long t0 = System.nanoTime();
+                made.put(key, kept = prepare(s, p, w, side, type[i] == TEXT));
+                textNs += System.nanoTime() - t0;
+            }
             return cells[i] = kept;
         }
 
@@ -548,11 +564,7 @@ class NativeRows extends FrameLayout {
                     paint.setColor(pinned ? cPinLine : cBorder);
                     cv.drawRect(x + colW[i] - d, 0, x + colW[i], inner, paint);
                     if (pinned) { paint.setColor(cPinBottom); cv.drawRect(x, inner - d, x + colW[i], inner, paint); }
-                    if (i == lastStick && level > 1) {   // soft shadow at the edge of the frozen columns
-                        paint.setShader(new LinearGradient(x + colW[i], 0, x + colW[i] + 5 * d, 0, 0x14000000, 0x00000000, Shader.TileMode.CLAMP));
-                        cv.drawRect(x + colW[i], 0, x + colW[i] + 5 * d, inner, paint);
-                        paint.setShader(null);
-                    }
+                    if (i == lastStick && level > 1) edge(cv, x + colW[i], inner);   // soft shadow at the edge of the frozen columns
                 }
             }
             paint.setStyle(Paint.Style.FILL);

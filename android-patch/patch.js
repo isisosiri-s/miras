@@ -400,6 +400,8 @@ public class GaznaIntentPlugin extends Plugin {
     fs.writeFileSync(file, s.replace(from, to));
   };
   edit(gp, /applicationId "app\.gazna\.archive"/, 'applicationId "app.gazna.archive.trial"');
+  // not debuggable: in a debuggable app Android runs the Java code without full optimisation (the rows are Java); signed with the same key, so it installs over
+  fs.appendFileSync(gp, '\nandroid {\n    buildTypes {\n        debug { debuggable false }\n    }\n}\n');
   edit(gp, /dependencies \{/, 'dependencies {\n    implementation "androidx.recyclerview:recyclerview:1.3.2"');
   const st = path.join(res, 'values/strings.xml');
   for (const n of ['app_name', 'title_activity_main']) edit(st, new RegExp('<string name="' + n + '">[^<]*</string>'), '<string name="' + n + '">Gazna проба</string>');

@@ -299,6 +299,7 @@ public class GaznaListPlugin extends Plugin {
                     o.put("frames", rows.autoFrames);
                     o.put("layout", Math.round(rows.layoutNs / 1e5 / n) / 10.0);
                     o.put("draw", Math.round(rows.drawNs / 1e5 / n) / 10.0);
+                    o.put("text", Math.round(rows.textNs / 1e5 / n) / 10.0);
                     call.resolve(o);
                 } });
             } catch (Exception e) { call.reject(String.valueOf(e)); }
