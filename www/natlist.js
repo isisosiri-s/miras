@@ -6,15 +6,21 @@
   if (!(Native.cap && Capacitor.getPlatform() === 'android')) return;
   const P = Native.plugin('GaznaList') || Native.cap.registerPlugin('GaznaList');
   const root = document.documentElement, orig = { renderWindow, refreshList, tabAnim, toggleSel };
-  const NL = { handles: new Map(), sets: new Map(), sent: new Map(), records: null, job: null, appear: '', next: 1, list: null, cid: 0, rev: null, gen: 0, style: '', head: '', frame: '', state: '', sel: false, top: 0, lockMs: null, hold: 0, left: 0, pt: 0, x: 0, y: 0, q: 0, shown: false, drawn: false, failed: false, ghost: null };
+  const NL = { handles: new Map(), sets: new Map(), sent: new Map(), records: null, job: null, appear: '', next: 1, list: null, cid: 0, rev: null, gen: 0, style: '', head: '', frame: '', state: '', sel: false, top: 0, lockMs: null, hold: 0, left: 0, pt: 0, x: 0, y: 0, q: 0, shown: false, drawn: false, failed: false, ghost: null, tab: null, calm: 0, ct: 0 };
   // the splash stays until the first rows are really on screen (app.js asks)
   window.natPending = () => !NL.failed && !NL.drawn && DB.unlocked && UI.route === 'books' && !(UI._lastKey !== undefined && UI.list && !UI.list.length);
 
-  const fail = e => { // any native error: fall back to the ordinary page list
-    console.warn('natlist', e); if (NL.failed) return; NL.failed = true; root.classList.remove('natlist'); unghost();
+  function pageList(sync) { // the ordinary list of the page instead of Android's
+    NL.failed = true; NL.shown = false; NL.frame = ''; NL.calm = 0; root.classList.remove('natlist'); unghost();
     const rows = $('#rows'); if (rows) { rows.style.height = rows.style.width = rows.style.paddingTop = ''; }
-    if (UI.vr) UI.vr.from = -1; P.frame({ shown: false }).catch(() => {}); if (UI.route === 'books') orig.refreshList();
-  };
+    if (UI.vr) UI.vr.from = -1; P.frame({ shown: false, sync }).catch(() => {}); if (UI.route === 'books') orig.refreshList();
+  }
+  function androidList() { // and back again
+    NL.failed = false; NL.list = null; NL.style = NL.head = NL.frame = NL.state = ''; NL.tab = null;
+    const rows = $('#rows'); if (rows) rows.textContent = '';
+    if (UI.route === 'books') refreshList();
+  }
+  const fail = e => { console.warn('natlist', e); if (!NL.failed) pageList(); }; // any native error: fall back to the page list
   const call = (name, data) => P[name](data).catch(fail);
   const handle = u => { let h = NL.handles.get(u); if (!h) { h = NL.next++; NL.handles.set(u, h); } return h; };
 
@@ -128,7 +134,7 @@
     if (NL.ghost && DB.unlocked && $('#main') && UI.route !== 'books') release(false);
     if (!on) {
       if (rows && UI.route === 'books' && (!UI.list || !UI.list.length)) rows.style.height = rows.style.width = '';
-      if (NL.shown) { NL.shown = false; NL.frame = ''; root.classList.remove('natlist'); call('frame', { shown: false }); }
+      if (NL.shown) { NL.shown = false; NL.frame = ''; root.classList.remove('natlist'); call('frame', { shown: false, sync: true }); } // leaves in the frame where the page's new screen appears
       return;
     }
     if (!root.classList.contains('natlist')) root.classList.add('natlist'); // only on a change: every class write wakes the observer
@@ -165,6 +171,8 @@
       if (moved || changed) msg.scroll = { x: NL.x, y: NL.y };
       const t1 = performance.now(), sent = call('apply', msg), prof = NL.prof;
       if (changed) sent.then(() => { if (prof) prof.send += performance.now() - t1; NL.drawn = true; if (NL.ghost) later(); });
+      if (changed && NL.tab !== null && NL.tab !== UI.tab) NL.calm = performance.now() + 250; // the kind was switched: its changes of the page are gathered into one
+      if (changed) NL.tab = UI.tab;
       if (changed) { NL.list = list; NL.cid = cid; NL.cl = cols; NL.rev = DB.rev; NL.job = { list, cols, cid, i: 0 }; clearTimeout(NL.pt); NL.pt = setTimeout(pump, 480); } // after the tab animation, not in the middle of it
     } else {
       if (put.length) call('rows', { cid, put });
@@ -184,14 +192,18 @@
     NL.shown = true;
     if (NL.ghost && NL.drawn) release(true);
   }
-  const later = () => { if (!NL.q) NL.q = requestAnimationFrame(timedSync); };
+  const later = () => {
+    const rest = NL.calm - performance.now();
+    if (rest > 0) { if (!NL.ct) NL.ct = setTimeout(() => { NL.ct = 0; NL.calm = 0; later(); }, rest); return; }
+    if (!NL.q) NL.q = requestAnimationFrame(timedSync);
+  };
   const timedSync = () => { const t0 = performance.now(); sync(); if (NL.prof) { NL.prof.sync += performance.now() - t0; NL.prof.times++; } };
 
   // the smoothness check (Settings): the app goes through its screens by itself and counts late frames; no record is changed
   const PERF = {
-    ru: ['Проверка плавности', 'Программа сама открывает и закрывает все свои экраны', 'Идёт проверка, не трогайте экран', 'Отправить', 'Закрыть', 'Прокрутка вниз', 'Прокрутка вбок', 'Вкладка', 'Карточка', 'Закреплённая карточка', 'Боковое меню', 'кадров', 'с опозданием', 'самый долгий', 'за', 'Не получилось проверить', 'открытие', 'закрытие', 'пропущено (нет записей)', 'Раздел', 'пропущено (нет закреплённых)', 'Поиск', 'Фильтр', 'Сортировка по колонке', 'Фильтр по колонке', 'Меню колонки', 'Режим выделения', 'Ползунок', 'Кнопка вверх/вниз', 'Новая запись (без сохранения)', 'Стрелки в карточке', 'Изменить вид', 'Прокрутка раздела', 'Окно новой папки', 'Окно экспорта', 'Смена темы', 'отбор', 'страница', 'подготовка списка', 'передача в Android', 'на кадр: строки', 'рисование', 'долгий кадр: ожидание', 'расчёт', 'вывод', 'видеочип', 'страница занята', 'Без анимации'],
-    tk: ['Ýumşaklyk barlagy', 'Programma ähli ekranlaryny özi açyp ýapýar', 'Barlanýar, ekrana degmäň', 'Ibermek', 'Ýapmak', 'Aşak aýlamak', 'Gapdala aýlamak', 'Bölüm goýmasy', 'Kartoçka', 'Berkidilen kartoçka', 'Gapdal menýu', 'kadr', 'gijä galan', 'iň uzyny', 'wagty', 'Barlap bolmady', 'açylyşy', 'ýapylyşy', 'geçildi (ýazgy ýok)', 'Bölüm', 'geçildi (berkidilen ýok)', 'Gözleg', 'Süzgüç', 'Sütün boýunça tertip', 'Sütün süzgüji', 'Sütün menýusy', 'Saýlama tertibi', 'Ýörite slaýder', 'Ýokary/aşak düwmesi', 'Täze ýazgy (saklanmaýar)', 'Kartoçkadaky oklar', 'Görnüşini üýtget', 'Bölümi aýlamak', 'Täze bukja penjiresi', 'Eksport penjiresi', 'Temany çalyşmak', 'saýlamak', 'sahypa', 'sanaw taýýarlygy', 'Android-e geçirmek', 'her kadrda setirler', 'çyzmak', 'uzyn kadr: garaşmak', 'hasaplamak', 'çykarmak', 'grafika çipi', 'sahypa meşgul', 'Animasiýasyz'],
-    en: ['Smoothness check', 'The app opens and closes all of its screens by itself', 'Checking, do not touch the screen', 'Send', 'Close', 'Scrolling down', 'Scrolling sideways', 'Tab', 'Card', 'Pinned card', 'Side menu', 'frames', 'late', 'longest', 'in', 'The check failed', 'opening', 'closing', 'skipped (no records)', 'Screen', 'skipped (nothing pinned)', 'Search', 'Filter', 'Sort by column', 'Column filter', 'Column menu', 'Selection mode', 'Slider', 'Up/down button', 'New record (not saved)', 'Card arrows', 'Change kind', 'Scrolling a screen', 'New folder window', 'Export window', 'Theme switch', 'filtering', 'page', 'preparing the list', 'passing to Android', 'rows per frame', 'drawing', 'longest frame: waiting', 'layout', 'output', 'graphics chip', 'page away', 'Without animation'],
+    ru: ['Проверка плавности', 'Программа сама открывает и закрывает все свои экраны', 'Идёт проверка, не трогайте экран', 'Отправить', 'Закрыть', 'Прокрутка вниз', 'Прокрутка вбок', 'Вкладка', 'Карточка', 'Закреплённая карточка', 'Боковое меню', 'кадров', 'с опозданием', 'самый долгий', 'за', 'Не получилось проверить', 'открытие', 'закрытие', 'пропущено (нет записей)', 'Раздел', 'пропущено (нет закреплённых)', 'Поиск', 'Фильтр', 'Сортировка по колонке', 'Фильтр по колонке', 'Меню колонки', 'Режим выделения', 'Ползунок', 'Кнопка вверх/вниз', 'Новая запись (без сохранения)', 'Стрелки в карточке', 'Изменить вид', 'Прокрутка раздела', 'Окно новой папки', 'Окно экспорта', 'Смена темы', 'отбор', 'страница', 'подготовка списка', 'передача в Android', 'на кадр: строки', 'рисование', 'долгий кадр: ожидание', 'расчёт', 'вывод', 'видеочип', 'страница занята', 'Без анимации', 'Без Android-списка'],
+    tk: ['Ýumşaklyk barlagy', 'Programma ähli ekranlaryny özi açyp ýapýar', 'Barlanýar, ekrana degmäň', 'Ibermek', 'Ýapmak', 'Aşak aýlamak', 'Gapdala aýlamak', 'Bölüm goýmasy', 'Kartoçka', 'Berkidilen kartoçka', 'Gapdal menýu', 'kadr', 'gijä galan', 'iň uzyny', 'wagty', 'Barlap bolmady', 'açylyşy', 'ýapylyşy', 'geçildi (ýazgy ýok)', 'Bölüm', 'geçildi (berkidilen ýok)', 'Gözleg', 'Süzgüç', 'Sütün boýunça tertip', 'Sütün süzgüji', 'Sütün menýusy', 'Saýlama tertibi', 'Ýörite slaýder', 'Ýokary/aşak düwmesi', 'Täze ýazgy (saklanmaýar)', 'Kartoçkadaky oklar', 'Görnüşini üýtget', 'Bölümi aýlamak', 'Täze bukja penjiresi', 'Eksport penjiresi', 'Temany çalyşmak', 'saýlamak', 'sahypa', 'sanaw taýýarlygy', 'Android-e geçirmek', 'her kadrda setirler', 'çyzmak', 'uzyn kadr: garaşmak', 'hasaplamak', 'çykarmak', 'grafika çipi', 'sahypa meşgul', 'Animasiýasyz', 'Android sanawsyz'],
+    en: ['Smoothness check', 'The app opens and closes all of its screens by itself', 'Checking, do not touch the screen', 'Send', 'Close', 'Scrolling down', 'Scrolling sideways', 'Tab', 'Card', 'Pinned card', 'Side menu', 'frames', 'late', 'longest', 'in', 'The check failed', 'opening', 'closing', 'skipped (no records)', 'Screen', 'skipped (nothing pinned)', 'Search', 'Filter', 'Sort by column', 'Column filter', 'Column menu', 'Selection mode', 'Slider', 'Up/down button', 'New record (not saved)', 'Card arrows', 'Change kind', 'Scrolling a screen', 'New folder window', 'Export window', 'Theme switch', 'filtering', 'page', 'preparing the list', 'passing to Android', 'rows per frame', 'drawing', 'longest frame: waiting', 'layout', 'output', 'graphics chip', 'page away', 'Without animation', 'Without the Android list'],
   };
   const P9 = i => (PERF[LANG] || PERF.en)[i];
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -324,6 +336,18 @@
           if (col) await windowPart(part, 25, () => { colMenu(col.key); });
           if ($('.ftile[data-f="scanned"]')) for (const f of ['scanned', UI.filter]) await part(`${P9(22)} «${$(`.ftile[data-f="${f}"] .tl`).textContent}»`, () => { $(`.ftile[data-f="${f}"]`).click(); });
         } finally { animLevel = real; root.dataset.anim = was; } // eslint-disable-line no-global-assign
+      }
+      // the same windows with the page's own list, to see whether the Android list under them costs anything
+      if (!NL.failed) {
+        try {
+          pageList(true); await wait(900);
+          lines.push(`--- ${P9(48)} ---`);
+          if (plain) await card(8, plain);
+          await part(`${P9(10)}, ${P9(16)}`, () => openMenu());
+          await part(`${P9(10)}, ${P9(17)}`, () => { const s = $('.dscrim'); if (s) s.click(); });
+          const col = tableCols().find(c => c.kind !== 'id' && c.kind !== 'check');
+          if (col) await windowPart(part, 25, () => { colMenu(col.key); });
+        } finally { androidList(); await wait(700); }
       }
       const text = [`Gazna ${APP_VERSION} · ${info.phone} · ${Math.round(info.hz)} Hz`, ...lines].join('\n');
       const send = await ask({ title: P9(0), html: `<div class="hint" style="padding:4px 0;white-space:pre-line;max-height:55vh;overflow:auto">${esc(text)}</div>`, buttons: [{ label: P9(4), v: null }, { label: P9(3), v: 1, cls: 'b1' }] });

@@ -24,6 +24,7 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.animation.PathInterpolator;
+import android.util.LruCache;
 import android.widget.FrameLayout;
 import android.widget.OverScroller;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -67,6 +68,7 @@ class NativeRows extends FrameLayout {
     private int level = 2;
     private long hlStart, lastScroll;
     private boolean longFired;
+    private final LruCache<String, Layout> made = new LruCache<>(3000);   // prepared cell texts
     long layoutNs, drawNs;          // the smoothness check: time spent on rows while the slider runs
     int autoFrames;
     private final PathInterpolator ease = new PathInterpolator(.25f, .1f, .25f, 1f), easeOut = new PathInterpolator(0f, 0f, .58f, 1f);
@@ -282,6 +284,7 @@ class NativeRows extends FrameLayout {
         wantX = Math.min(wantX, maxX);
         text = tp(fs * 0.9f, cText, false); inv = tp(fs * 0.9f, cText, true);
         id = tp(fs * 0.8f, cMuted, false); num = tp(fs * 0.9f, cText, false);
+        made.evictAll();   // made with the paints above
         JSONArray cols = s.optJSONArray("cols");
         int n = cols.length();
         type = new int[n]; colX = new float[n]; colW = new float[n]; stick = new boolean[n]; lastStick = -1;
@@ -462,12 +465,20 @@ class NativeRows extends FrameLayout {
             TextPaint p = type[i] == ID ? id : type[i] == INV ? inv : type[i] == NUM ? num : text;
             int w = Math.max(1, Math.round(colW[i] - 17 * d));
             Layout.Alignment side = type[i] == NUM ? Layout.Alignment.ALIGN_OPPOSITE : Layout.Alignment.ALIGN_NORMAL;
+            // a text prepared once serves every row that shows it (and the row when it comes back)
+            String key = type[i] + " " + w + " " + s;
+            Layout kept = made.get(key);
+            if (kept == null) made.put(key, kept = prepare(s, p, w, side, type[i] == TEXT));
+            return cells[i] = kept;
+        }
+
+        private Layout prepare(String s, TextPaint p, int w, Layout.Alignment side, boolean two) {
             // most cells are one short line: the light layout draws them the same and is made much faster
             BoringLayout.Metrics one = BoringLayout.isBoring(s, p);
-            if (one != null && one.width <= w) return cells[i] = BoringLayout.make(s, p, w, side, 1f, 0f, one, false);
-            return cells[i] = StaticLayout.Builder.obtain(s, 0, s.length(), p, w)
-                    .setMaxLines(type[i] == TEXT ? 2 : 1).setEllipsize(TextUtils.TruncateAt.END).setEllipsizedWidth(w)
-                    .setLineSpacing(0, type[i] == TEXT ? 1.06f : 1f).setIncludePad(false)
+            if (one != null && one.width <= w) return BoringLayout.make(s, p, w, side, 1f, 0f, one, false);
+            return StaticLayout.Builder.obtain(s, 0, s.length(), p, w)
+                    .setMaxLines(two ? 2 : 1).setEllipsize(TextUtils.TruncateAt.END).setEllipsizedWidth(w)
+                    .setLineSpacing(0, two ? 1.06f : 1f).setIncludePad(false)
                     .setTextDirection(TextDirectionHeuristics.LTR)
                     .setAlignment(side).build();
         }
