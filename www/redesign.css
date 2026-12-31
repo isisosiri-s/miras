@@ -287,8 +287,9 @@ html[data-anim="3"] .appbar.mob .rpsbox{transition:opacity .2s,clip-path .26s cu
 /* the burger sits at the same place on every screen: same inset and height as the list's top row */
 .appbar.mob{height:64px;padding:0 12px;box-sizing:border-box}
 /* ---- shadows follow the animation level: 1 flat, 2 light, 3 deep ---- */
+/* windows stay without the deep shadow: it made them stutter as they opened */
 html[data-anim="1"] *,html[data-anim="1"] *::before,html[data-anim="1"] *::after{box-shadow:none!important}
-html[data-anim="3"] .fab,html[data-anim="3"] .modal,html[data-anim="3"] .drawer,html[data-anim="3"] .rp-item,html[data-anim="3"] .rp-row,html[data-anim="3"] .rp-c,html[data-anim="3"] .tile,html[data-anim="3"] .ftile,html[data-anim="3"] .group{box-shadow:0 6px 20px rgba(40,20,0,.22),0 1px 3px rgba(40,20,0,.18)}
+html[data-anim="3"] .fab,html[data-anim="3"] .drawer,html[data-anim="3"] .rp-item,html[data-anim="3"] .rp-row,html[data-anim="3"] .rp-c,html[data-anim="3"] .tile,html[data-anim="3"] .ftile,html[data-anim="3"] .group:not(.modal .group){box-shadow:0 6px 20px rgba(40,20,0,.22),0 1px 3px rgba(40,20,0,.18)}
 html[data-anim="3"] .tr.on,html[data-anim="3"] .rp-row.drag{box-shadow:0 10px 26px rgba(40,20,0,.32)}
 
 /* PC: the card footer must never be pushed out of the window */

@@ -297,7 +297,7 @@
   }
   // the running list and a finger on it: it must go sideways when pulled sideways, and a mere touch must only stop it
   async function touchParts(lines) {
-    const W = { ru: ['Касания на ходу', 'потянуть вбок', 'поехал вбок', 'коснуться', 'карточка открылась', 'да', 'нет', 'проверить нечем', 'список не разогнался'], tk: ['Hereketde degmek', 'gapdala çekmek', 'gapdala gitdi', 'degmek', 'kartoçka açyldy', 'hawa', 'ýok', 'barlap bolmaýar', 'sanaw hereketlenmedi'], en: ['Touching a running list', 'pull sideways', 'went sideways', 'touch', 'card opened', 'yes', 'no', 'cannot be checked', 'the list did not run'] };
+    const W = { ru: ['Касания на ходу', 'потянуть вбок', 'поехал вбок', 'коснуться', 'карточка не открылась (так и надо)', 'да', 'нет', 'проверить нечем', 'список не разогнался'], tk: ['Hereketde degmek', 'gapdala çekmek', 'gapdala gitdi', 'degmek', 'kartoçka açylmady (dogrusy şeýle)', 'hawa', 'ýok', 'barlap bolmaýar', 'sanaw hereketlenmedi'], en: ['Touching a running list', 'pull sideways', 'went sideways', 'touch', 'card did not open (correct)', 'yes', 'no', 'cannot be checked', 'the list did not run'] };
     const w = W[LANG] || W.en, tw = $('#tw');
     if (!tw) return;
     const x = tw.scrollLeft, y = tw.scrollTop;
@@ -307,7 +307,7 @@
       for (let i = 0; i < 3; i++) {
         let r = null;
         try { r = await Promise.race([P.probe({ sideways }), wait(3000).then(() => null)]); } catch (e) { /* reported below */ }
-        got.push(!r || !r.possible ? w[7] : !r.running ? w[8] : (sideways ? r.moved : r.opened) ? w[5] : w[6]);
+        got.push(!r || !r.possible ? w[7] : !r.running ? w[8] : (sideways ? r.moved : !r.opened) ? w[5] : w[6]);
         await wait(500);
       }
       lines.push(`${w[sideways ? 1 : 3]}, ${w[sideways ? 2 : 4]}: ${got.join(' / ')}`);

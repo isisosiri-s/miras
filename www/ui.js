@@ -300,11 +300,11 @@ async function setLang(l) {
 function animRoute(cls = 'routein') { const m = $('#main'); if (!m) return; m.classList.remove('routein', 'routefwd', 'routeback'); void m.offsetWidth; m.classList.add(cls); clearTimeout(UI._arT); UI._arT = setTimeout(() => m.classList.remove('routein', 'routefwd', 'routeback'), 600); /* a finished route animation must not stay on #main: switching the animation level to minimal changed its name and replayed it over the whole screen (the jerk) */ if (animLevel() >= 3) setTimeout(countUpAll, 40); }
 function goRoute(r, from) {
   if (r === UI.route) return;
-  if (r === 'books') { UI.routeParent = null; if (UI.routeLayer) { const l = UI.routeLayer; UI.routeLayer = null; dropLayer(l); } UI.route = 'books'; renderRoute(); animRoute(); return; }
+  if (r === 'books') { UI.routeParent = null; if (UI.routeLayer) { const l = UI.routeLayer; UI.routeLayer = null; dropLayer(l); } UI.route = 'books'; renderRoute(); animRoute(); const f = $('#fab'); if (f) f.style.animation = 'none'; return; }
   if (UI.card) closeCard(false).then(ok => { if (ok) goRoute(r, from); });
   else {
     if (!UI.routeLayer) {
-      UI.routeLayer = pushLayer({ onBack: () => { if (UI.route === 'reports' && repBack()) return false; if (UI.routeParent && UI.routeParent !== UI.route) { const par = UI.routeParent; UI.route = par; UI.routeParent = null; const rr = renderRoute(); animRoute('routeback'); const fixSc = () => { const pg = $('.page'), ps = UI._pgScroll && UI._pgScroll[par]; if (pg && ps) pg.scrollTop = ps; }; fixSc(); if (rr && rr.then) rr.then(fixSc); return false; } UI.route = 'books'; UI.routeLayer = null; renderRoute(); return true; } });
+      UI.routeLayer = pushLayer({ onBack: () => { if (UI.route === 'reports' && repBack()) return false; if (UI.routeParent && UI.routeParent !== UI.route) { const par = UI.routeParent; UI.route = par; UI.routeParent = null; const rr = renderRoute(); animRoute('routeback'); const fixSc = () => { const pg = $('.page'), ps = UI._pgScroll && UI._pgScroll[par]; if (pg && ps) pg.scrollTop = ps; }; fixSc(); if (rr && rr.then) rr.then(fixSc); return false; } UI.route = 'books'; UI.routeLayer = null; renderRoute(); const f = $('#fab'); if (f) f.style.animation = 'none'; return true; } });
     }
     if (from) { const pg = $('.page'); (UI._pgScroll = UI._pgScroll || {})[from] = pg ? pg.scrollTop : 0; } // the screen we came from keeps its place for the way back
     UI.routeParent = from || null; UI.route = r; renderRoute(); animRoute(from ? 'routefwd' : 'routein');
