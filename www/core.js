@@ -416,6 +416,18 @@ function liveRecords() { return DB.records.filter(isLive); }
 function maxId(ty) { ty = ty || ''; let m = 0; for (const r of DB.records) if ((r.type || '') === ty && r.id > m) m = r.id; return m; }
 const tyOf = r => r.type || '';
 function searchKey(r) { return r._s || (r._s = norm(`${r.inv || ''} ${r.title || ''} ${r.author || ''} ${r.note || ''}`)); }
+// the search text of every record is prepared in small portions after the list is shown, so the first search does not have to do it all at once
+let _warmRecs = null, _warmRev = -1;
+function warmSearch() {
+  if (_warmRecs === DB.records && _warmRev === DB.rev) return;
+  const recs = _warmRecs = DB.records; _warmRev = DB.rev; let i = 0;
+  const step = () => {
+    if (DB.records !== recs) return; // locked or reloaded meanwhile
+    const t0 = performance.now(); while (i < recs.length && performance.now() - t0 < 6) searchKey(recs[i++]);
+    if (i < recs.length) setTimeout(step, 30);
+  };
+  setTimeout(step, 600);
+}
 function invKey(s) { return norm(s).replace(/\s+/g, ''); }
 function invMap() {
   if (DB._invMap && DB._invRev === DB.rev) return DB._invMap;

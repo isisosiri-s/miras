@@ -792,6 +792,7 @@ async function colFilterDlg(c) {
 }
 function refreshList() {
   if (UI.route !== 'books') return;
+  warmSearch();
   { // measure the list geometry BEFORE the DOM is rewritten: the layout is still clean, so no forced reflow of the whole table
     const v0 = UI.vr, rw = $('#rows'), tw0 = $('#tw');
     if (v0 && !v0.geo && rw && tw0) v0.geo = { rt: rw.getBoundingClientRect().top - tw0.getBoundingClientRect().top + tw0.scrollTop, h: tw0.clientHeight || 600 };

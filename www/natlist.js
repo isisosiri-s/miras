@@ -211,9 +211,9 @@
 
   // the smoothness check (Settings): the app goes through its screens by itself and counts late frames; no record is changed
   const PERF = {
-    ru: ['Проверка плавности', 'Программа сама открывает и закрывает все свои экраны', 'Идёт проверка, не трогайте экран', 'Отправить', 'Закрыть', 'Прокрутка вниз', 'Прокрутка вбок', 'Вкладка', 'Карточка', 'Закреплённая карточка', 'Боковое меню', 'кадров', 'с опозданием', 'самый долгий', 'за', 'Не получилось проверить', 'открытие', 'закрытие', 'пропущено (нет записей)', 'Раздел', 'пропущено (нет закреплённых)', 'Поиск', 'Фильтр', 'Сортировка по колонке', 'Фильтр по колонке', 'Меню колонки', 'Режим выделения', 'Ползунок', 'Кнопка вверх/вниз', 'Новая запись (без сохранения)', 'Стрелки в карточке', 'Изменить вид', 'Прокрутка раздела', 'Окно новой папки', 'Окно экспорта', 'Смена темы', 'отбор', 'страница', 'подготовка списка', 'передача в Android', 'на кадр: строки', 'рисование', 'долгий кадр: ожидание', 'расчёт', 'вывод', 'видеочип', 'страница занята', 'Без анимации', 'Без Android-списка', 'из них тексты'],
-    tk: ['Ýumşaklyk barlagy', 'Programma ähli ekranlaryny özi açyp ýapýar', 'Barlanýar, ekrana degmäň', 'Ibermek', 'Ýapmak', 'Aşak aýlamak', 'Gapdala aýlamak', 'Bölüm goýmasy', 'Kartoçka', 'Berkidilen kartoçka', 'Gapdal menýu', 'kadr', 'gijä galan', 'iň uzyny', 'wagty', 'Barlap bolmady', 'açylyşy', 'ýapylyşy', 'geçildi (ýazgy ýok)', 'Bölüm', 'geçildi (berkidilen ýok)', 'Gözleg', 'Süzgüç', 'Sütün boýunça tertip', 'Sütün süzgüji', 'Sütün menýusy', 'Saýlama tertibi', 'Ýörite slaýder', 'Ýokary/aşak düwmesi', 'Täze ýazgy (saklanmaýar)', 'Kartoçkadaky oklar', 'Görnüşini üýtget', 'Bölümi aýlamak', 'Täze bukja penjiresi', 'Eksport penjiresi', 'Temany çalyşmak', 'saýlamak', 'sahypa', 'sanaw taýýarlygy', 'Android-e geçirmek', 'her kadrda setirler', 'çyzmak', 'uzyn kadr: garaşmak', 'hasaplamak', 'çykarmak', 'grafika çipi', 'sahypa meşgul', 'Animasiýasyz', 'Android sanawsyz', 'şondan tekstler'],
-    en: ['Smoothness check', 'The app opens and closes all of its screens by itself', 'Checking, do not touch the screen', 'Send', 'Close', 'Scrolling down', 'Scrolling sideways', 'Tab', 'Card', 'Pinned card', 'Side menu', 'frames', 'late', 'longest', 'in', 'The check failed', 'opening', 'closing', 'skipped (no records)', 'Screen', 'skipped (nothing pinned)', 'Search', 'Filter', 'Sort by column', 'Column filter', 'Column menu', 'Selection mode', 'Slider', 'Up/down button', 'New record (not saved)', 'Card arrows', 'Change kind', 'Scrolling a screen', 'New folder window', 'Export window', 'Theme switch', 'filtering', 'page', 'preparing the list', 'passing to Android', 'rows per frame', 'drawing', 'longest frame: waiting', 'layout', 'output', 'graphics chip', 'page away', 'Without animation', 'Without the Android list', 'of which texts'],
+    ru: ['Проверка плавности', 'Программа сама открывает и закрывает все свои экраны', 'Идёт проверка, не трогайте экран', 'Отправить', 'Закрыть', 'Прокрутка вниз', 'Прокрутка вбок', 'Вкладка', 'Карточка', 'Закреплённая карточка', 'Боковое меню', 'кадров', 'с опозданием', 'самый долгий', 'за', 'Не получилось проверить', 'открытие', 'закрытие', 'пропущено (нет записей)', 'Раздел', 'пропущено (нет закреплённых)', 'Поиск', 'Фильтр', 'Сортировка по колонке', 'Фильтр по колонке', 'Меню колонки', 'Режим выделения', 'Ползунок', 'Кнопка вверх/вниз', 'Новая запись (без сохранения)', 'Стрелки в карточке', 'Изменить вид', 'Прокрутка раздела', 'Окно новой папки', 'Окно экспорта', 'Смена темы', 'отбор', 'страница', 'подготовка списка', 'передача в Android', 'на кадр: строки', 'рисование', 'долгий кадр: ожидание', 'расчёт', 'вывод', 'видеочип', 'страница занята', 'Без анимации', 'Без Android-списка', 'из них тексты', 'Поисковый текст готов заранее'],
+    tk: ['Ýumşaklyk barlagy', 'Programma ähli ekranlaryny özi açyp ýapýar', 'Barlanýar, ekrana degmäň', 'Ibermek', 'Ýapmak', 'Aşak aýlamak', 'Gapdala aýlamak', 'Bölüm goýmasy', 'Kartoçka', 'Berkidilen kartoçka', 'Gapdal menýu', 'kadr', 'gijä galan', 'iň uzyny', 'wagty', 'Barlap bolmady', 'açylyşy', 'ýapylyşy', 'geçildi (ýazgy ýok)', 'Bölüm', 'geçildi (berkidilen ýok)', 'Gözleg', 'Süzgüç', 'Sütün boýunça tertip', 'Sütün süzgüji', 'Sütün menýusy', 'Saýlama tertibi', 'Ýörite slaýder', 'Ýokary/aşak düwmesi', 'Täze ýazgy (saklanmaýar)', 'Kartoçkadaky oklar', 'Görnüşini üýtget', 'Bölümi aýlamak', 'Täze bukja penjiresi', 'Eksport penjiresi', 'Temany çalyşmak', 'saýlamak', 'sahypa', 'sanaw taýýarlygy', 'Android-e geçirmek', 'her kadrda setirler', 'çyzmak', 'uzyn kadr: garaşmak', 'hasaplamak', 'çykarmak', 'grafika çipi', 'sahypa meşgul', 'Animasiýasyz', 'Android sanawsyz', 'şondan tekstler', 'Gözleg teksti öňünden taýýar'],
+    en: ['Smoothness check', 'The app opens and closes all of its screens by itself', 'Checking, do not touch the screen', 'Send', 'Close', 'Scrolling down', 'Scrolling sideways', 'Tab', 'Card', 'Pinned card', 'Side menu', 'frames', 'late', 'longest', 'in', 'The check failed', 'opening', 'closing', 'skipped (no records)', 'Screen', 'skipped (nothing pinned)', 'Search', 'Filter', 'Sort by column', 'Column filter', 'Column menu', 'Selection mode', 'Slider', 'Up/down button', 'New record (not saved)', 'Card arrows', 'Change kind', 'Scrolling a screen', 'New folder window', 'Export window', 'Theme switch', 'filtering', 'page', 'preparing the list', 'passing to Android', 'rows per frame', 'drawing', 'longest frame: waiting', 'layout', 'output', 'graphics chip', 'page away', 'Without animation', 'Without the Android list', 'of which texts', 'Search text prepared in advance'],
   };
   const P9 = i => (PERF[LANG] || PERF.en)[i];
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -221,9 +221,11 @@
   // open a window of the page and close it again without choosing anything
   async function windowPart(part, label, open) {
     const n = UI.layers.length;
-    await part(`${P9(label)}, ${P9(16)}`, async () => { open(); await wait(0); });
-    if (document.activeElement) document.activeElement.blur();
-    if (UI.layers.length > n) await part(`${P9(label)}, ${P9(17)}`, () => history.back());
+    await part.series(`${P9(label)}, ${P9(16)}`, `${P9(label)}, ${P9(17)}`, async () => { open(); await wait(0); }, () => {
+      if (document.activeElement) document.activeElement.blur();
+      if (UI.layers.length <= n) return false;
+      history.back();
+    });
   }
   async function glide(el, ms) { // scroll an element to its end and back, frame by frame
     const max = el.scrollHeight - el.clientHeight, t0 = performance.now();
@@ -240,6 +242,7 @@
     const top = () => { const w = $('#tw'); if (w) w.scrollTop = 0; };
     const find = v => () => { const q = $('#q'); q.value = v; UI.q = v; refreshList(); renderTabs(); top(); }; // what typing does, without its short pause
     const word = String(plain.title || plain.inv || '').slice(0, 3);
+    { const live = DB.records.filter(isLive); lines.push(`${P9(50)}: ${live.filter(r => r._s != null).length} / ${live.length}`); }
     if ($('#q') && word) { await part(P9(21), find(word)); await part(P9(21), find(was.q)); }
     for (const f of ['scanned', 'not', 'all']) { const b = $(`.ftile[data-f="${f}"]`); if (b) await part(`${P9(22)} «${b.querySelector('.tl').textContent}»`, () => { $(`.ftile[data-f="${f}"]`).click(); }); }
     if ($('#tbRec')) { await part(`${P9(22)} «${t('f_recent')}»`, () => $('#tbRec').click()); await part(`${P9(22)} «${t('f_recent')}»`, () => $('#tbRec').click()); }
@@ -286,17 +289,39 @@
     const focus = HTMLElement.prototype.focus; HTMLElement.prototype.focus = function () {}; // no keyboard while the check opens its windows
     const unlocked = () => { if (document.hidden || document.querySelector('.lockscr')) throw new Error('interrupted'); };
     // one measured step: `run` starts the action; "in N ms" = until the first frame after it
-    const part = async (name, run, pause = 700, timed = true) => {
+    const meter = async (run, pause) => {
       unlocked(); await P.meterStart({});
       let prev = performance.now(), gap = 0, watching = true; // the longest time the page could not start a new frame
       const tick = () => { const now = performance.now(); gap = Math.max(gap, now - prev); prev = now; if (watching) requestAnimationFrame(tick); };
       requestAnimationFrame(tick);
       const t0 = performance.now(); await run(); await drawn(); const ms = Math.round(performance.now() - t0);
       await wait(pause); watching = false; const m = await P.meterStop({}); info = m;
-      lines.push(`${name}: ${m.frames} ${P9(11)}, ${P9(12)} ${m.frames ? Math.round(m.late / m.frames * 100) : 0}%, ${P9(13)} ${Math.round(m.worst)} ms${timed ? `, ${P9(14)} ${ms} ms` : ''}`);
-      const p = m.parts;
-      if (m.worst > 45 && p && p.length === 5) lines.push(`   ${P9(42)} ${p[0]}, ${P9(43)} ${p[1]}, ${P9(41)} ${p[2]}, ${P9(44)} ${p[3]}, ${P9(45)} ${p[4]}; ${P9(46)} ${Math.round(gap)} ms`);
+      return { frames: m.frames, late: m.late, worst: m.worst, parts: m.parts, gap, ms };
     };
+    const report = (name, r, timed) => {
+      lines.push(`${name}: ${r.frames} ${P9(11)}, ${P9(12)} ${r.frames ? Math.round(r.late / r.frames * 100) : 0}% (${r.late}), ${P9(13)} ${Math.round(r.worst)} ms${timed ? `, ${P9(14)} ${r.ms} ms` : ''}`);
+      const p = r.parts;
+      if (r.worst > 45 && p && p.length === 5) lines.push(`   ${P9(42)} ${p[0]}, ${P9(43)} ${p[1]}, ${P9(41)} ${p[2]}, ${P9(44)} ${p[3]}, ${P9(45)} ${p[4]}; ${P9(46)} ${Math.round(r.gap)} ms`);
+    };
+    const part = async (name, run, pause = 700, timed = true) => report(name, await meter(run, pause), timed);
+    // short movements have only a few frames: do them three times and add the frames up; "in N ms" is the first time
+    const add = (sum, r) => {
+      if (!sum) return r;
+      const top = r.worst > sum.worst ? r : sum;
+      return { frames: sum.frames + r.frames, late: sum.late + r.late, worst: top.worst, parts: top.parts, gap: top.gap, ms: sum.ms };
+    };
+    part.series = async (openName, closeName, open, close, timed = true) => {
+      let a = null, b = null;
+      for (let i = 0; i < 3; i++) {
+        a = add(a, await meter(open, 700));
+        let none = false;
+        const r = await meter(() => { none = close() === false; }, 700);
+        if (none) break;
+        b = add(b, r);
+      }
+      report(`${openName} (×3)`, a, timed); if (b) report(`${closeName} (×3)`, b, timed);
+    };
+    const menu = () => part.series(`${P9(10)}, ${P9(16)}`, `${P9(10)}, ${P9(17)}`, () => openMenu(), () => { const s = $('.dscrim'); if (!s) return false; s.click(); });
     const card = async (label, r) => {
       await part(`${P9(label)}, ${P9(16)}`, () => openCard(r.uuid));
       await part(`${P9(label)}, ${P9(17)}`, () => closeCard(true));
@@ -315,8 +340,7 @@
       if (pinned) await card(9, pinned); else lines.push(`${P9(9)}: ${P9(20)}`);
       if (UI.tab !== tab) { switchTab(tab, { top: false }); await wait(700); }
       await listParts(part, plain, lines);
-      await part(`${P9(10)}, ${P9(16)}`, () => openMenu());
-      await part(`${P9(10)}, ${P9(17)}`, () => { const s = $('.dscrim'); if (s) s.click(); });
+      await menu();
       if (H.repOn !== false) {
         await screen(t('nav_reports'), 'reports'); await rollPart(part);
         if ($('#rpFab')) await windowPart(part, 33, () => $('#rpFab').click());
@@ -326,9 +350,9 @@
       if ($('#iXlsx')) await windowPart(part, 34, () => $('#iXlsx').click());
       await screen(t('nav_trash'), 'trash'); await rollPart(part);
       await screen(t('nav_settings'), 'settings'); await rollPart(part);
-      { const root = document.documentElement, th = root.dataset.theme;
-        await part(P9(35), () => { root.dataset.theme = th === 'dark' ? 'light' : 'dark'; });
-        await part(P9(35), () => { root.dataset.theme = th; }); }
+      { const th = H.theme, auto = H.themeAuto, other = th === 'dark' ? 'light' : 'dark'; // switched the way the buttons do it
+        try { await part.series(P9(35), P9(35), () => window.switchTheme(other), () => window.switchTheme(th).then(() => {}), false); }
+        finally { H.themeAuto = auto; H.theme = th; applyPrefs(); await saveHeader(); } }
       await screen(t('set_columns'), 'columns', 'settings');
       goRoute('settings'); await wait(700);
       await screen(t('set_backup'), 'backup', 'settings');
@@ -340,8 +364,7 @@
           lines.push(`--- ${P9(47)} ---`);
           if (tabs.length > 1) for (const ty of [tabs.find(x => x !== UI.tab), UI.tab]) await part(`${P9(7)} «${tabName(ty)}»`, () => switchTab(ty, { top: false }));
           if (plain) await card(8, plain);
-          await part(`${P9(10)}, ${P9(16)}`, () => openMenu());
-          await part(`${P9(10)}, ${P9(17)}`, () => { const s = $('.dscrim'); if (s) s.click(); });
+          await menu();
           const col = tableCols().find(c => c.kind !== 'id' && c.kind !== 'check');
           if (col) await windowPart(part, 25, () => { colMenu(col.key); });
           if ($('.ftile[data-f="scanned"]')) for (const f of ['scanned', UI.filter]) await part(`${P9(22)} «${$(`.ftile[data-f="${f}"] .tl`).textContent}»`, () => { $(`.ftile[data-f="${f}"]`).click(); });
@@ -353,8 +376,7 @@
           pageList(true); await wait(900);
           lines.push(`--- ${P9(48)} ---`);
           if (plain) await card(8, plain);
-          await part(`${P9(10)}, ${P9(16)}`, () => openMenu());
-          await part(`${P9(10)}, ${P9(17)}`, () => { const s = $('.dscrim'); if (s) s.click(); });
+          await menu();
           const col = tableCols().find(c => c.kind !== 'id' && c.kind !== 'check');
           if (col) await windowPart(part, 25, () => { colMenu(col.key); });
         } finally { androidList(); await wait(700); }
