@@ -211,11 +211,12 @@
 
   // the smoothness check (Settings): the app goes through its screens by itself and counts late frames; no record is changed
   const PERF = {
-    ru: ['Проверка плавности', 'Программа сама открывает и закрывает все свои экраны', 'Идёт проверка, не трогайте экран', 'Отправить', 'Закрыть', 'Прокрутка вниз', 'Прокрутка вбок', 'Вкладка', 'Карточка', 'Закреплённая карточка', 'Боковое меню', 'кадров', 'с опозданием', 'самый долгий', 'за', 'Не получилось проверить', 'открытие', 'закрытие', 'пропущено (нет записей)', 'Раздел', 'пропущено (нет закреплённых)', 'Поиск', 'Фильтр', 'Сортировка по колонке', 'Фильтр по колонке', 'Меню колонки', 'Режим выделения', 'Ползунок', 'Кнопка вверх/вниз', 'Новая запись (без сохранения)', 'Стрелки в карточке', 'Изменить вид', 'Прокрутка раздела', 'Окно новой папки', 'Окно экспорта', 'Смена темы', 'отбор', 'страница', 'подготовка списка', 'передача в Android', 'на кадр: строки', 'рисование', 'долгий кадр: ожидание', 'расчёт', 'вывод', 'видеочип', 'страница занята', 'Без анимации', 'Без Android-списка', 'из них тексты', 'Поисковый текст готов заранее', 'Меню колонки: как сейчас', 'Меню колонки: без затемнения', 'Меню колонки: без выезда панели', 'опоздавшие в среднем', 'по разам'],
-    tk: ['Ýumşaklyk barlagy', 'Programma ähli ekranlaryny özi açyp ýapýar', 'Barlanýar, ekrana degmäň', 'Ibermek', 'Ýapmak', 'Aşak aýlamak', 'Gapdala aýlamak', 'Bölüm goýmasy', 'Kartoçka', 'Berkidilen kartoçka', 'Gapdal menýu', 'kadr', 'gijä galan', 'iň uzyny', 'wagty', 'Barlap bolmady', 'açylyşy', 'ýapylyşy', 'geçildi (ýazgy ýok)', 'Bölüm', 'geçildi (berkidilen ýok)', 'Gözleg', 'Süzgüç', 'Sütün boýunça tertip', 'Sütün süzgüji', 'Sütün menýusy', 'Saýlama tertibi', 'Ýörite slaýder', 'Ýokary/aşak düwmesi', 'Täze ýazgy (saklanmaýar)', 'Kartoçkadaky oklar', 'Görnüşini üýtget', 'Bölümi aýlamak', 'Täze bukja penjiresi', 'Eksport penjiresi', 'Temany çalyşmak', 'saýlamak', 'sahypa', 'sanaw taýýarlygy', 'Android-e geçirmek', 'her kadrda setirler', 'çyzmak', 'uzyn kadr: garaşmak', 'hasaplamak', 'çykarmak', 'grafika çipi', 'sahypa meşgul', 'Animasiýasyz', 'Android sanawsyz', 'şondan tekstler', 'Gözleg teksti öňünden taýýar', 'Sütün menýusy: häzirki ýaly', 'Sütün menýusy: garaldylmasyz', 'Sütün menýusy: panel süýşmesiz', 'gijä galanlar ortaça', 'her gezekde'],
-    en: ['Smoothness check', 'The app opens and closes all of its screens by itself', 'Checking, do not touch the screen', 'Send', 'Close', 'Scrolling down', 'Scrolling sideways', 'Tab', 'Card', 'Pinned card', 'Side menu', 'frames', 'late', 'longest', 'in', 'The check failed', 'opening', 'closing', 'skipped (no records)', 'Screen', 'skipped (nothing pinned)', 'Search', 'Filter', 'Sort by column', 'Column filter', 'Column menu', 'Selection mode', 'Slider', 'Up/down button', 'New record (not saved)', 'Card arrows', 'Change kind', 'Scrolling a screen', 'New folder window', 'Export window', 'Theme switch', 'filtering', 'page', 'preparing the list', 'passing to Android', 'rows per frame', 'drawing', 'longest frame: waiting', 'layout', 'output', 'graphics chip', 'page away', 'Without animation', 'Without the Android list', 'of which texts', 'Search text prepared in advance', 'Column menu: as it is', 'Column menu: without dimming', 'Column menu: without the sliding panel', 'late frames on average', 'each time'],
+    ru: ['Проверка плавности', 'Программа сама открывает и закрывает все свои экраны', 'Идёт проверка, не трогайте экран', 'Отправить', 'Закрыть', 'Прокрутка вниз', 'Прокрутка вбок', 'Вкладка', 'Карточка', 'Закреплённая карточка', 'Боковое меню', 'кадров', 'с опозданием', 'самый долгий', 'за', 'Не получилось проверить', 'открытие', 'закрытие', 'пропущено (нет записей)', 'Раздел', 'пропущено (нет закреплённых)', 'Поиск', 'Фильтр', 'Сортировка по колонке', 'Фильтр по колонке', 'Меню колонки', 'Режим выделения', 'Ползунок', 'Кнопка вверх/вниз', 'Новая запись (без сохранения)', 'Стрелки в карточке', 'Изменить вид', 'Прокрутка раздела', 'Окно новой папки', 'Окно экспорта', 'Смена темы', 'отбор', 'страница', 'подготовка списка', 'передача в Android', 'на кадр: строки', 'рисование', 'долгий кадр: ожидание', 'расчёт', 'вывод', 'видеочип', 'страница занята', 'Без анимации', 'Без Android-списка', 'из них тексты', 'Поисковый текст готов заранее', 'Меню колонки: как сейчас', 'Меню колонки: без затемнения', 'Меню колонки: без выезда панели', 'опоздавшие в среднем', 'по разам', 'Переключатели', 'Язык', 'Размер шрифта', 'Анимации', 'Тема как в системе', 'Вид записей', 'Раздел «Отчёты» вкл/выкл', 'Тема из бокового меню', 'Вкладка в «Импорт и Экспорт»', 'Вкладка в «Настройке колонок»', 'Папка отчётов', 'Месяц отчёта', 'Окно новой колонки', 'Список фильтров', 'Сброс фильтра', 'Массовая замена', 'Окно «В отчёт»', 'Окно вида для выбранных', 'Выбрать всё', 'Кнопка закреплённых', 'пропущено (нечего открывать)', 'прокрутка'],
+    tk: ['Ýumşaklyk barlagy', 'Programma ähli ekranlaryny özi açyp ýapýar', 'Barlanýar, ekrana degmäň', 'Ibermek', 'Ýapmak', 'Aşak aýlamak', 'Gapdala aýlamak', 'Bölüm goýmasy', 'Kartoçka', 'Berkidilen kartoçka', 'Gapdal menýu', 'kadr', 'gijä galan', 'iň uzyny', 'wagty', 'Barlap bolmady', 'açylyşy', 'ýapylyşy', 'geçildi (ýazgy ýok)', 'Bölüm', 'geçildi (berkidilen ýok)', 'Gözleg', 'Süzgüç', 'Sütün boýunça tertip', 'Sütün süzgüji', 'Sütün menýusy', 'Saýlama tertibi', 'Ýörite slaýder', 'Ýokary/aşak düwmesi', 'Täze ýazgy (saklanmaýar)', 'Kartoçkadaky oklar', 'Görnüşini üýtget', 'Bölümi aýlamak', 'Täze bukja penjiresi', 'Eksport penjiresi', 'Temany çalyşmak', 'saýlamak', 'sahypa', 'sanaw taýýarlygy', 'Android-e geçirmek', 'her kadrda setirler', 'çyzmak', 'uzyn kadr: garaşmak', 'hasaplamak', 'çykarmak', 'grafika çipi', 'sahypa meşgul', 'Animasiýasyz', 'Android sanawsyz', 'şondan tekstler', 'Gözleg teksti öňünden taýýar', 'Sütün menýusy: häzirki ýaly', 'Sütün menýusy: garaldylmasyz', 'Sütün menýusy: panel süýşmesiz', 'gijä galanlar ortaça', 'her gezekde', 'Üýtgedijiler', 'Dil', 'Harp ölçegi', 'Animasiýalar', 'Tema ulgamdaky ýaly', 'Ýazgy görnüşi', '«Hasabatlar» bölümi açyk/ýapyk', 'Gapdal menýudan tema', '«Import we Eksport» goýmasy', '«Sütün sazlamalary» goýmasy', 'Hasabat bukjasy', 'Hasabat aýy', 'Täze sütün penjiresi', 'Süzgüçleriň sanawy', 'Süzgüji aýyrmak', 'Köpçülikleýin çalyşmak', '«Hasabata» penjiresi', 'Saýlananlaryň görnüş penjiresi', 'Hemmesini saýlamak', 'Berkidilenler düwmesi', 'geçildi (açara zat ýok)', 'aýlamak'],
+    en: ['Smoothness check', 'The app opens and closes all of its screens by itself', 'Checking, do not touch the screen', 'Send', 'Close', 'Scrolling down', 'Scrolling sideways', 'Tab', 'Card', 'Pinned card', 'Side menu', 'frames', 'late', 'longest', 'in', 'The check failed', 'opening', 'closing', 'skipped (no records)', 'Screen', 'skipped (nothing pinned)', 'Search', 'Filter', 'Sort by column', 'Column filter', 'Column menu', 'Selection mode', 'Slider', 'Up/down button', 'New record (not saved)', 'Card arrows', 'Change kind', 'Scrolling a screen', 'New folder window', 'Export window', 'Theme switch', 'filtering', 'page', 'preparing the list', 'passing to Android', 'rows per frame', 'drawing', 'longest frame: waiting', 'layout', 'output', 'graphics chip', 'page away', 'Without animation', 'Without the Android list', 'of which texts', 'Search text prepared in advance', 'Column menu: as it is', 'Column menu: without dimming', 'Column menu: without the sliding panel', 'late frames on average', 'each time', 'Switches', 'Language', 'Text size', 'Animations', 'Theme as in the system', 'Record kind', 'Reports section on/off', 'Theme from the side menu', 'Tab in Import and Export', 'Tab in Column setup', 'Report folder', 'Report month', 'New column window', 'Filter list', 'Filter reset', 'Bulk change', 'To report window', 'Kind window for the selection', 'Select all', 'Pinned button', 'skipped (nothing to open)', 'scrolling'],
   };
-  const P9 = i => (PERF[LANG] || PERF.en)[i];
+  let perfLang = null; // the report stays in one language while the check switches languages
+  const P9 = i => (PERF[perfLang || LANG] || PERF.en)[i];
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const drawn = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   // open a window of the page and close it again without choosing anything
@@ -292,6 +293,82 @@
       lines.push(`   ${P9(36)} ${Math.round(prof.list)} ms, ${P9(37)} ${Math.max(0, Math.round(prof.page - prof.list))} ms, ${P9(38)} ${Math.round(prof.sync)} ms (×${prof.times}), ${P9(39)} ${Math.round(prof.send)} ms`);
     }
   }
+  // every switch of the app, pressed the way a finger does; nothing that changes records, protection or files; all settings are put back
+  async function switchParts(part, plain, lines) {
+    const keep = { lang: H.lang, font: H.font, anim: H.anim, theme: H.theme, themeAuto: H.themeAuto, types: { ...H.types }, repOn: H.repOn };
+    const view = { tab: UI.tab, filter: UI.filter, colf: UI.colf, sort: UI.sort, ieTy: UI.ieTy, colTab: UI.colTab, rep: { ...UI.rep } };
+    const press = async (name, sel, pause = 700) => { const el = $(sel); if (!el) return false; await part(name, () => { el.click(); }, pause, false); return true; };
+    const go = async (route, from) => { goRoute(route, from); await wait(900); };
+    const col = () => tableCols().find(c => c.kind !== 'id' && c.kind !== 'check');
+    lines.push(`--- ${P9(56)} ---`);
+    perfLang = LANG;
+    try {
+      await go('settings');
+      for (const l of ['tk', 'ru', 'en'].filter(x => x !== keep.lang).concat(keep.lang)) await press(`${P9(57)}: ${l}`, `#sLang [data-v="${l}"]`);
+      for (const [v, n] of [['s', 'S'], ['m', 'M'], ['l', 'L']]) {
+        await go('settings'); await press(`${P9(58)} ${n}`, `#sFont [data-v="${v}"]`);
+        await go('books'); await part(`${P9(58)} ${n}, ${P9(77)}`, () => P.auto({ vy: 2600, ms: 2000 }), 250, false);
+      }
+      await go('settings'); await press(`${P9(58)} (${keep.font})`, `#sFont [data-v="${keep.font}"]`);
+      for (const lv of [1, 2, 3]) {
+        const at = `${P9(59)} ${lv}`;
+        await go('settings'); await press(at, `#sAnim [data-v="${lv}"]`);
+        await go('books');
+        const other = tabList().find(x => x !== UI.tab), here = UI.tab;
+        if (other !== undefined) { await part(`${at}: ${P9(7)}`, () => switchTab(other, { top: false })); switchTab(here, { top: false }); await wait(700); }
+        if (plain) { await part(`${at}: ${P9(8)}, ${P9(16)}`, () => openCard(plain.uuid)); await part(`${at}: ${P9(8)}, ${P9(17)}`, () => closeCard(true)); }
+        await part.series(`${at}: ${P9(10)}, ${P9(16)}`, `${at}: ${P9(10)}, ${P9(17)}`, () => openMenu(), () => { const s = $('.dscrim'); if (!s) return false; s.click(); }, true, 1);
+        const c = col(); if (c) await windowPart(part, 25, () => { colMenu(c.key); }, `${at}: ${P9(25)}`, 1);
+      }
+      H.anim = keep.anim; applyPrefs(); await saveHeader();
+      await go('settings');
+      if ($('#sThemeAuto')) for (let i = 0; i < 2; i++) await press(P9(60), '#sThemeAuto');
+      for (const k of TYPES) {
+        const on = Object.values(H.types).filter(Boolean).length;
+        if (typeLocked(k) || (H.types[k] && on <= 1) || !$('#sTy_' + k)) continue;
+        for (let i = 0; i < 2; i++) await press(`${P9(61)} «${t('type_' + k + '_pl')}»`, '#sTy_' + k);
+      }
+      for (let i = 0; i < 2; i++) await press(P9(62), '#sRep');
+      await go('books');
+      await openMenu(); await wait(900);
+      for (let i = 0; i < 2; i++) await press(P9(63), '#dTheme');
+      { const s = $('.dscrim'); if (s) s.click(); await wait(700); }
+
+      await go('ie');
+      for (const ty of [...$$('#ieTy [data-ty]')].map(b => b.dataset.ty)) await press(`${P9(64)} «${ty === 'all' ? t('ie_all') : tabName(ty)}»`, `#ieTy [data-ty="${ty}"]`);
+      await go('columns', 'settings');
+      for (const ty of [...$$('#colTabs [data-ty]')].map(b => b.dataset.ty)) await press(`${P9(65)} «${tabName(ty)}»`, `#colTabs [data-ty="${ty}"]`);
+      if ($('#addCol')) await windowPart(part, 68, () => { $('#addCol').click(); });
+
+      const fold = H.repOn !== false && DB.reports.find(x => x.months.length);
+      if (fold) {
+        Object.assign(UI.rep, { f: null, m: null, pick: null, gq: '' }); await go('reports');
+        if (await press(P9(66), `.rp-item[data-f="${fold.id}"]`)) await press(P9(67), `.rp-item[data-m="${fold.months[0].id}"]`);
+      } else lines.push(`${P9(66)}: ${P9(76)}`);
+
+      await go('books');
+      const c = col();
+      if (c && plain) {
+        UI.colf = { [c.key]: [cellVal(c, plain)] }; renderChips(); refreshList(); await wait(700);
+        await windowPart(part, 69, () => { $('#fchipB').click(); });
+        await press(P9(70), '#fchipX');
+      }
+      if (plain) {
+        enterSelMode(plain.uuid); await wait(700);
+        for (const [label, id] of [[71, '#sbChg'], [72, '#sbRep'], [73, '#sbTy']]) if ($(id) && !$(id).classList.contains('dis')) await windowPart(part, label, () => { $(id).click(); });
+        await press(P9(74), '#sbAll'); await press(P9(74), '#sbAll');
+        if (UI.selMode || UI.sel.size) clearSel();
+        await wait(700);
+      }
+      { const pin = $('#tbPin'); if (pin && !pin.classList.contains('hidden')) for (let i = 0; i < 2; i++) await press(P9(75), '#tbPin'); }
+    } finally {
+      Object.assign(H, { lang: keep.lang, font: keep.font, anim: keep.anim, theme: keep.theme, themeAuto: keep.themeAuto, types: keep.types, repOn: keep.repOn });
+      Object.assign(UI, { tab: view.tab, filter: view.filter, colf: view.colf, sort: view.sort, ieTy: view.ieTy, colTab: view.colTab });
+      Object.assign(UI.rep, view.rep); UI.listKey = ''; UI._st = null; perfLang = null;
+      applyPrefs(); await saveHeader();
+      if (DB.unlocked && !document.querySelector('.lockscr')) { if (UI.selMode || UI.sel.size) clearSel(); mountShell('books'); await wait(900); }
+    }
+  }
   window.perfRow = () => NL.failed ? null : [P9(0), P9(1)];
   window.perfCheck = async function () {
     if (NL.busy) return; NL.busy = true;
@@ -354,18 +431,6 @@
       if (UI.tab !== tab) { switchTab(tab, { top: false }); await wait(700); }
       await listParts(part, plain, lines);
       await menu();
-      { const col = tableCols().find(c => c.kind !== 'id' && c.kind !== 'check'), root = document.documentElement;
-        const css = document.createElement('style');
-        css.textContent = 'html.pk-nodim .mb,html.pk-nodim .mb.out{background:transparent!important;animation:none!important}html.pk-noslide .mb .modal,html.pk-noslide .mb.out .modal{animation:none!important}';
-        document.head.appendChild(css);
-        try {
-          if (col) for (const [cls, label] of [['', 51], ['pk-nodim', 52], ['pk-noslide', 53]]) {
-            if (cls) root.classList.add(cls);
-            await windowPart(part, 25, () => { colMenu(col.key); }, P9(label), 5);
-            if (cls) root.classList.remove(cls);
-          }
-        } finally { root.classList.remove('pk-nodim', 'pk-noslide'); css.remove(); }
-      }
       if (H.repOn !== false) {
         await screen(t('nav_reports'), 'reports'); await rollPart(part);
         if ($('#rpFab')) await windowPart(part, 33, () => $('#rpFab').click());
@@ -383,6 +448,7 @@
       await screen(t('set_backup'), 'backup', 'settings');
       await screen(t('nav_books'), 'books');
       await wait(700);
+      await switchParts(part, plain, lines);
       { const real = animLevel, root = document.documentElement, was = root.dataset.anim;
         animLevel = () => 1; root.dataset.anim = '1'; // eslint-disable-line no-global-assign
         try {
