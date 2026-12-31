@@ -113,7 +113,7 @@ public class GaznaListPlugin extends Plugin {
             call.resolve();
             if (!flying || fly == null) return;
             final int seq = flySeq;
-            final View web = getBridge().getWebView();
+            final WebView web = getBridge().getWebView();
             final boolean[] done = { false };
             final Runnable go = new Runnable() { public void run() {
                 if (done[0] || seq != flySeq || fly == null) return;
