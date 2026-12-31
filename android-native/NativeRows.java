@@ -11,6 +11,7 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.os.Build;
+import android.text.BoringLayout;
 import android.text.Layout;
 import android.os.SystemClock;
 import android.text.StaticLayout;
@@ -66,6 +67,8 @@ class NativeRows extends FrameLayout {
     private int level = 2;
     private long hlStart, lastScroll;
     private boolean longFired;
+    long layoutNs, drawNs;          // the smoothness check: time spent on rows while the slider runs
+    int autoFrames;
     private final PathInterpolator ease = new PathInterpolator(.25f, .1f, .25f, 1f), easeOut = new PathInterpolator(0f, 0f, .58f, 1f);
     private final Runnable longPress = new Runnable() { public void run() { fireLong(); } };
     private TextPaint text, inv, id, num;
@@ -104,6 +107,11 @@ class NativeRows extends FrameLayout {
         fling = new OverScroller(c);
         slop = ViewConfiguration.get(c).getScaledTouchSlop();
         list = new RecyclerView(c) {
+            @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+                long t0 = System.nanoTime();
+                super.onLayout(changed, l, t, r, b);
+                layoutNs += System.nanoTime() - t0;
+            }
             @Override public boolean onTouchEvent(MotionEvent e) {
                 // a tap on the empty space under the last row (closes the card on wide screens, like on the page)
                 if (e.getActionMasked() == MotionEvent.ACTION_UP && findChildViewUnder(e.getX(), e.getY()) == null && Math.abs(e.getY() - (y0 - headPx)) < slop) out.event("empty", new JSObject());
@@ -193,8 +201,11 @@ class NativeRows extends FrameLayout {
         final float[] v = { vy * d, vx * d };
         final long[] t = { 0, 0 };   // start, previous frame
         fling.forceFinished(true); list.stopScroll();
+        layoutNs = drawNs = 0; autoFrames = 0;
+        if (slider) railMark(true);   // the page behaves as when the finger holds the slider
         Choreographer.getInstance().postFrameCallback(new Choreographer.FrameCallback() {
             @Override public void doFrame(long now) {
+                autoFrames++;
                 if (t[0] == 0) { t[0] = now; t[1] = now; }
                 float dt = Math.min(0.05f, (now - t[1]) / 1e9f); t[1] = now;
                 if (slider) {
@@ -211,7 +222,7 @@ class NativeRows extends FrameLayout {
                     redraw(); report();
                 }
                 if ((now - t[0]) / 1000000 < ms) Choreographer.getInstance().postFrameCallback(this);
-                else { user = false; done.run(); }
+                else { user = false; if (slider) railMark(false); done.run(); }
             }
         });
     }
@@ -428,7 +439,7 @@ class NativeRows extends FrameLayout {
     // ---------- one row ----------
     private class Row extends View {
         private JSONArray r;
-        private StaticLayout[] cells = new StaticLayout[0];
+        private Layout[] cells = new Layout[0];
         private int shownBg, fromBg, toBg;
         private long bgStart;
         private boolean fresh = true;
@@ -439,29 +450,39 @@ class NativeRows extends FrameLayout {
             r = row;
             fresh = true;
             calm(this);
-            cells = new StaticLayout[type.length];
+            cells = new Layout[type.length];
             invalidate();
         }
 
         // laid out when the column is first drawn: columns off the screen cost nothing
-        private StaticLayout cell(int i, int at) {
+        private Layout cell(int i, int at) {
             if (cells[i] != null) return cells[i];
             String s = r.optString(at);
             if (s.isEmpty()) return null;
             TextPaint p = type[i] == ID ? id : type[i] == INV ? inv : type[i] == NUM ? num : text;
             int w = Math.max(1, Math.round(colW[i] - 17 * d));
+            Layout.Alignment side = type[i] == NUM ? Layout.Alignment.ALIGN_OPPOSITE : Layout.Alignment.ALIGN_NORMAL;
+            // most cells are one short line: the light layout draws them the same and is made much faster
+            BoringLayout.Metrics one = BoringLayout.isBoring(s, p);
+            if (one != null && one.width <= w) return cells[i] = BoringLayout.make(s, p, w, side, 1f, 0f, one, false);
             return cells[i] = StaticLayout.Builder.obtain(s, 0, s.length(), p, w)
                     .setMaxLines(type[i] == TEXT ? 2 : 1).setEllipsize(TextUtils.TruncateAt.END).setEllipsizedWidth(w)
                     .setLineSpacing(0, type[i] == TEXT ? 1.06f : 1f).setIncludePad(false)
                     .setTextDirection(TextDirectionHeuristics.LTR)
-                    .setAlignment(type[i] == NUM ? Layout.Alignment.ALIGN_OPPOSITE : Layout.Alignment.ALIGN_NORMAL).build();
+                    .setAlignment(side).build();
         }
 
         @Override protected void drawableStateChanged() { super.drawableStateChanged(); invalidate(); }
 
         @Override protected void onDraw(Canvas cv) {
             if (r == null) return;
-            int w = getWidth(), h = getHeight(), handle = r.optInt(0);
+            long started = System.nanoTime();
+            paintRow(cv, getWidth(), getHeight());
+            drawNs += System.nanoTime() - started;
+        }
+
+        private void paintRow(Canvas cv, int w, int h) {
+            int handle = r.optInt(0);
             float inner = h - 2 * d;   // the cells end above the 2px bottom line of the row
             boolean isSel = sel.contains(handle), pinned = r.optInt(2) == 1;
             int target = pinned ? (isSel || cur == handle ? cPinSel : cPin) : cur == handle ? cRowHl : isSel ? cRowSel : isPressed() ? cRowHl : cSurface;
@@ -499,7 +520,7 @@ class NativeRows extends FrameLayout {
                     cv.clipRect(x, 0, x + colW[i], h);
                     if (type[i] == CB) box(cv, x + colW[i] / 2f, inner / 2f, isSel);
                     else if (type[i] == CHECK) mark(cv, x + colW[i] / 2f, inner / 2f, r.optInt(at) == 1);
-                    else { StaticLayout c = cell(i, at); if (c != null) { cv.translate(x + 8 * d, (inner - c.getHeight()) / 2f); c.draw(cv); } }
+                    else { Layout c = cell(i, at); if (c != null) { cv.translate(x + 8 * d, (inner - c.getHeight()) / 2f); c.draw(cv); } }
                     cv.restore();
                     paint.setStyle(Paint.Style.FILL);
                     paint.setColor(pinned ? cPinLine : cBorder);

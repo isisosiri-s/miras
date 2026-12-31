@@ -256,7 +256,14 @@ public class GaznaListPlugin extends Plugin {
         getActivity().runOnUiThread(new Runnable() { public void run() {
             try {
                 ensure();
-                rows.auto(call.getFloat("vy", 0f), call.getFloat("vx", 0f), call.getInt("ms", 2000), Boolean.TRUE.equals(call.getBoolean("rail", false)), new Runnable() { public void run() { call.resolve(); } });
+                rows.auto(call.getFloat("vy", 0f), call.getFloat("vx", 0f), call.getInt("ms", 2000), Boolean.TRUE.equals(call.getBoolean("rail", false)), new Runnable() { public void run() {
+                    int n = Math.max(1, rows.autoFrames);
+                    JSObject o = new JSObject();
+                    o.put("frames", rows.autoFrames);
+                    o.put("layout", Math.round(rows.layoutNs / 1e5 / n) / 10.0);
+                    o.put("draw", Math.round(rows.drawNs / 1e5 / n) / 10.0);
+                    call.resolve(o);
+                } });
             } catch (Exception e) { call.reject(String.valueOf(e)); }
         } });
     }

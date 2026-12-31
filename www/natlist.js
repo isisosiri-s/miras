@@ -111,7 +111,7 @@
   }
   window.natGhost = () => {
     const s = $('.lockscr'); if (NL.failed || NL.ghost || !s) return;
-    const g = s.cloneNode(true); g.classList.add('natghost'); g.querySelectorAll('[id]').forEach(e => e.removeAttribute('id'));
+    const g = s.cloneNode(true); g.classList.add('natghost'); g.querySelectorAll('[id]').forEach(e => { if (!e.closest('svg')) e.removeAttribute('id'); }); // the logo's colours are found by id
     document.body.appendChild(g); NL.ghost = g; NL.drawn = false; NL.list = null;
     setTimeout(() => { if (NL.ghost === g) unghost(); }, 2500); // whatever happens, it does not stay
   };
@@ -185,13 +185,13 @@
     if (NL.ghost && NL.drawn) release(true);
   }
   const later = () => { if (!NL.q) NL.q = requestAnimationFrame(timedSync); };
-  const timedSync = () => { const t0 = performance.now(); sync(); if (NL.prof) NL.prof.sync += performance.now() - t0; };
+  const timedSync = () => { const t0 = performance.now(); sync(); if (NL.prof) { NL.prof.sync += performance.now() - t0; NL.prof.times++; } };
 
   // the smoothness check (Settings): the app goes through its screens by itself and counts late frames; no record is changed
   const PERF = {
-    ru: ['Проверка плавности', 'Программа сама открывает и закрывает все свои экраны', 'Идёт проверка, не трогайте экран', 'Отправить', 'Закрыть', 'Прокрутка вниз', 'Прокрутка вбок', 'Вкладка', 'Карточка', 'Закреплённая карточка', 'Боковое меню', 'кадров', 'с опозданием', 'самый долгий', 'за', 'Не получилось проверить', 'открытие', 'закрытие', 'пропущено (нет записей)', 'Раздел', 'пропущено (нет закреплённых)', 'Поиск', 'Фильтр', 'Сортировка по колонке', 'Фильтр по колонке', 'Меню колонки', 'Режим выделения', 'Ползунок', 'Кнопка вверх/вниз', 'Новая запись (без сохранения)', 'Стрелки в карточке', 'Изменить вид', 'Прокрутка раздела', 'Окно новой папки', 'Окно экспорта', 'Смена темы', 'отбор', 'страница', 'подготовка списка', 'передача в Android'],
-    tk: ['Ýumşaklyk barlagy', 'Programma ähli ekranlaryny özi açyp ýapýar', 'Barlanýar, ekrana degmäň', 'Ibermek', 'Ýapmak', 'Aşak aýlamak', 'Gapdala aýlamak', 'Bölüm goýmasy', 'Kartoçka', 'Berkidilen kartoçka', 'Gapdal menýu', 'kadr', 'gijä galan', 'iň uzyny', 'wagty', 'Barlap bolmady', 'açylyşy', 'ýapylyşy', 'geçildi (ýazgy ýok)', 'Bölüm', 'geçildi (berkidilen ýok)', 'Gözleg', 'Süzgüç', 'Sütün boýunça tertip', 'Sütün süzgüji', 'Sütün menýusy', 'Saýlama tertibi', 'Ýörite slaýder', 'Ýokary/aşak düwmesi', 'Täze ýazgy (saklanmaýar)', 'Kartoçkadaky oklar', 'Görnüşini üýtget', 'Bölümi aýlamak', 'Täze bukja penjiresi', 'Eksport penjiresi', 'Temany çalyşmak', 'saýlamak', 'sahypa', 'sanaw taýýarlygy', 'Android-e geçirmek'],
-    en: ['Smoothness check', 'The app opens and closes all of its screens by itself', 'Checking, do not touch the screen', 'Send', 'Close', 'Scrolling down', 'Scrolling sideways', 'Tab', 'Card', 'Pinned card', 'Side menu', 'frames', 'late', 'longest', 'in', 'The check failed', 'opening', 'closing', 'skipped (no records)', 'Screen', 'skipped (nothing pinned)', 'Search', 'Filter', 'Sort by column', 'Column filter', 'Column menu', 'Selection mode', 'Slider', 'Up/down button', 'New record (not saved)', 'Card arrows', 'Change kind', 'Scrolling a screen', 'New folder window', 'Export window', 'Theme switch', 'filtering', 'page', 'preparing the list', 'passing to Android'],
+    ru: ['Проверка плавности', 'Программа сама открывает и закрывает все свои экраны', 'Идёт проверка, не трогайте экран', 'Отправить', 'Закрыть', 'Прокрутка вниз', 'Прокрутка вбок', 'Вкладка', 'Карточка', 'Закреплённая карточка', 'Боковое меню', 'кадров', 'с опозданием', 'самый долгий', 'за', 'Не получилось проверить', 'открытие', 'закрытие', 'пропущено (нет записей)', 'Раздел', 'пропущено (нет закреплённых)', 'Поиск', 'Фильтр', 'Сортировка по колонке', 'Фильтр по колонке', 'Меню колонки', 'Режим выделения', 'Ползунок', 'Кнопка вверх/вниз', 'Новая запись (без сохранения)', 'Стрелки в карточке', 'Изменить вид', 'Прокрутка раздела', 'Окно новой папки', 'Окно экспорта', 'Смена темы', 'отбор', 'страница', 'подготовка списка', 'передача в Android', 'на кадр: строки', 'рисование'],
+    tk: ['Ýumşaklyk barlagy', 'Programma ähli ekranlaryny özi açyp ýapýar', 'Barlanýar, ekrana degmäň', 'Ibermek', 'Ýapmak', 'Aşak aýlamak', 'Gapdala aýlamak', 'Bölüm goýmasy', 'Kartoçka', 'Berkidilen kartoçka', 'Gapdal menýu', 'kadr', 'gijä galan', 'iň uzyny', 'wagty', 'Barlap bolmady', 'açylyşy', 'ýapylyşy', 'geçildi (ýazgy ýok)', 'Bölüm', 'geçildi (berkidilen ýok)', 'Gözleg', 'Süzgüç', 'Sütün boýunça tertip', 'Sütün süzgüji', 'Sütün menýusy', 'Saýlama tertibi', 'Ýörite slaýder', 'Ýokary/aşak düwmesi', 'Täze ýazgy (saklanmaýar)', 'Kartoçkadaky oklar', 'Görnüşini üýtget', 'Bölümi aýlamak', 'Täze bukja penjiresi', 'Eksport penjiresi', 'Temany çalyşmak', 'saýlamak', 'sahypa', 'sanaw taýýarlygy', 'Android-e geçirmek', 'her kadrda setirler', 'çyzmak'],
+    en: ['Smoothness check', 'The app opens and closes all of its screens by itself', 'Checking, do not touch the screen', 'Send', 'Close', 'Scrolling down', 'Scrolling sideways', 'Tab', 'Card', 'Pinned card', 'Side menu', 'frames', 'late', 'longest', 'in', 'The check failed', 'opening', 'closing', 'skipped (no records)', 'Screen', 'skipped (nothing pinned)', 'Search', 'Filter', 'Sort by column', 'Column filter', 'Column menu', 'Selection mode', 'Slider', 'Up/down button', 'New record (not saved)', 'Card arrows', 'Change kind', 'Scrolling a screen', 'New folder window', 'Export window', 'Theme switch', 'filtering', 'page', 'preparing the list', 'passing to Android', 'rows per frame', 'drawing'],
   };
   const P9 = i => (PERF[LANG] || PERF.en)[i];
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -212,7 +212,7 @@
     if (el) await part(P9(32), () => glide(el, 1800), 250, false);
   }
   // everything that can be done with the records list; the view is put back as it was, nothing is saved
-  async function listParts(part, plain) {
+  async function listParts(part, plain, lines) {
     if (!plain) return;
     const was = { q: UI.q, filter: UI.filter, colf: UI.colf, sort: UI.sort };
     const top = () => { const w = $('#tw'); if (w) w.scrollTop = 0; };
@@ -234,7 +234,9 @@
     await part(`${P9(26)}, ${P9(17)}`, () => clearSel());
     const tw = $('#tw');
     if (tw && tw.scrollHeight - tw.clientHeight > tw.clientHeight * 2) {
-      await part(P9(27), () => P.auto({ rail: true, ms: 2500 }), 250, false);
+      const prof = { list: 0, page: 0, sync: 0, send: 0, times: 0 }; let inside = null;
+      try { await part(P9(27), async () => { NL.prof = prof; inside = await P.auto({ rail: true, ms: 2500 }); }, 250, false); } finally { NL.prof = null; }
+      if (inside && inside.frames) lines.push(`   ${P9(40)} ${inside.layout} ms, ${P9(41)} ${inside.draw} ms, ${P9(37)} ${Math.round(prof.sync)} ms (×${prof.times})`);
       tw.scrollTop = tw.scrollHeight / 2; await wait(500);
       const jb = $('#jmpbtn'); if (jb) { jb.dataset.dir = 'up'; await part(P9(28), () => jb.click()); }
     }
@@ -248,12 +250,12 @@
   }
   // one tab switch, and where its time goes in the page's code
   async function tabStep(part, ty, lines) {
-    const real = computeList, prof = { list: 0, page: 0, sync: 0, send: 0 };
+    const real = computeList, prof = { list: 0, page: 0, sync: 0, send: 0, times: 0 };
     computeList = function () { const t0 = performance.now(), l = real.apply(this, arguments); prof.list += performance.now() - t0; return l; }; // eslint-disable-line no-global-assign
     try {
       await part(`${P9(7)} «${tabName(ty)}»`, () => { NL.prof = prof; const t0 = performance.now(); switchTab(ty, { top: false }); prof.page = performance.now() - t0; });
     } finally { computeList = real; NL.prof = null; } // eslint-disable-line no-global-assign
-    lines.push(`   ${P9(36)} ${Math.round(prof.list)} ms, ${P9(37)} ${Math.max(0, Math.round(prof.page - prof.list))} ms, ${P9(38)} ${Math.round(prof.sync)} ms, ${P9(39)} ${Math.round(prof.send)} ms`);
+    lines.push(`   ${P9(36)} ${Math.round(prof.list)} ms, ${P9(37)} ${Math.max(0, Math.round(prof.page - prof.list))} ms, ${P9(38)} ${Math.round(prof.sync)} ms (×${prof.times}), ${P9(39)} ${Math.round(prof.send)} ms`);
   }
   window.perfRow = () => NL.failed ? null : [P9(0), P9(1)];
   window.perfCheck = async function () {
@@ -284,7 +286,7 @@
       const pinned = list.find(r => r.pin) || DB.records.find(r => isLive(r) && r.pin && tabs.includes(tyOf(r)));
       if (pinned) await card(9, pinned); else lines.push(`${P9(9)}: ${P9(20)}`);
       if (UI.tab !== tab) { switchTab(tab, { top: false }); await wait(700); }
-      await listParts(part, plain);
+      await listParts(part, plain, lines);
       await part(`${P9(10)}, ${P9(16)}`, () => openMenu());
       await part(`${P9(10)}, ${P9(17)}`, () => { const s = $('.dscrim'); if (s) s.click(); });
       if (H.repOn !== false) {
@@ -344,10 +346,17 @@
   P.addListener('scroll', p => {
     const tw = $('#tw'); if (!tw || p.gen !== NL.gen) return;
     UI.lastScroll = Date.now();
-    tw.scrollTop = p.y; tw.scrollLeft = p.x; NL.y = tw.scrollTop; NL.x = tw.scrollLeft;
+    if (NL.held) { NL.pending = p; return; }
+    follow(tw, p);
   });
+  const follow = (tw, p) => { tw.scrollTop = p.y; tw.scrollLeft = p.x; NL.y = tw.scrollTop; NL.x = tw.scrollLeft; };
   // the slider is held: like on the page, the + and jump buttons do not react to this scrolling
-  P.addListener('rail', p => { UI.vr.drag = !!p.on; if (!p.on) updateRail(); });
+  P.addListener('rail', p => {
+    UI.vr.drag = NL.held = !!p.on; if (p.on) return;
+    const at = NL.pending, tw = $('#tw'); NL.pending = null;
+    if (at && tw && at.gen === NL.gen) follow(tw, at);
+    updateRail(); later();
+  });
   // Android shows a row it has no contents for: send it (again), whatever the reason
   P.addListener('need', p => { if (p.gen === NL.gen) near(p.from, p.to, true); });
   const fake = (u, cb) => { const tr = { dataset: { u } }; return { closest: s => s === '.tr' ? tr : (s === '[data-cb]' && cb ? tr : null) }; };

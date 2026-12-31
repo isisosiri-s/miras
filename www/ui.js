@@ -413,7 +413,9 @@ function switchTab(ty, opts = {}) {
   UI.listKey = ''; UI._srch = null; UI._tcKey = '';
   if (UI.vr) UI.vr.want = opts.top ? 0 : (st.sq === UI.q ? st.scroll || 0 : 0); // every kind keeps its own place (only while the search text is the same as when it was left)
   UI._noRowIn = animLevel() >= 3; // level 3: the whole list slides in, so the per-row wave on top of it is dropped (two stacked animations over every visible row made the switch stutter)
-  renderTabs(); refreshList(); UI._noRowIn = false;
+  // nothing changes the records while the kind is switched: they are gone through once, not once for every part of the screen
+  DB.memo = new Map();
+  try { if (UI.route !== 'books') renderTabs(); refreshList(); } finally { DB.memo = null; UI._noRowIn = false; } // refreshList draws the tabs itself
   const w = $('#tw'); if (w) tabAnim(w, dir);
 }
 // kind switch animation: level 2 fades, level 3 slides in from the side of the tab; level 1 none
@@ -426,7 +428,11 @@ function tabAnim(w, dir) {
 // matches per tab (all records of a kind, or only those that match the search text)
 function tabCounts() {
   const toks = norm(UI.q).split(' ').filter(Boolean), out = {};
-  if (!toks.length) { for (const r of DB.records) if (isLive(r)) out[tyOf(r)] = (out[tyOf(r)] || 0) + 1; return out; }
+  if (!toks.length) {
+    const kept = DB.memo && DB.memo.get('tabs'); if (kept) return kept;
+    for (const r of DB.records) if (isLive(r)) out[tyOf(r)] = (out[tyOf(r)] || 0) + 1;
+    if (DB.memo) DB.memo.set('tabs', out); return out;
+  }
   if (UI._tbKey === DB.rev + '|' + UI.q) return UI._tb;
   for (const r of DB.records) { if (!isLive(r)) continue; const sk = searchKey(r); if (toks.every(x => sk.includes(x))) out[tyOf(r)] = (out[tyOf(r)] || 0) + 1; }
   UI._tbKey = DB.rev + '|' + UI.q; UI._tb = out; return out;

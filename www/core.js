@@ -479,12 +479,20 @@ function nextInv(prev) {
   return m[1] + n + m[3];
 }
 function counts(ty) {
+  const key = 'count:' + ty, kept = DB.memo && DB.memo.get(key); if (kept) return kept;
+  const out = countNow(ty); if (DB.memo) DB.memo.set(key, out); return out;
+}
+function countNow(ty) {
   let total = 0, scanned = 0, rest = 0;
   for (const r of DB.records) if (isLive(r) && (ty === undefined || tyOf(r) === ty)) { total++; if (r.scanned) scanned++; if (r.restored) rest++; }
   return { total, scanned, rest };
 }
 // records of one kind ('' = no kind)
-function recordsOf(ty) { return DB.records.filter(r => isLive(r) && tyOf(r) === ty); }
+function recordsOf(ty) {
+  const key = 'of:' + ty, kept = DB.memo && DB.memo.get(key); if (kept) return kept;
+  const out = DB.records.filter(r => isLive(r) && tyOf(r) === ty);
+  if (DB.memo) DB.memo.set(key, out); return out;
+}
 
 // ---------- columns ----------
 const restOff = () => false; // the old scan / restoration switches are gone: only the column visibility decides
