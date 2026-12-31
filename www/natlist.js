@@ -274,6 +274,27 @@
     if (UI.card) await closeCard(true);
     await wait(500);
   }
+  // closing the column menu and the side menu: the old way and through Android, at both animation levels that move windows
+  async function closeParts(part, lines) {
+    const W = { ru: ['Закрытие: по-старому и через Android', 'по-старому', 'через Android', 'Закрытий через Android', 'снимок'], tk: ['Ýapmak: öňki usul we Android arkaly', 'öňki usul', 'Android arkaly', 'Android arkaly ýapyldy', 'surat'], en: ['Closing: the old way and through Android', 'old way', 'through Android', 'Closed through Android', 'picture'] };
+    const w = W[LANG] || W.en, fly = NL.fly, anim = H.anim, col = tableCols().find(c => c.kind !== 'id' && c.kind !== 'check');
+    lines.push(`--- ${w[0]} ---`);
+    goRoute('books'); await wait(900);
+    const got = { asked: 0, used: 0, wait: 0 };
+    try {
+      for (const lv of [2, 3]) {
+        H.anim = lv; applyPrefs(); await wait(900);
+        for (const on of [false, true]) {
+          fly.on = on;
+          const at = `${P9(59)} ${lv}, ${w[on ? 2 : 1]}`, before = { asked: fly.asked, used: fly.used, wait: fly.wait };
+          if (col) await part.series(`${at}: ${P9(25)}, ${P9(16)}`, `${at}: ${P9(25)}, ${P9(17)}`, async () => { colMenu(col.key); await wait(0); }, () => { if (!UI.layers.length) return false; history.back(); }, true, 3, true);
+          await part.series(`${at}: ${P9(10)}, ${P9(16)}`, `${at}: ${P9(10)}, ${P9(17)}`, () => openMenu(), () => { const s = $('.dscrim'); if (!s) return false; s.click(); }, true, 3, true);
+          if (on) for (const k in got) got[k] += fly[k] - before[k];
+        }
+      }
+    } finally { fly.on = true; H.anim = anim; applyPrefs(); await saveHeader(); }
+    lines.push(`${w[3]}: ${got.used} / ${got.asked}, ${w[4]} ${got.used ? Math.round(got.wait / got.used) : 0} ms`);
+  }
   // the tabs, three rounds: the frames are added up, the longest frame of every round is listed; where the page's time goes is taken from the first round
   async function tabSteps(part, order, lines) {
     const got = new Map();
@@ -318,7 +339,7 @@
         if (other !== undefined) { await part(`${at}: ${P9(7)}`, () => switchTab(other, { top: false })); switchTab(here, { top: false }); await wait(700); }
         if (plain) { await part(`${at}: ${P9(8)}, ${P9(16)}`, () => openCard(plain.uuid)); await part(`${at}: ${P9(8)}, ${P9(17)}`, () => closeCard(true)); }
         await part.series(`${at}: ${P9(10)}, ${P9(16)}`, `${at}: ${P9(10)}, ${P9(17)}`, () => openMenu(), () => { const s = $('.dscrim'); if (!s) return false; s.click(); }, true, 1);
-        const c = col(); if (c) await windowPart(part, 25, () => { colMenu(c.key); }, `${at}: ${P9(25)}`, 1);
+        const c = col(); if (c) await windowPart(part, 25, () => { colMenu(c.key); }, `${at}: ${P9(25)}`, 3);
       }
       H.anim = keep.anim; applyPrefs(); await saveHeader();
       await go('settings');
@@ -399,16 +420,17 @@
       const top = r.worst > sum.worst ? r : sum;
       return { repeated: true, frames: sum.frames + r.frames, late: sum.late + r.late, worst: top.worst, parts: top.parts, gap: top.gap, ms: sum.ms, lateSum: (sum.lateSum || []).map((v, i) => v + ((r.lateSum || [])[i] || 0)) };
     };
-    part.series = async (openName, closeName, open, close, timed = true, times = 3) => {
-      let a = null, b = null;
+    part.series = async (openName, closeName, open, close, timed = true, times = 3, runs = false) => {
+      let a = null, b = null; const each = [];
       for (let i = 0; i < times; i++) {
         a = add(a, await meter(open, 700));
         let none = false;
         const r = await meter(() => { none = close() === false; }, 700);
         if (none) break;
-        b = add(b, r);
+        b = add(b, r); each.push(Math.round(r.worst));
       }
       report(`${openName} (×${times})`, a, timed); if (b) report(`${closeName} (×${times})`, b, timed);
+      if (runs && each.length) lines.push(`   ${P9(55)}: ${each.join(' / ')} ms`);
     };
     Object.assign(part, { meter, add, report });
     const menu = () => part.series(`${P9(10)}, ${P9(16)}`, `${P9(10)}, ${P9(17)}`, () => openMenu(), () => { const s = $('.dscrim'); if (!s) return false; s.click(); });
@@ -449,6 +471,7 @@
       await screen(t('nav_books'), 'books');
       await wait(700);
       await switchParts(part, plain, lines);
+      await closeParts(part, lines);
       { const real = animLevel, root = document.documentElement, was = root.dataset.anim;
         animLevel = () => 1; root.dataset.anim = '1'; // eslint-disable-line no-global-assign
         try {
@@ -531,6 +554,51 @@
   P.addListener('tap', p => { onRowClick({ target: fake(p.uuid, p.cb) }); later(); });
   P.addListener('long', p => { if (navigator.vibrate) navigator.vibrate(20); enterSelMode(p.uuid); later(); });
   P.addListener('empty', () => { if (UI.card && isWide()) closeCard(false); });
+
+  // closing a window or the side menu: the page takes it away at once and Android moves a picture of it (see snap / leave in the plugin).
+  // Anything unusual (keyboard open, window still moving, no picture) and the page closes it the old way.
+  const fly = { on: true, asked: 0, used: 0, wait: 0, pending: null, until: 0 };
+  NL.fly = fly;
+  const oldWay = el => {
+    if (el.classList.contains('drawerwrap')) { el.classList.add('go', 'out'); setTimeout(() => el.remove(), 200); } else { el.classList.add('out'); setTimeout(() => el.remove(), 170); }
+  };
+  window.natClose = el => {
+    if (!fly.on || animLevel() < 2 || document.hidden || !el.isConnected) return null;
+    fly.asked++;
+    const drawer = el.classList.contains('drawerwrap');
+    const box = el.querySelector(drawer ? '.drawer' : ':scope > .modal'), shade = drawer ? el.querySelector('.dscrim') : el;
+    if (!box || !shade || fly.pending || (drawer && !el.classList.contains('go'))) return null;
+    const a = document.activeElement;
+    if ((a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !a.readOnly) || window.innerHeight < screen.height * .75) return null; // the keyboard changes the page's size
+    if (document.querySelectorAll('.mb, .drawerwrap').length > 1 && el !== [...document.querySelectorAll('.mb, .drawerwrap')].pop()) return null;
+    if ([el, box, shade].some(x => x.getAnimations && x.getAnimations().some(n => n.playState === 'running'))) return null;
+    const b = box.getBoundingClientRect(), cs = getComputedStyle(box), col = (getComputedStyle(shade).backgroundColor.match(/[\d.]+/g) || []).map(Number);
+    if (!b.width || !b.height || col.length < 3) return null;
+    const spec = { kind: drawer ? 'drawer' : el.classList.contains('center') ? 'center' : 'sheet', x: b.left, y: b.top, w: b.width, h: b.height,
+      r: parseFloat(drawer ? cs.borderTopRightRadius : cs.borderTopLeftRadius) || 0, dr: col[0], dg: col[1], db: col[2], da: col.length > 3 ? col[3] : 1 };
+    const job = fly.pending = { stale: false };
+    el.style.pointerEvents = 'none';
+    return (async () => {
+      const t0 = performance.now(); let res = null;
+      try { res = await Promise.race([P.snap({}), new Promise(r => setTimeout(r, 150, null))]); } catch (e) { /* the old way below */ }
+      fly.pending = null;
+      if (!res || !res.ok || job.stale || !el.isConnected) { P.cut({}).catch(() => {}); if (el.isConnected) oldWay(el); return; }
+      fly.used++; fly.wait += performance.now() - t0;
+      el.remove();
+      fly.until = performance.now() + 450;
+      P.leave(spec).catch(() => { P.cut({}).catch(() => {}); });
+    })();
+  };
+  // another window appears while this one is leaving: the picture must not cover it
+  new MutationObserver(list => {
+    for (const m of list) for (const n of m.addedNodes) {
+      if (n.nodeType !== 1 || !(n.classList.contains('mb') || n.classList.contains('drawerwrap'))) continue;
+      if (fly.pending) fly.pending.stale = true;
+      else if (performance.now() > fly.until) return;   // nothing is leaving
+      fly.until = 0; P.cut({}).catch(() => {});
+      return;
+    }
+  }).observe(document.body, { childList: true });
 
   new MutationObserver(list => {
     for (const m of list) {

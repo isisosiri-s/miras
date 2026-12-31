@@ -55,6 +55,130 @@ public class GaznaListPlugin extends Plugin {
     private double[] parts;
     private double[] lateSum;   // the five parts and the whole time, added up over every late frame
 
+    // closing a window of the page: a picture of the screen is taken, the page removes the window at once and only the picture of it moves
+    private FrameLayout fly;
+    private ImageView flyFull;
+    private Bitmap flyBmp;
+    private int flySeq;
+    private boolean flying;
+    private final Runnable flyEnd = new Runnable() { public void run() { flyCut(); } };
+
+    private void flyCut() {
+        flySeq++; flying = false;
+        main.removeCallbacks(flyEnd);
+        if (fly != null) { fly.removeAllViews(); ((ViewGroup) fly.getParent()).removeView(fly); fly = null; flyFull = null; }
+    }
+
+    @PluginMethod
+    public void snap(final PluginCall call) {
+        getActivity().runOnUiThread(new Runnable() { public void run() {
+            final JSObject out = new JSObject();
+            out.put("ok", false);
+            try {
+                if (Build.VERSION.SDK_INT < 26 || flying || paused) { call.resolve(out); return; }
+                ensure();
+                final View web = getBridge().getWebView();
+                final int w = web.getWidth(), h = web.getHeight();
+                if (w <= 0 || h <= 0) { call.resolve(out); return; }
+                if (flyBmp == null || flyBmp.getWidth() != w || flyBmp.getHeight() != h) flyBmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                int[] at = new int[2]; web.getLocationInWindow(at);
+                final int seq = ++flySeq;
+                flying = true;
+                main.postDelayed(flyEnd, 900);   // whatever happens, the picture does not stay
+                PixelCopy.request(getActivity().getWindow(), new Rect(at[0], at[1], at[0] + w, at[1] + h), flyBmp, new PixelCopy.OnPixelCopyFinishedListener() {
+                    @Override public void onPixelCopyFinished(int result) {
+                        try {
+                            if (seq == flySeq && result == PixelCopy.SUCCESS) {
+                                fly = new FrameLayout(getContext());
+                                flyFull = new ImageView(getContext());
+                                flyFull.setImageBitmap(flyBmp);
+                                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);
+                                lp.leftMargin = web.getLeft(); lp.topMargin = web.getTop();
+                                fly.addView(flyFull, lp);
+                                ((ViewGroup) web.getParent()).addView(fly, new ViewGroup.LayoutParams(-1, -1));
+                                out.put("ok", true);
+                            } else if (seq == flySeq) flyCut();
+                        } catch (Exception e) { Log.w("GaznaList", e); flyCut(); }
+                        call.resolve(out);
+                    }
+                }, main);
+            } catch (Exception e) { Log.w("GaznaList", e); flyCut(); call.resolve(out); }
+        } });
+    }
+
+    // kind: "sheet" slides down, "center" shrinks and fades, "drawer" slides to the left; times and curves are those of the page's styles
+    @PluginMethod
+    public void leave(final PluginCall call) {
+        getActivity().runOnUiThread(new Runnable() { public void run() {
+            call.resolve();
+            if (!flying || fly == null) return;
+            final int seq = flySeq;
+            final View web = getBridge().getWebView();
+            final boolean[] done = { false };
+            final Runnable go = new Runnable() { public void run() {
+                if (done[0] || seq != flySeq || fly == null) return;
+                done[0] = true;
+                try { flyGo(call, web); } catch (Exception e) { Log.w("GaznaList", e); flyCut(); }
+            } };
+            // the page has drawn itself without the window: only now is the still picture swapped for the moving one
+            web.postVisualStateCallback(0, new WebView.VisualStateCallback() {
+                @Override public void onComplete(long id) { go.run(); }
+            });
+            main.postDelayed(go, 200);
+        } });
+    }
+
+    private void flyGo(PluginCall call, View web) {
+        final float k = d();
+        String kind = call.getString("kind", "sheet");
+        final int x = Math.max(0, Math.round(call.getFloat("x", 0f) * k)), y = Math.max(0, Math.round(call.getFloat("y", 0f) * k));
+        final int w = Math.min(flyBmp.getWidth() - x, Math.round(call.getFloat("w", 0f) * k)), h = Math.min(flyBmp.getHeight() - y, Math.round(call.getFloat("h", 0f) * k));
+        if (w <= 0 || h <= 0) { flyCut(); return; }
+        final float r = call.getFloat("r", 0f) * k;
+        final boolean sheet = "sheet".equals(kind), drawer = "drawer".equals(kind);
+
+        View dim = new View(getContext());
+        dim.setBackgroundColor(Color.argb(Math.round(call.getFloat("da", 0.55f) * 255), call.getInt("dr", 0), call.getInt("dg", 0), call.getInt("db", 0)));
+        FrameLayout.LayoutParams all = new FrameLayout.LayoutParams(web.getWidth(), web.getHeight());
+        all.leftMargin = web.getLeft(); all.topMargin = web.getTop();
+
+        final Bitmap bmp = flyBmp;
+        View box = new View(getContext()) {
+            private final Rect src = new Rect(x, y, x + w, y + h), dst = new Rect(0, 0, w, h);
+            @Override protected void onDraw(android.graphics.Canvas c) { c.drawBitmap(bmp, src, dst, null); }
+        };
+        if (r > 0) {
+            box.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline o) {
+                    int e = (int) Math.ceil(r);
+                    if (sheet) o.setRoundRect(0, 0, w, h + e, r);           // only the top corners are round
+                    else if (drawer) o.setRoundRect(-e, 0, w, h, r);       // only the right ones
+                    else o.setRoundRect(0, 0, w, h, r);
+                }
+            });
+            box.setClipToOutline(true);
+        }
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h);
+        lp.leftMargin = web.getLeft() + x; lp.topMargin = web.getTop() + y;
+        fly.addView(dim, all);
+        fly.addView(box, lp);
+        fly.removeView(flyFull); flyFull = null;
+
+        long ms = drawer ? 200 : sheet ? 170 : 150, dimMs = drawer ? 200 : 170;
+        android.view.animation.Interpolator in = drawer ? new android.view.animation.PathInterpolator(0.4f, 0f, 1f, 1f) : new android.view.animation.PathInterpolator(0.42f, 0f, 1f, 1f);
+        if (sheet) box.animate().translationY(h).alpha(0.6f).setDuration(ms).setInterpolator(in).start();
+        else if (drawer) box.animate().translationX(-w).setDuration(ms).setInterpolator(in).start();
+        else box.animate().scaleX(0.95f).scaleY(0.95f).alpha(0f).setDuration(ms).setInterpolator(in).start();
+        dim.animate().alpha(0f).setDuration(dimMs).setInterpolator(new android.view.animation.PathInterpolator(0.25f, 0.1f, 0.25f, 1f)).start();
+        main.removeCallbacks(flyEnd);
+        main.postDelayed(flyEnd, Math.max(ms, dimMs) + 30);
+    }
+
+    @PluginMethod
+    public void cut(final PluginCall call) {
+        getActivity().runOnUiThread(new Runnable() { public void run() { flyCut(); call.resolve(); } });
+    }
+
     private float d() { return getContext().getResources().getDisplayMetrics().density; }
 
     private void ensure() {
@@ -189,6 +313,7 @@ public class GaznaListPlugin extends Plugin {
     // the app is left: keep a picture of the whole screen (in memory only) to show until the page has drawn itself again
     @Override protected void handleOnPause() {
         paused = true; stopped = false; leftAt = SystemClock.elapsedRealtime();
+        flyCut();
         if (back == null || lockMs == 0 || Build.VERSION.SDK_INT < 26) return;
         try {
             main.removeCallbacks(dropShots); dropShots.run();
@@ -331,6 +456,8 @@ public class GaznaListPlugin extends Plugin {
     public void clear(final PluginCall call) {
         ui(call, new Runnable() { public void run() {
             active = false;
+            flyCut();
+            if (flyBmp != null) flyBmp.eraseColor(0);   // no picture of the records stays in memory after the lock
             dropShots.run();
             back.setVisibility(View.INVISIBLE);
             rows.clear();

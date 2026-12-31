@@ -102,8 +102,10 @@ function ask({ title, text, html, buttons, onMount, dismiss = true, sheet = fals
     let done = false;
     const layer = { onBack: () => { finish(null, true); return true; } };
     const finish = (v, fromBack) => {
-      if (done) return; done = true; mb.classList.add('out'); setTimeout(() => mb.remove(), 170);
-      if (!fromBack) dropLayer(layer).then(() => resolve(v)); else { const i = UI.layers.indexOf(layer); if (i >= 0) UI.layers.splice(i, 1); resolve(v); }
+      if (done) return; done = true;
+      const gone = window.natClose ? natClose(mb) : null; // Android moves it (promise: the window is out of the page)
+      if (!gone) { mb.classList.add('out'); setTimeout(() => mb.remove(), 170); }
+      if (!fromBack) dropLayer(layer).then(() => gone).then(() => resolve(v)); else { const i = UI.layers.indexOf(layer); if (i >= 0) UI.layers.splice(i, 1); if (gone) gone.then(() => resolve(v)); else resolve(v); }
     };
     pushLayer(layer);
     mb.addEventListener('click', async e => {
