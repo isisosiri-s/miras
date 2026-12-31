@@ -88,6 +88,7 @@ class NativeRows extends FrameLayout {
     private final Rail rail;
     private boolean railShown;
     private float rx, ry, rw, rh, railFont = 14, railK, railOnT, pdx, pdy;
+    private boolean caughtRun, strayed;   // this touch stopped a running list; it has moved since
     private int railMode, lastPos = -1;   // 0 none, 1 finger down, 2 dragging, 3 ignored
     private boolean railEdge;
     private long railT;
@@ -227,6 +228,51 @@ class NativeRows extends FrameLayout {
                 else { user = false; if (slider) railMark(false); done.run(); }
             }
         });
+    }
+
+    // the smoothness check: the list is set running, then a made-up finger either pulls it sideways or only touches it
+    interface Probe { void done(boolean possible, boolean running, boolean moved, boolean opened); }
+    private boolean probing;
+    private int probeTaps;
+
+    void probe(final boolean sideways, final Probe done) {
+        fling.forceFinished(true); list.stopScroll();
+        final int w = getWidth(), h = getHeight();
+        if (w <= 0 || h <= headPx || order.length == 0 || (sideways && maxX <= 2 * slop)) { done.done(false, false, false, false); return; }
+        user = true;   // the page follows, as when a finger threw the list
+        list.fling(0, (list.canScrollVertically(1) ? 1 : -1) * Math.round(4000 * d));
+        postDelayed(() -> {
+            final boolean running = list.getScrollState() == RecyclerView.SCROLL_STATE_SETTLING;
+            final float start = wantX, y = headPx + (h - headPx) / 2f;
+            final boolean left = wantX < maxX / 2;   // pulled towards the side that has room
+            final float from = !sideways ? w * 0.5f : left ? w * 0.8f : w * 0.2f;
+            final float travel = !sideways ? 0 : left ? -w * 0.5f : w * 0.5f;
+            final long down = SystemClock.uptimeMillis();
+            probing = true; probeTaps = 0;
+            finger(down, MotionEvent.ACTION_DOWN, from, y);
+            final int[] step = { 0 };
+            post(new Runnable() { public void run() {
+                if (sideways && step[0] < 6) {
+                    step[0]++;
+                    finger(down, MotionEvent.ACTION_MOVE, from + travel * step[0] / 6f, y);
+                    postDelayed(this, 16);
+                    return;
+                }
+                finger(down, MotionEvent.ACTION_UP, from + travel, y);
+                postDelayed(() -> {
+                    final boolean moved = Math.abs(wantX - start) > slop;
+                    fling.forceFinished(true); list.stopScroll();
+                    probing = false; user = false;
+                    done.done(true, running, moved, probeTaps > 0);
+                }, 300);
+            } });
+        }, 200);
+    }
+
+    private void finger(long down, int action, float x, float y) {
+        MotionEvent e = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0);
+        dispatchTouchEvent(e);
+        e.recycle();
     }
 
     private int posY() {
@@ -820,6 +866,7 @@ class NativeRows extends FrameLayout {
         }
 
         void send(String name, Holder h) {
+            if (probing) { probeTaps++; return; }   // the check's own touch opens nothing
             int p = h.getBindingAdapterPosition();
             if (p < 0 || p >= order.length) return;
             JSONArray r = store.get(order[p]);
@@ -858,6 +905,11 @@ class NativeRows extends FrameLayout {
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
         if (railTouch(e)) return true;
         if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            // a touch on a list still running by itself only stops it; the finger then chooses the direction anew, as on the page
+            // (left running, the list would take the touch as more of the up-and-down scrolling and never let it go sideways)
+            caughtRun = list.getScrollState() == RecyclerView.SCROLL_STATE_SETTLING || !fling.isFinished();
+            strayed = false;
+            list.stopScroll();
             fling.forceFinished(true);
             x0 = lx = e.getX(); y0 = e.getY(); pan = false;
             if (vt != null) vt.recycle();
@@ -869,7 +921,8 @@ class NativeRows extends FrameLayout {
         int a = e.getActionMasked();
         if (a == MotionEvent.ACTION_MOVE && (Math.abs(e.getX() - x0) > 8 * d || Math.abs(e.getY() - y0) > 8 * d)) removeCallbacks(longPress);
         if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL || a == MotionEvent.ACTION_POINTER_DOWN) removeCallbacks(longPress);
-        if (a == MotionEvent.ACTION_UP && longFired) e.setAction(MotionEvent.ACTION_CANCEL);   // a long press is not also a tap
+        if (a == MotionEvent.ACTION_MOVE && (Math.abs(e.getX() - x0) > slop || Math.abs(e.getY() - y0) > slop)) strayed = true;
+        if (a == MotionEvent.ACTION_UP && (longFired || (caughtRun && !strayed))) e.setAction(MotionEvent.ACTION_CANCEL);   // a long press, or stopping the list, is not also a tap
         if (vt != null) vt.addMovement(e);
         return super.dispatchTouchEvent(e);
     }

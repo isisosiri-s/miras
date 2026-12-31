@@ -97,6 +97,7 @@ public class GaznaListPlugin extends Plugin {
                                 fly.addView(flyFull, lp);
                                 ((ViewGroup) web.getParent()).addView(fly, new ViewGroup.LayoutParams(-1, -1));
                                 out.put("ok", true);
+                                flyBmp.prepareToDraw();   // handed to the graphics chip ahead of the first frame that shows it
                             } else if (seq == flySeq) flyCut();
                         } catch (Exception e) { Log.w("GaznaList", e); flyCut(); }
                         call.resolve(out);
@@ -432,6 +433,22 @@ public class GaznaListPlugin extends Plugin {
                     o.put("text", Math.round(rows.textNs / 1e5 / n) / 10.0);
                     call.resolve(o);
                 } });
+            } catch (Exception e) { call.reject(String.valueOf(e)); }
+        } });
+    }
+
+    @PluginMethod
+    public void probe(final PluginCall call) {
+        getActivity().runOnUiThread(new Runnable() { public void run() {
+            try {
+                ensure();
+                rows.probe(Boolean.TRUE.equals(call.getBoolean("sideways", false)), new NativeRows.Probe() {
+                    public void done(boolean possible, boolean running, boolean moved, boolean opened) {
+                        JSObject o = new JSObject();
+                        o.put("possible", possible); o.put("running", running); o.put("moved", moved); o.put("opened", opened);
+                        call.resolve(o);
+                    }
+                });
             } catch (Exception e) { call.reject(String.valueOf(e)); }
         } });
     }

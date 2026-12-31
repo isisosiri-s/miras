@@ -295,6 +295,46 @@
     } finally { fly.on = true; H.anim = anim; applyPrefs(); await saveHeader(); }
     lines.push(`${w[3]}: ${got.used} / ${got.asked}, ${w[4]} ${got.used ? Math.round(got.wait / got.used) : 0} ms`);
   }
+  // the running list and a finger on it: it must go sideways when pulled sideways, and a mere touch must only stop it
+  async function touchParts(lines) {
+    const W = { ru: ['Касания на ходу', 'потянуть вбок', 'поехал вбок', 'коснуться', 'карточка открылась', 'да', 'нет', 'проверить нечем', 'список не разогнался'], tk: ['Hereketde degmek', 'gapdala çekmek', 'gapdala gitdi', 'degmek', 'kartoçka açyldy', 'hawa', 'ýok', 'barlap bolmaýar', 'sanaw hereketlenmedi'], en: ['Touching a running list', 'pull sideways', 'went sideways', 'touch', 'card opened', 'yes', 'no', 'cannot be checked', 'the list did not run'] };
+    const w = W[LANG] || W.en, tw = $('#tw');
+    if (!tw) return;
+    const x = tw.scrollLeft, y = tw.scrollTop;
+    lines.push(`--- ${w[0]} ---`);
+    for (const sideways of [true, false]) {
+      const got = [];
+      for (let i = 0; i < 3; i++) {
+        let r = null;
+        try { r = await Promise.race([P.probe({ sideways }), wait(3000).then(() => null)]); } catch (e) { /* reported below */ }
+        got.push(!r || !r.possible ? w[7] : !r.running ? w[8] : (sideways ? r.moved : r.opened) ? w[5] : w[6]);
+        await wait(500);
+      }
+      lines.push(`${w[sideways ? 1 : 3]}, ${w[sideways ? 2 : 4]}: ${got.join(' / ')}`);
+    }
+    tw.scrollLeft = x; tw.scrollTop = y; await wait(700);
+  }
+  // the column menu at the highest level stutters as it opens: as it is, without the deep shadow, without the springy motion; taken in turns
+  async function openParts(part, lines) {
+    const W = { ru: ['Открытие меню колонки, анимации 3', 'как есть', 'без тени окна', 'без пружины'], tk: ['Sütün menýusyny açmak, animasiýa 3', 'bolşy ýaly', 'penjiräniň kölegesiz', 'pružinsiz'], en: ['Opening the column menu, animations 3', 'as it is', 'no window shadow', 'no spring'] };
+    const w = W[LANG] || W.en, anim = H.anim, col = tableCols().find(c => c.kind !== 'id' && c.kind !== 'check');
+    if (!col) return;
+    const css = ['', '.modal,.modal *{box-shadow:none!important}', '.mb:not(.out) .modal{animation-timing-function:cubic-bezier(.2,.8,.2,1)!important}'];
+    const got = css.map(() => ({ sum: null, each: [] })), style = document.createElement('style');
+    lines.push(`--- ${w[0]} ---`);
+    goRoute('books'); await wait(900);
+    try {
+      H.anim = 3; applyPrefs(); document.head.appendChild(style); await wait(900);
+      for (let round = 0; round < 5; round++) for (let v = 0; v < css.length; v++) {
+        style.textContent = css[v]; await wait(400);
+        const r = await part.meter(async () => { colMenu(col.key); await wait(0); }, 700);
+        got[v].sum = part.add(got[v].sum, r); got[v].each.push(Math.round(r.worst));
+        if (UI.layers.length) history.back();
+        await wait(700);
+      }
+    } finally { style.remove(); H.anim = anim; applyPrefs(); await saveHeader(); }
+    got.forEach((g, v) => { part.report(`${w[v + 1]} (×5)`, g.sum, false); lines.push(`   ${P9(55)}: ${g.each.join(' / ')} ms`); });
+  }
   // the tabs, three rounds: the frames are added up, the longest frame of every round is listed; where the page's time goes is taken from the first round
   async function tabSteps(part, order, lines) {
     const got = new Map();
@@ -444,6 +484,7 @@
       goRoute('books'); await wait(1500);
       await part(P9(5), () => P.auto({ vy: 2600, ms: 4000 }), 250, false);
       await part(P9(6), () => P.auto({ vx: 500, ms: 2500 }), 250, false);
+      await touchParts(lines);
       const tabs = tabList();
       if (tabs.length > 1) await tabSteps(part, [...tabs.filter(x => x !== UI.tab), UI.tab], lines);
       const list = UI.list || [], plain = list.find(r => !r.pin) || list[0];
@@ -472,6 +513,7 @@
       await wait(700);
       await switchParts(part, plain, lines);
       await closeParts(part, lines);
+      await openParts(part, lines);
       { const real = animLevel, root = document.documentElement, was = root.dataset.anim;
         animLevel = () => 1; root.dataset.anim = '1'; // eslint-disable-line no-global-assign
         try {
