@@ -189,9 +189,9 @@
 
   // the smoothness check (Settings): the app goes through its screens by itself and counts late frames; no record is changed
   const PERF = {
-    ru: ['Проверка плавности', 'Программа сама открывает и закрывает все свои экраны', 'Идёт проверка, не трогайте экран', 'Отправить', 'Закрыть', 'Прокрутка вниз', 'Прокрутка вбок', 'Вкладка', 'Карточка', 'Закреплённая карточка', 'Боковое меню', 'кадров', 'с опозданием', 'самый долгий', 'за', 'Не получилось проверить', 'открытие', 'закрытие', 'пропущено (нет записей)', 'Раздел', 'пропущено (нет закреплённых)', 'Поиск', 'Фильтр', 'Сортировка по колонке', 'Фильтр по колонке', 'Меню колонки', 'Режим выделения', 'Ползунок', 'Кнопка вверх/вниз', 'Новая запись (без сохранения)', 'Стрелки в карточке', 'Изменить вид', 'Прокрутка раздела', 'Окно новой папки', 'Окно экспорта', 'Смена темы', 'отбор', 'страница', 'подготовка списка', 'передача в Android', 'на кадр: строки', 'рисование'],
-    tk: ['Ýumşaklyk barlagy', 'Programma ähli ekranlaryny özi açyp ýapýar', 'Barlanýar, ekrana degmäň', 'Ibermek', 'Ýapmak', 'Aşak aýlamak', 'Gapdala aýlamak', 'Bölüm goýmasy', 'Kartoçka', 'Berkidilen kartoçka', 'Gapdal menýu', 'kadr', 'gijä galan', 'iň uzyny', 'wagty', 'Barlap bolmady', 'açylyşy', 'ýapylyşy', 'geçildi (ýazgy ýok)', 'Bölüm', 'geçildi (berkidilen ýok)', 'Gözleg', 'Süzgüç', 'Sütün boýunça tertip', 'Sütün süzgüji', 'Sütün menýusy', 'Saýlama tertibi', 'Ýörite slaýder', 'Ýokary/aşak düwmesi', 'Täze ýazgy (saklanmaýar)', 'Kartoçkadaky oklar', 'Görnüşini üýtget', 'Bölümi aýlamak', 'Täze bukja penjiresi', 'Eksport penjiresi', 'Temany çalyşmak', 'saýlamak', 'sahypa', 'sanaw taýýarlygy', 'Android-e geçirmek', 'her kadrda setirler', 'çyzmak'],
-    en: ['Smoothness check', 'The app opens and closes all of its screens by itself', 'Checking, do not touch the screen', 'Send', 'Close', 'Scrolling down', 'Scrolling sideways', 'Tab', 'Card', 'Pinned card', 'Side menu', 'frames', 'late', 'longest', 'in', 'The check failed', 'opening', 'closing', 'skipped (no records)', 'Screen', 'skipped (nothing pinned)', 'Search', 'Filter', 'Sort by column', 'Column filter', 'Column menu', 'Selection mode', 'Slider', 'Up/down button', 'New record (not saved)', 'Card arrows', 'Change kind', 'Scrolling a screen', 'New folder window', 'Export window', 'Theme switch', 'filtering', 'page', 'preparing the list', 'passing to Android', 'rows per frame', 'drawing'],
+    ru: ['Проверка плавности', 'Программа сама открывает и закрывает все свои экраны', 'Идёт проверка, не трогайте экран', 'Отправить', 'Закрыть', 'Прокрутка вниз', 'Прокрутка вбок', 'Вкладка', 'Карточка', 'Закреплённая карточка', 'Боковое меню', 'кадров', 'с опозданием', 'самый долгий', 'за', 'Не получилось проверить', 'открытие', 'закрытие', 'пропущено (нет записей)', 'Раздел', 'пропущено (нет закреплённых)', 'Поиск', 'Фильтр', 'Сортировка по колонке', 'Фильтр по колонке', 'Меню колонки', 'Режим выделения', 'Ползунок', 'Кнопка вверх/вниз', 'Новая запись (без сохранения)', 'Стрелки в карточке', 'Изменить вид', 'Прокрутка раздела', 'Окно новой папки', 'Окно экспорта', 'Смена темы', 'отбор', 'страница', 'подготовка списка', 'передача в Android', 'на кадр: строки', 'рисование', 'долгий кадр: ожидание', 'расчёт', 'вывод', 'видеочип', 'страница занята', 'Без анимации'],
+    tk: ['Ýumşaklyk barlagy', 'Programma ähli ekranlaryny özi açyp ýapýar', 'Barlanýar, ekrana degmäň', 'Ibermek', 'Ýapmak', 'Aşak aýlamak', 'Gapdala aýlamak', 'Bölüm goýmasy', 'Kartoçka', 'Berkidilen kartoçka', 'Gapdal menýu', 'kadr', 'gijä galan', 'iň uzyny', 'wagty', 'Barlap bolmady', 'açylyşy', 'ýapylyşy', 'geçildi (ýazgy ýok)', 'Bölüm', 'geçildi (berkidilen ýok)', 'Gözleg', 'Süzgüç', 'Sütün boýunça tertip', 'Sütün süzgüji', 'Sütün menýusy', 'Saýlama tertibi', 'Ýörite slaýder', 'Ýokary/aşak düwmesi', 'Täze ýazgy (saklanmaýar)', 'Kartoçkadaky oklar', 'Görnüşini üýtget', 'Bölümi aýlamak', 'Täze bukja penjiresi', 'Eksport penjiresi', 'Temany çalyşmak', 'saýlamak', 'sahypa', 'sanaw taýýarlygy', 'Android-e geçirmek', 'her kadrda setirler', 'çyzmak', 'uzyn kadr: garaşmak', 'hasaplamak', 'çykarmak', 'grafika çipi', 'sahypa meşgul', 'Animasiýasyz'],
+    en: ['Smoothness check', 'The app opens and closes all of its screens by itself', 'Checking, do not touch the screen', 'Send', 'Close', 'Scrolling down', 'Scrolling sideways', 'Tab', 'Card', 'Pinned card', 'Side menu', 'frames', 'late', 'longest', 'in', 'The check failed', 'opening', 'closing', 'skipped (no records)', 'Screen', 'skipped (nothing pinned)', 'Search', 'Filter', 'Sort by column', 'Column filter', 'Column menu', 'Selection mode', 'Slider', 'Up/down button', 'New record (not saved)', 'Card arrows', 'Change kind', 'Scrolling a screen', 'New folder window', 'Export window', 'Theme switch', 'filtering', 'page', 'preparing the list', 'passing to Android', 'rows per frame', 'drawing', 'longest frame: waiting', 'layout', 'output', 'graphics chip', 'page away', 'Without animation'],
   };
   const P9 = i => (PERF[LANG] || PERF.en)[i];
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -265,9 +265,15 @@
     const unlocked = () => { if (document.hidden || document.querySelector('.lockscr')) throw new Error('interrupted'); };
     // one measured step: `run` starts the action; "in N ms" = until the first frame after it
     const part = async (name, run, pause = 700, timed = true) => {
-      unlocked(); await P.meterStart({}); const t0 = performance.now(); await run(); await drawn(); const ms = Math.round(performance.now() - t0);
-      await wait(pause); const m = await P.meterStop({}); info = m;
+      unlocked(); await P.meterStart({});
+      let prev = performance.now(), gap = 0, watching = true; // the longest time the page could not start a new frame
+      const tick = () => { const now = performance.now(); gap = Math.max(gap, now - prev); prev = now; if (watching) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+      const t0 = performance.now(); await run(); await drawn(); const ms = Math.round(performance.now() - t0);
+      await wait(pause); watching = false; const m = await P.meterStop({}); info = m;
       lines.push(`${name}: ${m.frames} ${P9(11)}, ${P9(12)} ${m.frames ? Math.round(m.late / m.frames * 100) : 0}%, ${P9(13)} ${Math.round(m.worst)} ms${timed ? `, ${P9(14)} ${ms} ms` : ''}`);
+      const p = m.parts;
+      if (m.worst > 45 && p && p.length === 5) lines.push(`   ${P9(42)} ${p[0]}, ${P9(43)} ${p[1]}, ${P9(41)} ${p[2]}, ${P9(44)} ${p[3]}, ${P9(45)} ${p[4]}; ${P9(46)} ${Math.round(gap)} ms`);
     };
     const card = async (label, r) => {
       await part(`${P9(label)}, ${P9(16)}`, () => openCard(r.uuid));
@@ -305,6 +311,20 @@
       goRoute('settings'); await wait(700);
       await screen(t('set_backup'), 'backup', 'settings');
       await screen(t('nav_books'), 'books');
+      await wait(700);
+      { const real = animLevel, root = document.documentElement, was = root.dataset.anim;
+        animLevel = () => 1; root.dataset.anim = '1'; // eslint-disable-line no-global-assign
+        try {
+          lines.push(`--- ${P9(47)} ---`);
+          if (tabs.length > 1) for (const ty of [tabs.find(x => x !== UI.tab), UI.tab]) await part(`${P9(7)} «${tabName(ty)}»`, () => switchTab(ty, { top: false }));
+          if (plain) await card(8, plain);
+          await part(`${P9(10)}, ${P9(16)}`, () => openMenu());
+          await part(`${P9(10)}, ${P9(17)}`, () => { const s = $('.dscrim'); if (s) s.click(); });
+          const col = tableCols().find(c => c.kind !== 'id' && c.kind !== 'check');
+          if (col) await windowPart(part, 25, () => { colMenu(col.key); });
+          if ($('.ftile[data-f="scanned"]')) for (const f of ['scanned', UI.filter]) await part(`${P9(22)} «${$(`.ftile[data-f="${f}"] .tl`).textContent}»`, () => { $(`.ftile[data-f="${f}"]`).click(); });
+        } finally { animLevel = real; root.dataset.anim = was; } // eslint-disable-line no-global-assign
+      }
       const text = [`Gazna ${APP_VERSION} · ${info.phone} · ${Math.round(info.hz)} Hz`, ...lines].join('\n');
       const send = await ask({ title: P9(0), html: `<div class="hint" style="padding:4px 0;white-space:pre-line;max-height:55vh;overflow:auto">${esc(text)}</div>`, buttons: [{ label: P9(4), v: null }, { label: P9(3), v: 1, cls: 'b1' }] });
       if (send) { extBegin(); try { await Native.plugin('Share').share({ text }); } catch (e) { /* the share sheet was closed: not a failed check */ } finally { extEnd(); } }

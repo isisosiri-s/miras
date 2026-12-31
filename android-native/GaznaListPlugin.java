@@ -51,6 +51,7 @@ public class GaznaListPlugin extends Plugin {
     private Window.OnFrameMetricsAvailableListener meter;
     private int frames, late;
     private double sum, worst;
+    private double[] parts;
 
     private float d() { return getContext().getResources().getDisplayMetrics().density; }
 
@@ -214,6 +215,7 @@ public class GaznaListPlugin extends Plugin {
     public void meterStart(final PluginCall call) {
         ui(call, new Runnable() { public void run() {
             frames = late = 0; sum = worst = 0;
+            parts = new double[5];
             if (Build.VERSION.SDK_INT < 24 || meter != null) return;
             float hz = getActivity().getWindowManager().getDefaultDisplay().getRefreshRate();
             final double period = 1000.0 / (hz > 1 ? hz : 60);
@@ -222,13 +224,24 @@ public class GaznaListPlugin extends Plugin {
                     if (m.getMetric(FrameMetrics.FIRST_DRAW_FRAME) == 1) return;
                     double ms = m.getMetric(FrameMetrics.TOTAL_DURATION) / 1e6;
                     double limit = Build.VERSION.SDK_INT >= 31 ? m.getMetric(FrameMetrics.DEADLINE) / 1e6 : period * 1.5;
-                    frames++; sum += ms; worst = Math.max(worst, ms);
+                    frames++; sum += ms;
+                    if (ms > worst) {   // what the longest frame was made of
+                        worst = ms;
+                        parts = new double[] {
+                            part(m, FrameMetrics.UNKNOWN_DELAY_DURATION),
+                            part(m, FrameMetrics.INPUT_HANDLING_DURATION) + part(m, FrameMetrics.ANIMATION_DURATION) + part(m, FrameMetrics.LAYOUT_MEASURE_DURATION),
+                            part(m, FrameMetrics.DRAW_DURATION) + part(m, FrameMetrics.SYNC_DURATION),
+                            part(m, FrameMetrics.COMMAND_ISSUE_DURATION) + part(m, FrameMetrics.SWAP_BUFFERS_DURATION),
+                            Build.VERSION.SDK_INT >= 31 ? part(m, FrameMetrics.GPU_DURATION) : 0 };
+                    }
                     if (ms > limit) late++;
                 }
             };
             getActivity().getWindow().addOnFrameMetricsAvailableListener(meter, main);
         } });
     }
+
+    private static double part(FrameMetrics m, int id) { return Math.max(0, m.getMetric(id)) / 1e6; }
 
     @PluginMethod
     public void meterStop(final PluginCall call) {
@@ -237,6 +250,9 @@ public class GaznaListPlugin extends Plugin {
             meter = null;
             JSObject o = new JSObject();
             o.put("frames", frames); o.put("late", late); o.put("avg", frames > 0 ? sum / frames : 0); o.put("worst", worst);
+            JSArray split = new JSArray();
+            if (parts != null) for (double v : parts) split.put(Math.round(v));
+            o.put("parts", split);
             o.put("hz", (double) getActivity().getWindowManager().getDefaultDisplay().getRefreshRate());
             o.put("phone", Build.MODEL + ", Android " + Build.VERSION.RELEASE);
             call.resolve(o);
