@@ -354,6 +354,17 @@ class NativeRows extends FrameLayout {
         checkSoon(60);
     }
 
+    // forget every record: nothing of them stays in memory while the app is locked
+    void clear() {
+        fling.forceFinished(true); list.stopScroll();
+        removeCallbacks(longPress);
+        sets.clear(); store = new HashMap<>(); cid = 0; order = new int[0];
+        sel.clear(); cur = hl = -1;
+        made.evictAll();
+        list.setAdapter(null); list.getRecycledViewPool().clear(); list.setAdapter(adapter);   // row views keep texts: new ones
+        rail.invalidate();
+    }
+
     // rows that follow later (the rest of the tab, or changed ones)
     void more(JSONObject s) {
         put(s);

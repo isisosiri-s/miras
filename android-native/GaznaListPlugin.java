@@ -14,6 +14,7 @@ import android.view.Window;
 import android.webkit.WebView;
 import android.widget.ImageView;
 import java.util.ArrayList;
+import java.util.ArrayDeque;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -108,6 +109,29 @@ public class GaznaListPlugin extends Plugin {
         return true;
     }
 
+    // calls are applied strictly in the order the page made them: one that waits for the page to be ready holds back those behind it
+    private final ArrayDeque<Object[]> waiting = new ArrayDeque<>();
+    private boolean holding;
+
+    private void drain() {
+        while (!holding && !waiting.isEmpty()) {
+            final Object[] next = waiting.poll();
+            final Runnable now = (Runnable) next[0];
+            if (!(Boolean) next[1]) { now.run(); continue; }
+            holding = true;
+            final boolean[] done = { false };
+            final Runnable once = new Runnable() { public void run() {
+                if (done[0]) return;
+                done[0] = true; holding = false; now.run(); drain();
+            } };
+            // together with the page: applied when the page's own change is ready to be drawn, so both appear in one frame
+            getBridge().getWebView().postVisualStateCallback(0, new WebView.VisualStateCallback() {
+                @Override public void onComplete(long id) { once.run(); }
+            });
+            main.postDelayed(once, 300);   // a page that is not being drawn must not stop the list
+        }
+    }
+
     private void ui(final PluginCall call, final Runnable r) {
         final Runnable now = new Runnable() {
             public void run() {
@@ -116,11 +140,8 @@ public class GaznaListPlugin extends Plugin {
         };
         getActivity().runOnUiThread(new Runnable() {
             public void run() {
-                if (!Boolean.TRUE.equals(call.getBoolean("sync", false))) { now.run(); return; }
-                // together with the page: applied when the page's own change is ready to be drawn, so both appear in one frame
-                getBridge().getWebView().postVisualStateCallback(0, new WebView.VisualStateCallback() {
-                    @Override public void onComplete(long id) { now.run(); }
-                });
+                waiting.add(new Object[] { now, Boolean.TRUE.equals(call.getBoolean("sync", false)) });
+                drain();
             }
         });
     }
@@ -296,6 +317,17 @@ public class GaznaListPlugin extends Plugin {
             if (to != null) rows.to((float) to.optDouble("x", 0), (float) to.optDouble("y", 0));
             String a = m.optString("appear");
             if (a.length() > 0) rows.appear("wave".equals(a));
+        } });
+    }
+
+    // the PIN lock: the texts of the records and the pictures of the screen are dropped
+    @PluginMethod
+    public void clear(final PluginCall call) {
+        ui(call, new Runnable() { public void run() {
+            active = false;
+            dropShots.run();
+            back.setVisibility(View.INVISIBLE);
+            rows.clear();
         } });
     }
 

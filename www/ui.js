@@ -1366,6 +1366,7 @@ async function doLock() {
   // the search text and the selection are not kept; the place in every kind, the filters and the screen are
   UI.lockState = { route: UI.route, tab: UI.tab, tabs, q: '', filter: UI.filter, colf: Object.assign({}, UI.colf || {}), rep: UI.rep ? Object.assign({}, UI.rep, { sel: null, selOff: null, pick: null, gq: '' }) : null, scroll: tw ? tw.scrollTop : 0 };
   await Auth.lockNow();
+  if (window.natClear) natClear();
   // everything that could show data goes away: drawer, dialogs
   document.querySelectorAll('.drawerwrap,.mb').forEach(e => e.remove());
   UI._fromList = false; UI._repRet = null; UI.card = null; UI.sel.clear(); UI.selMode = false; UI.route = 'books'; UI.q = ''; UI.filter = 'all'; UI.colf = {}; UI.listKey = ''; UI.layers = []; UI.routeLayer = null; UI.tabs = {}; UI.imp = null;

@@ -70,7 +70,7 @@
   // elements of the page that sit on top of the list and must keep their own touches
   function holes() {
     const out = [];
-    for (const s of ['.fab', '#jmpbtn.on']) {
+    for (const s of ['.fab', '#jmpbtn.on', '.toast']) { // a message on top of the list too: a tap on it must not open the record under it
       const e = $(s); if (!e) continue;
       const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden' || e.classList.contains('fabhide') || e.classList.contains('hidden')) continue;
       const b = e.getBoundingClientRect(); if (b.width && b.height) out.push([b.left, b.top, b.width, b.height]);
@@ -120,6 +120,13 @@
     const g = s.cloneNode(true); g.classList.add('natghost'); g.querySelectorAll('[id]').forEach(e => { if (!e.closest('svg')) e.removeAttribute('id'); }); // the logo's colours are found by id
     document.body.appendChild(g); NL.ghost = g; NL.drawn = false; NL.list = null;
     setTimeout(() => { if (NL.ghost === g) unghost(); }, 2500); // whatever happens, it does not stay
+  };
+
+  window.natClear = () => {
+    if (NL.failed) return;
+    clearTimeout(NL.pt); NL.job = null; NL.list = null; NL.records = null; NL.sent.clear(); NL.state = NL.frame = ''; NL.shown = false;
+    root.classList.remove('natlist');
+    call('clear', {});
   };
 
   function sync() {
@@ -183,9 +190,12 @@
 
     // touches go to the native list only when nothing of the page (drawer, dialog, card ...) covers it
     const top = b.top + hh, ah = b.bottom - top;
-    const hit = (fx, fy) => { const e = document.elementFromPoint(b.left + b.width * fx, top + ah * fy); return !!e && tw.contains(e); };
+    const out = holes(); let free = b.width;
+    const card = isWide() && UI.card ? $('#cardhost.on') : null; // a wide screen: the open card covers only the right part
+    if (card) { const c = card.getBoundingClientRect(), left = Math.min(c.left, window.innerWidth - card.offsetWidth); if (left > b.left + 100 && left < b.right) { free = left - b.left; out.push([left, b.top, b.right - left, b.height]); } }
+    const hit = (fx, fy) => { const e = document.elementFromPoint(b.left + free * fx, top + ah * fy); return !!e && (tw.contains(e) || !!e.closest('.toast, .fab, #jmpbtn')); };
     const active = ah > 0 && [[.04, .03], [.5, .03], [.04, .5], [.5, .5], [.04, .9]].every(p => hit(p[0], p[1]));
-    const frame = { shown: true, active, x: b.left, y: b.top, w: b.width, h: Math.max(0, b.height), head: hh, rail: railSpec(b), holes: holes(), bg: v('--bg'), surface: v('--surface') };
+    const frame = { shown: true, active, x: b.left, y: b.top, w: b.width, h: Math.max(0, b.height), head: hh, rail: railSpec(b), holes: out, bg: v('--bg'), surface: v('--surface') };
     const fs = JSON.stringify(frame);
     if (fs !== NL.frame) { NL.frame = fs; call('frame', { ...frame, sync: sync1 || !NL.shown || undefined }); }
 
