@@ -53,6 +53,7 @@ public class GaznaListPlugin extends Plugin {
     private int frames, late;
     private double sum, worst;
     private double[] parts;
+    private double[] lateSum;   // the five parts and the whole time, added up over every late frame
 
     private float d() { return getContext().getResources().getDisplayMetrics().density; }
 
@@ -237,6 +238,7 @@ public class GaznaListPlugin extends Plugin {
         ui(call, new Runnable() { public void run() {
             frames = late = 0; sum = worst = 0;
             parts = new double[5];
+            lateSum = new double[6];
             if (Build.VERSION.SDK_INT < 24 || meter != null) return;
             float hz = getActivity().getWindowManager().getDefaultDisplay().getRefreshRate();
             final double period = 1000.0 / (hz > 1 ? hz : 60);
@@ -246,16 +248,16 @@ public class GaznaListPlugin extends Plugin {
                     double ms = m.getMetric(FrameMetrics.TOTAL_DURATION) / 1e6;
                     double limit = Build.VERSION.SDK_INT >= 31 ? m.getMetric(FrameMetrics.DEADLINE) / 1e6 : period * 1.5;
                     frames++; sum += ms;
-                    if (ms > worst) {   // what the longest frame was made of
-                        worst = ms;
-                        parts = new double[] {
+                    if (ms > worst || ms > limit) {
+                        double[] p = {
                             part(m, FrameMetrics.UNKNOWN_DELAY_DURATION),
                             part(m, FrameMetrics.INPUT_HANDLING_DURATION) + part(m, FrameMetrics.ANIMATION_DURATION) + part(m, FrameMetrics.LAYOUT_MEASURE_DURATION),
                             part(m, FrameMetrics.DRAW_DURATION) + part(m, FrameMetrics.SYNC_DURATION),
                             part(m, FrameMetrics.COMMAND_ISSUE_DURATION) + part(m, FrameMetrics.SWAP_BUFFERS_DURATION),
                             Build.VERSION.SDK_INT >= 31 ? part(m, FrameMetrics.GPU_DURATION) : 0 };
+                        if (ms > worst) { worst = ms; parts = p; }   // what the longest frame was made of
+                        if (ms > limit) { late++; for (int i = 0; i < 5; i++) lateSum[i] += p[i]; lateSum[5] += ms; }
                     }
-                    if (ms > limit) late++;
                 }
             };
             getActivity().getWindow().addOnFrameMetricsAvailableListener(meter, main);
@@ -274,6 +276,9 @@ public class GaznaListPlugin extends Plugin {
             JSArray split = new JSArray();
             if (parts != null) for (double v : parts) split.put(Math.round(v));
             o.put("parts", split);
+            JSArray lates = new JSArray();
+            if (lateSum != null) for (double v : lateSum) lates.put(Math.round(v));
+            o.put("lateSum", lates);
             o.put("hz", (double) getActivity().getWindowManager().getDefaultDisplay().getRefreshRate());
             o.put("phone", Build.MODEL + ", Android " + Build.VERSION.RELEASE);
             call.resolve(o);
