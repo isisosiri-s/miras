@@ -60,7 +60,10 @@ import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.LayerDrawable;
+import android.content.res.Resources;
+import android.os.Build;
 import android.view.Gravity;
+import android.view.WindowInsets;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -75,14 +78,25 @@ public class GaznaBarsPlugin extends Plugin {
         getActivity().runOnUiThread(new Runnable() { public void run() {
             try {
                 int t = Color.parseColor(top), b = Color.parseColor(bottom);
-                int h = getActivity().getResources().getDisplayMetrics().heightPixels;
                 LayerDrawable ld = new LayerDrawable(new Drawable[] { new ColorDrawable(b), new ColorDrawable(t) });
                 ld.setLayerGravity(1, Gravity.TOP);
-                ld.setLayerHeight(1, h / 2);
+                ld.setLayerHeight(1, statusHeight());   // only the strip with the clock: never a two-colour screen
                 getActivity().getWindow().getDecorView().setBackground(ld);
                 call.resolve();
             } catch (Exception e) { call.reject(String.valueOf(e)); }
         } });
+    }
+
+    @SuppressWarnings("deprecation")
+    private int statusHeight() {
+        WindowInsets in = getActivity().getWindow().getDecorView().getRootWindowInsets();
+        if (in != null) {
+            int top = Build.VERSION.SDK_INT >= 30 ? in.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top : in.getStableInsetTop();
+            if (top > 0) return top;
+        }
+        Resources res = getActivity().getResources();
+        int id = res.getIdentifier("status_bar_height", "dimen", "android");
+        return id > 0 ? res.getDimensionPixelSize(id) : Math.round(24 * res.getDisplayMetrics().density);
     }
 }
 `);

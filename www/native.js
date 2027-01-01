@@ -66,6 +66,7 @@ const Native = {
       } catch (e) { /* decoration only */ }
     });
     let q = 0; const run = () => { q = 0; this.syncBar(); this.paintBars(); };
+    window.addEventListener('resize', () => { this._barKey = null; if (!q) q = requestAnimationFrame(run); }); // turned phone: the strip with the clock has another height
     new MutationObserver(ms => { if (ms.every(m => m.target.closest && m.target.closest('#pdots'))) return; if (!q) q = requestAnimationFrame(run); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'data-theme'] });
   },
   // Android: icon shortcuts and "open with Gazna" (a file from mail / Telegram); the handler gets {kind:'act',name} or {kind:'file',name,mime,b64}
