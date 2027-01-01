@@ -654,25 +654,26 @@ html.themefade #rows *,html.themefade #th *{transition:none!important}
 .dd-list.up{transform-origin:bottom center}
 @keyframes ddIn{from{opacity:0;transform:translateY(-4px) scale(.98)}to{opacity:1;transform:none}}
 /* level 3 only */
-@keyframes rowWave{from{opacity:.35;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
-html[data-anim="3"] #rows.listin .tr:nth-child(-n+10){animation:rowWave .42s cubic-bezier(.2,.9,.3,1.1) both}
+@keyframes rowWave{from{opacity:.5;transform:translateY(6px)}to{opacity:1;transform:none}}
+html[data-anim="3"] #rows.listin .tr:nth-child(-n+10){animation:rowWave .3s cubic-bezier(.2,.8,.2,1) both}
 html[data-anim="3"] #rows.listin .tr:nth-child(1){animation-delay:0ms}
-html[data-anim="3"] #rows.listin .tr:nth-child(2){animation-delay:30ms}
-html[data-anim="3"] #rows.listin .tr:nth-child(3){animation-delay:60ms}
-html[data-anim="3"] #rows.listin .tr:nth-child(4){animation-delay:90ms}
-html[data-anim="3"] #rows.listin .tr:nth-child(5){animation-delay:120ms}
-html[data-anim="3"] #rows.listin .tr:nth-child(6){animation-delay:150ms}
-html[data-anim="3"] #rows.listin .tr:nth-child(7){animation-delay:180ms}
-html[data-anim="3"] #rows.listin .tr:nth-child(8){animation-delay:210ms}
-html[data-anim="3"] #rows.listin .tr:nth-child(9){animation-delay:240ms}
-html[data-anim="3"] #rows.listin .tr:nth-child(10){animation-delay:270ms}
+html[data-anim="3"] #rows.listin .tr:nth-child(2){animation-delay:18ms}
+html[data-anim="3"] #rows.listin .tr:nth-child(3){animation-delay:36ms}
+html[data-anim="3"] #rows.listin .tr:nth-child(4){animation-delay:54ms}
+html[data-anim="3"] #rows.listin .tr:nth-child(5){animation-delay:72ms}
+html[data-anim="3"] #rows.listin .tr:nth-child(6){animation-delay:90ms}
+html[data-anim="3"] #rows.listin .tr:nth-child(7){animation-delay:108ms}
+html[data-anim="3"] #rows.listin .tr:nth-child(8){animation-delay:126ms}
+html[data-anim="3"] #rows.listin .tr:nth-child(9){animation-delay:144ms}
+html[data-anim="3"] #rows.listin .tr:nth-child(10){animation-delay:162ms}
 @keyframes lampFlash{0%{transform:scale(1)}35%{transform:scale(1.45);filter:drop-shadow(0 0 8px rgba(255,185,60,.9))}100%{transform:scale(1)}}
 .cardhead .lamp.flash{animation:lampFlash .5s cubic-bezier(.2,.9,.3,1.2)}
-html[data-anim="3"] .modal{animation-timing-function:cubic-bezier(.2,.9,.3,1.12)}
-html[data-anim="3"] #cardhost.on{animation-timing-function:cubic-bezier(.2,.9,.3,1.06)}
+/* soft landing, no spring: a long slow-down instead of flying past the place */
+html[data-anim="3"] .modal{animation-timing-function:cubic-bezier(.16,1,.3,1);animation-duration:.34s}
+html[data-anim="3"] #cardhost.on{animation-timing-function:cubic-bezier(.16,1,.3,1)}
 html[data-anim="3"] .chip,html[data-anim="3"] .seg button{transition:background-color .22s,color .22s,transform .16s cubic-bezier(.2,.9,.3,1.3)}
 html[data-anim="3"] .chip:active,html[data-anim="3"] .seg button:active{transform:scale(.94)}
-html[data-anim="3"] .toast{animation-timing-function:cubic-bezier(.2,.9,.3,1.2)}
+html[data-anim="3"] .toast{animation-timing-function:cubic-bezier(.16,1,.3,1)}
 /* level 1: only a quick fade, no movement; the wrong-PIN shake and the busy spinner are signals, they stay */
 html[data-anim="1"] *,html[data-anim="1"] *::before,html[data-anim="1"] *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}
 html[data-anim="1"] .mb,html[data-anim="1"] .shell,html[data-anim="1"] .toast,html[data-anim="1"] #cardhost.on,html[data-anim="1"] .routein,html[data-anim="1"] .routefwd,html[data-anim="1"] .routeback{animation:fadeIn .1s ease both!important}

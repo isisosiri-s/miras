@@ -179,9 +179,9 @@ class NativeRows extends FrameLayout {
     void slide(int dir) {
         for (View v : new View[] { list, head }) {
             v.animate().cancel();
-            v.setTranslationX((dir < 0 ? -28 : 28) * d);
-            v.setAlpha(0.6f);
-            v.animate().translationX(0).alpha(1f).setDuration(220).setStartDelay(0).setInterpolator(new PathInterpolator(.2f, .8f, .2f, 1f)).start();
+            v.setTranslationX((dir < 0 ? -12 : 12) * d);
+            v.setAlpha(0.55f);
+            v.animate().translationX(0).alpha(1f).setDuration(260).setStartDelay(0).setInterpolator(new PathInterpolator(.16f, 1f, .3f, 1f)).start();
         }
     }
 
@@ -448,11 +448,11 @@ class NativeRows extends FrameLayout {
                 View v = list.getChildAt(i);
                 calm(v);
                 boolean w = wave && i < 10;
-                v.setAlpha(w ? .35f : .6f);
-                if (w) { v.setTranslationY(14 * d); v.setScaleX(.985f); v.setScaleY(.985f); }
-                v.animate().alpha(1f).translationY(0).scaleX(1f).scaleY(1f)
-                        .setStartDelay(w ? 30L * i : 0L).setDuration(w ? 420 : 200)
-                        .setInterpolator(w ? new PathInterpolator(.2f, .9f, .3f, 1.1f) : ease).start();
+                v.setAlpha(w ? .5f : .6f);
+                if (w) v.setTranslationY(6 * d);
+                v.animate().alpha(1f).translationY(0)
+                        .setStartDelay(w ? 18L * i : 0L).setDuration(w ? 300 : 200)
+                        .setInterpolator(w ? new PathInterpolator(.2f, .8f, .2f, 1f) : ease).start();
             }
         } });
     }

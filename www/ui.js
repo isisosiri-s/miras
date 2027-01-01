@@ -422,10 +422,10 @@ function switchTab(ty, opts = {}) {
 }
 // kind switch animation: level 2 fades, level 3 slides in from the side of the tab; level 1 none
 function tabAnim(w, dir) {
-  const lv = animLevel(); if (lv < 3 || !w.animate) return; // level 2: the list is swapped at once (a fade from nothing showed an empty frame); level 3 slides in from the side without ever going blank
+  const lv = animLevel(); if (lv < 3 || !w.animate) return; // level 2: the list is swapped at once (a fade from nothing showed an empty frame); level 3 shifts a little and fades in, without ever going blank
   // Web Animations: no class toggling and no forced reflow to restart it
-  w.animate([{ opacity: .6, transform: `translateX(${dir < 0 ? -28 : 28}px)` }, { opacity: 1, transform: 'none' }],
-    { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  w.animate([{ opacity: .55, transform: `translateX(${dir < 0 ? -12 : 12}px)` }, { opacity: 1, transform: 'none' }],
+    { duration: 260, easing: 'cubic-bezier(.16,1,.3,1)' });
 }
 // matches per tab (all records of a kind, or only those that match the search text)
 function tabCounts() {
