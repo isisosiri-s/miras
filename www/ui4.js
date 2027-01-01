@@ -122,7 +122,7 @@ function repEnter(patch) { Object.assign(UI.rep, patch); renderRoute(); animRout
 // ---------- dialogs ----------
 function repNameDlg(title, val) {
   return ask({
-    title, html: `<input class="inp" id="rpName" autocomplete="off" maxlength="60" placeholder="${esc(t('rep_folder_ph'))}" value="${esc(val || '')}">`,
+    title, html: `<input class="inp" id="rpName" autocomplete="off" maxlength="60" placeholder="${esc(t('rep_folder_ph', { y: new Date().getFullYear() }))}" value="${esc(val || '')}">`,
     buttons: [{ label: t('btn_cancel'), v: null, cls: 'b2' }, { label: t('btn_save'), cls: 'b1', check: mb => { const ok = $('#rpName', mb).value.trim(); if (!ok) $('#rpName', mb).focus(); return !!ok; }, v: mb => $('#rpName', mb).value.trim() }],
   });
 }
