@@ -44,9 +44,11 @@ async function openMenu(warm) {
   const goT = setTimeout(() => wrap.classList.add('go'), animLevel() >= 2 ? 210 : 0);
   let closed = false; const layer = { onBack: () => { shut(true); return true; } };
   const shut = fromBack => {
-    if (closed) return Promise.resolve(); closed = true; clearTimeout(goT); wrap.classList.add('go', 'out');
-    setTimeout(() => wrap.remove(), animLevel() >= 2 ? 200 : 0);
-    if (!fromBack) return dropLayer(layer); const i = UI.layers.indexOf(layer); if (i >= 0) UI.layers.splice(i, 1); return Promise.resolve();
+    if (closed) return Promise.resolve(); closed = true; clearTimeout(goT);
+    const gone = window.natClose ? natClose(wrap) : null; // Android moves it (promise: the menu is out of the page)
+    if (!gone) { wrap.classList.add('go', 'out'); setTimeout(() => wrap.remove(), animLevel() >= 2 ? 200 : 0); }
+    if (!fromBack) { const d = dropLayer(layer); return gone ? Promise.all([d, gone]) : d; }
+    const i = UI.layers.indexOf(layer); if (i >= 0) UI.layers.splice(i, 1); return gone || Promise.resolve();
   };
   pushLayer(layer);
   $('.dscrim', wrap).onclick = () => shut();

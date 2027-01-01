@@ -9,6 +9,7 @@ const Native = {
   async setShotBlock(on) {
     try {
       if (window.GaznaNative && GaznaNative.setProtect) return GaznaNative.setProtect(on);
+      if (this.cap) { try { (this.plugin('GaznaReady') || this.cap.registerPlugin('GaznaReady')).shot({ on: !!on }).catch(() => { }); } catch (_) { /* remembered next time */ } }
       const p = this.plugin('PrivacyScreen'); if (p) return on ? p.enable() : p.disable();
     } catch (e) { console.warn('shot', e); }
   },
@@ -18,11 +19,11 @@ const Native = {
   },
   async bioSave(pw) {
     const p = this.plugin('NativeBiometric'); if (!p) return false;
-    try { await p.verifyIdentity({ reason: 'Gazna', title: 'Gazna' }); await p.setCredentials({ username: 'gazna', password: pw, server: 'gazna.local' }); return true; } catch { return false; }
+    try { await p.verifyIdentity({ reason: 'Gazna', title: 'Gazna', maxAttempts: 5 }); await p.setCredentials({ username: 'gazna', password: pw, server: 'gazna.local' }); return true; } catch { return false; }
   },
   async bioGet() {
     const p = this.plugin('NativeBiometric'); if (!p) return null;
-    try { await p.verifyIdentity({ reason: 'Gazna', title: 'Gazna' }); const c = await p.getCredentials({ server: 'gazna.local' }); return c.password; } catch { return null; }
+    try { await p.verifyIdentity({ reason: 'Gazna', title: 'Gazna', maxAttempts: 5 }); const c = await p.getCredentials({ server: 'gazna.local' }); return c.password; } catch { return null; }
   },
   async bioClear() { try { const p = this.plugin('NativeBiometric'); if (p) await p.deleteCredentials({ server: 'gazna.local' }); } catch { } },
   async hasBioCreds() { try { const p = this.plugin('NativeBiometric'); if (!p) return false; await p.getCredentials({ server: 'gazna.local' }); return true; } catch { return false; } },
@@ -43,7 +44,7 @@ const Native = {
       const cs = e => e ? getComputedStyle(e).backgroundColor : '';
       const hex = c => { const m = /(\d+)\D+(\d+)\D+(\d+)/.exec(c || ''); return m ? '#' + [1, 2, 3].map(i => (+m[i]).toString(16).padStart(2, '0')).join('') : null; };
       t = hex(cs(document.querySelector('.appbar'))) || '#5B3A1E';
-      b = hex(cs(document.body)) || hex(getComputedStyle(document.documentElement).getPropertyValue('--bg')) || '#F6F1E9';
+      b = (document.documentElement.classList.contains('natlist') ? getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() : hex(cs(document.body))) || hex(getComputedStyle(document.documentElement).getPropertyValue('--bg')) || '#F6F1E9';
     }
     const k = t + b; if (k === this._barKey) return; this._barKey = k;
     try { const P = this.plugin('GaznaBars') || this.cap.registerPlugin('GaznaBars'); P.set({ top: t, bottom: b }).catch(e => { this._barKey = null; console.warn('pb', e); }); } catch (e) { this._barKey = null; console.warn('pb', e); }
@@ -56,6 +57,7 @@ const Native = {
         if (!this.cap) return;
         const P = this.plugin('GaznaBars') || this.cap.registerPlugin('GaznaBars');
         if (document.hidden) {
+          if (window.natPicture && natPicture() && H.autolock !== 0) return; // a picture of the screen is shown on the way back: the bars stay as they are
           const pin = typeof Auth !== 'undefined' && Auth.hasPin && Auth.hasPin();
           const cs = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
           const c = pin ? '#36200F' : (/^#[0-9a-f]{6}$/i.test(cs) ? cs : '#1C1712');

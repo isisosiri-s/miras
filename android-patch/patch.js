@@ -21,7 +21,8 @@ if (fs.existsSync(sp)) {
       const re = new RegExp('(<style name="' + name.replace(/\./g, '\\.') + '"[^>]*>)');
       if (re.test(s)) { s = s.replace(re, '$1\n' + items); console.log('splash patch: ' + name); } else console.log('splash patch: style not found ' + name);
     };
-    const win = '        <item name="android:windowBackground">@drawable/gazna_window_bg</item>';
+    // the navigation bar too: without it the theme's pale bar flashed for a moment when the system splash left
+    const win = '        <item name="android:windowBackground">@drawable/gazna_window_bg</item>\n        <item name="android:navigationBarColor">@color/gazna_splash_bg</item>\n        <item name="android:enforceNavigationBarContrast">false</item>';
     inject('AppTheme.NoActionBar', win);
     inject('AppTheme.NoActionBarLaunch', win + '\n        <item name="android:windowSplashScreenBackground">@color/gazna_splash_bg</item>\n        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>');
     s = s.replace('</resources>', '    <!-- GAZNA_SPLASH -->\n</resources>');
@@ -235,10 +236,14 @@ public class MainActivity extends BridgeActivity {
                 public boolean shouldKeepOnScreen() { return !gaznaReady && SystemClock.uptimeMillis() - t0 < 7000; }
             });
         } catch (Throwable e) { /* the app starts without the held splash */ }
+        // screenshot protection follows the saved setting from the very start: without this the window is protected until the page
+        // has loaded even when the setting is off (a black second in screen recordings between the two splash screens)
+        if (getSharedPreferences("gazna", MODE_PRIVATE).getBoolean("shot", true)) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         registerPlugin(GaznaBarsPlugin.class);
         registerPlugin(GaznaFilesPlugin.class);
         registerPlugin(GaznaReadyPlugin.class);
         registerPlugin(GaznaIntentPlugin.class);
+        registerPlugin(GaznaListPlugin.class);
         super.onCreate(savedInstanceState);
         try { if (savedInstanceState == null) GaznaIntentPlugin.offer(this, getIntent()); } catch (Throwable e) { }
     }
@@ -259,6 +264,12 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "GaznaReady")
 public class GaznaReadyPlugin extends Plugin {
+    @PluginMethod
+    public void shot(PluginCall call) {
+        getContext().getSharedPreferences("gazna", android.content.Context.MODE_PRIVATE).edit().putBoolean("shot", call.getBoolean("on", true)).apply();
+        call.resolve();
+    }
+
     @PluginMethod
     public void done(PluginCall call) {
         MainActivity.gaznaReady = true;
@@ -378,5 +389,14 @@ public class GaznaIntentPlugin extends Plugin {
     if (m.includes('</activity>')) { m = m.replace('</activity>', block + '</activity>'); fs.writeFileSync(mp2, m); console.log('intents patch: ok'); }
     else console.log('intents patch: </activity> not found');
   }
+}
+// 7) the records list drawn by Android
+{
+  const dir = 'android/app/src/main/java/app/gazna/archive';
+  for (const f of ['GaznaListPlugin.java', 'NativeRows.java']) fs.copyFileSync(path.join('android-native', f), path.join(dir, f));
+  const s = fs.readFileSync(gp, 'utf8');
+  if (!/dependencies \{/.test(s)) throw new Error('list patch: dependencies not found in ' + gp);
+  // not debuggable: in a debuggable app Android runs the Java code without full optimisation (the rows are Java); signed with the same key, so it installs over
+  fs.writeFileSync(gp, s.replace(/dependencies \{/, 'dependencies {\n    implementation "androidx.recyclerview:recyclerview:1.3.2"') + '\nandroid {\n    buildTypes {\n        debug { debuggable false }\n    }\n}\n');
 }
 console.log('android patched');

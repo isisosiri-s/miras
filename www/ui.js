@@ -102,8 +102,10 @@ function ask({ title, text, html, buttons, onMount, dismiss = true, sheet = fals
     let done = false;
     const layer = { onBack: () => { finish(null, true); return true; } };
     const finish = (v, fromBack) => {
-      if (done) return; done = true; mb.classList.add('out'); setTimeout(() => mb.remove(), 170);
-      if (!fromBack) dropLayer(layer).then(() => resolve(v)); else { const i = UI.layers.indexOf(layer); if (i >= 0) UI.layers.splice(i, 1); resolve(v); }
+      if (done) return; done = true;
+      const gone = window.natClose ? natClose(mb) : null; // Android moves it (promise: the window is out of the page)
+      if (!gone) { mb.classList.add('out'); setTimeout(() => mb.remove(), 170); }
+      if (!fromBack) dropLayer(layer).then(() => gone).then(() => resolve(v)); else { const i = UI.layers.indexOf(layer); if (i >= 0) UI.layers.splice(i, 1); if (gone) gone.then(() => resolve(v)); else resolve(v); }
     };
     pushLayer(layer);
     mb.addEventListener('click', async e => {
@@ -298,11 +300,11 @@ async function setLang(l) {
 function animRoute(cls = 'routein') { const m = $('#main'); if (!m) return; m.classList.remove('routein', 'routefwd', 'routeback'); void m.offsetWidth; m.classList.add(cls); clearTimeout(UI._arT); UI._arT = setTimeout(() => m.classList.remove('routein', 'routefwd', 'routeback'), 600); /* a finished route animation must not stay on #main: switching the animation level to minimal changed its name and replayed it over the whole screen (the jerk) */ if (animLevel() >= 3) setTimeout(countUpAll, 40); }
 function goRoute(r, from) {
   if (r === UI.route) return;
-  if (r === 'books') { UI.routeParent = null; if (UI.routeLayer) { const l = UI.routeLayer; UI.routeLayer = null; dropLayer(l); } UI.route = 'books'; renderRoute(); animRoute(); return; }
+  if (r === 'books') { UI.routeParent = null; if (UI.routeLayer) { const l = UI.routeLayer; UI.routeLayer = null; dropLayer(l); } UI.route = 'books'; renderRoute(); animRoute(); const f = $('#fab'); if (f) f.style.animation = 'none'; return; }
   if (UI.card) closeCard(false).then(ok => { if (ok) goRoute(r, from); });
   else {
     if (!UI.routeLayer) {
-      UI.routeLayer = pushLayer({ onBack: () => { if (UI.route === 'reports' && repBack()) return false; if (UI.routeParent && UI.routeParent !== UI.route) { const par = UI.routeParent; UI.route = par; UI.routeParent = null; const rr = renderRoute(); animRoute('routeback'); const fixSc = () => { const pg = $('.page'), ps = UI._pgScroll && UI._pgScroll[par]; if (pg && ps) pg.scrollTop = ps; }; fixSc(); if (rr && rr.then) rr.then(fixSc); return false; } UI.route = 'books'; UI.routeLayer = null; renderRoute(); return true; } });
+      UI.routeLayer = pushLayer({ onBack: () => { if (UI.route === 'reports' && repBack()) return false; if (UI.routeParent && UI.routeParent !== UI.route) { const par = UI.routeParent; UI.route = par; UI.routeParent = null; const rr = renderRoute(); animRoute('routeback'); const fixSc = () => { const pg = $('.page'), ps = UI._pgScroll && UI._pgScroll[par]; if (pg && ps) pg.scrollTop = ps; }; fixSc(); if (rr && rr.then) rr.then(fixSc); return false; } UI.route = 'books'; UI.routeLayer = null; renderRoute(); const f = $('#fab'); if (f) f.style.animation = 'none'; return true; } });
     }
     if (from) { const pg = $('.page'); (UI._pgScroll = UI._pgScroll || {})[from] = pg ? pg.scrollTop : 0; } // the screen we came from keeps its place for the way back
     UI.routeParent = from || null; UI.route = r; renderRoute(); animRoute(from ? 'routefwd' : 'routein');
@@ -363,21 +365,26 @@ function applyLayout(cols) {
   tw.style.setProperty('--tpl', o.tpl);
   const inl = sideInset();
   tw.style.setProperty('--inl', inl + 'px');
-  for (const k of ['cb', 'id', 'inv']) tw.style.setProperty('--l-' + k, (o.L[k] || 0) + inl + 'px');
+  for (const k of new Set(['cb', 'id', 'inv', ...(cols[0] ? [stkKey(cols[0])] : [])])) tw.style.setProperty('--l-' + k, (o.L[k] || 0) + inl + 'px');
 }
 // sticky (frozen) left columns: checkbox, ID, inventory number (left offsets come from CSS variables)
 let _slC = null, _slS = null, _slW = null, _slV = null;
 function stickyLefts(cols) { // the same answer for every row of one render: compute once
-  const w = isWide(), sm = !!UI.selMode; if (_slC === cols && _slS === sm && _slW === w) return _slV;
+  const w = isWide() + ':' + window.innerWidth + ':' + (cols[0] ? colW(cols[0]) : 0), sm = !!UI.selMode; if (_slC === cols && _slS === sm && _slW === w) return _slV;
   _slV = stickyLeftsRaw(cols); _slC = cols; _slS = sm; _slW = w; return _slV;
 }
 function stickyLeftsRaw(cols) {
   const o = {};
-  if (isWide() || UI.selMode) { o.cb = 0; o.first = 'cb'; }
-  if (cols[0] && cols[0].kind === 'id') { o.id = 0; if (!o.first) o.first = 'id'; if (cols[1] && cols[1].key === 'inv') { o.inv = 0; o.last = 'inv'; } else o.last = 'id'; }
-  else if (cols[0] && cols[0].key === 'inv') { o.inv = 0; if (!o.first) o.first = 'inv'; o.last = 'inv'; } // the ID column is hidden by default: the inventory number stays frozen
+  const cb = isWide() || UI.selMode;
+  if (cb) { o.cb = 0; o.first = 'cb'; }
+  const c = cols[0]; if (!c) return o;
+  // whatever column is first stays in place; not when it is stretched over almost the whole screen (nothing could be scrolled then)
+  if (colW(c) + (cb ? CB_W : 0) > window.innerWidth - 56) return o;
+  const k = stkKey(c); o[k] = 0; if (!o.first) o.first = k; o.last = k;
+  if (c.kind === 'id' && cols[1] && cols[1].key === 'inv') { o.inv = 0; o.last = 'inv'; }
   return o;
 }
+const stkKey = c => c.kind === 'id' ? 'id' : c.key;
 const stk = (o, k) => o[k] !== undefined ? ` stk${o.first === k ? ' stkf' : ''}${o.last === k ? ' stkl' : ''}" style="left:var(--l-${k})` : '';
 const cellVal = (c, r) => String(cellText(c, r) ?? '').trim();
 function sortKeyOf(c, r) { if (c.kind === 'id') return r.id; if (c.kind === 'number') { const v = r[c.key]; return v === '' || v == null ? null : (typeof v === 'number' ? v : parseNum(String(v))); } if (c.kind === 'check') return r[c.key] ? 1 : 0; const v = cellVal(c, r); return v ? norm(v).replace(/\d+/g, m => m.padStart(12, '0')) : null; }
@@ -408,7 +415,9 @@ function switchTab(ty, opts = {}) {
   UI.listKey = ''; UI._srch = null; UI._tcKey = '';
   if (UI.vr) UI.vr.want = opts.top ? 0 : (st.sq === UI.q ? st.scroll || 0 : 0); // every kind keeps its own place (only while the search text is the same as when it was left)
   UI._noRowIn = animLevel() >= 3; // level 3: the whole list slides in, so the per-row wave on top of it is dropped (two stacked animations over every visible row made the switch stutter)
-  renderTabs(); refreshList(); UI._noRowIn = false;
+  // nothing changes the records while the kind is switched: they are gone through once, not once for every part of the screen
+  DB.memo = new Map();
+  try { if (UI.route !== 'books') renderTabs(); refreshList(); } finally { DB.memo = null; UI._noRowIn = false; } // refreshList draws the tabs itself
   const w = $('#tw'); if (w) tabAnim(w, dir);
 }
 // kind switch animation: level 2 fades, level 3 slides in from the side of the tab; level 1 none
@@ -421,7 +430,11 @@ function tabAnim(w, dir) {
 // matches per tab (all records of a kind, or only those that match the search text)
 function tabCounts() {
   const toks = norm(UI.q).split(' ').filter(Boolean), out = {};
-  if (!toks.length) { for (const r of DB.records) if (isLive(r)) out[tyOf(r)] = (out[tyOf(r)] || 0) + 1; return out; }
+  if (!toks.length) {
+    const kept = DB.memo && DB.memo.get('tabs'); if (kept) return kept;
+    for (const r of DB.records) if (isLive(r)) out[tyOf(r)] = (out[tyOf(r)] || 0) + 1;
+    if (DB.memo) DB.memo.set('tabs', out); return out;
+  }
   if (UI._tbKey === DB.rev + '|' + UI.q) return UI._tb;
   for (const r of DB.records) { if (!isLive(r)) continue; const sk = searchKey(r); if (toks.every(x => sk.includes(x))) out[tyOf(r)] = (out[tyOf(r)] || 0) + 1; }
   UI._tbKey = DB.rev + '|' + UI.q; UI._tb = out; return out;
@@ -542,9 +555,9 @@ function rowHtml(r, cols, tpl) {
   const cb = (isWide() || UI.selMode) ? `<span class="cbc${stk(SL, 'cb')}" data-cb="1"><b class="cb ${sel ? 'on' : ''}">${sel ? IC.ok(14, 'currentColor') : ''}</b></span>` : '';
   const cells = cols.map(c => {
     if (c.kind === 'id') return `<span class="idc${stk(SL, 'id')}"><i>${r.id}</i></span>`;
-    if (c.kind === 'check') return `<span class="mid">${r[c.key] ? IC.ok(20) : IC.off(20)}</span>`;
-    if (c.kind === 'number') return `<span class="num"><i>${esc(cellText(c, r))}</i></span>`;
-    return `<span class="${c.key === 'inv' ? 'inv' + stk(SL, 'inv') : 'tx'}"><i>${esc(cellText(c, r))}</i></span>`;
+    if (c.kind === 'check') return `<span class="mid${stk(SL, c.key)}">${r[c.key] ? IC.ok(20) : IC.off(20)}</span>`;
+    if (c.kind === 'number') return `<span class="num${stk(SL, c.key)}"><i>${esc(cellText(c, r))}</i></span>`;
+    return `<span class="${(c.key === 'inv' ? 'inv' : 'tx') + stk(SL, c.key)}"><i>${esc(cellText(c, r))}</i></span>`;
   }).join('');
   const cur = UI.card && UI.card.uuid === r.uuid ? ' cur' : '';
   return `<div class="tr${sel ? ' sel' : ''}${cur}${r.pin ? ' pin' : ''}${UI.hlU === r.uuid ? ' hl' : ''}" data-u="${r.uuid}">${cb}${cells}</div>`;
@@ -553,7 +566,7 @@ function renderHead(cols, tpl) {
   const th = $('#th'); if (!th) return;
   const showCb = isWide() || UI.selMode;
   const SL = stickyLefts(cols);
-  th.innerHTML = (showCb ? `<span class="${stk(SL, 'cb').slice(1)}"></span>` : '') + cols.map(c => `<span data-k="${c.key}" class="${UI.sort && UI.sort.key === c.key ? 'srt ' : ''}${c.kind === 'number' ? 'num' : c.kind === 'check' ? 'mid' : ''}${UI.colf && UI.colf[c.key] ? ' flt' : ''}${c.kind === 'id' ? stk(SL, 'id') : c.key === 'inv' ? stk(SL, 'inv') : ''}"><i>${esc(colName(c))}${UI.sort && UI.sort.key === c.key ? (UI.sort.dir > 0 ? ' ▲' : ' ▼') : ''}</i><u class="rz" data-k="${c.key}"></u></span>`).join('');
+  th.innerHTML = (showCb ? `<span class="${stk(SL, 'cb').slice(1)}"></span>` : '') + cols.map(c => `<span data-k="${c.key}" class="${UI.sort && UI.sort.key === c.key ? 'srt ' : ''}${c.kind === 'number' ? 'num' : c.kind === 'check' ? 'mid' : ''}${UI.colf && UI.colf[c.key] ? ' flt' : ''}${stk(SL, stkKey(c))}"><i>${esc(colName(c))}${UI.sort && UI.sort.key === c.key ? (UI.sort.dir > 0 ? ' ▲' : ' ▼') : ''}</i><u class="rz" data-k="${c.key}"></u></span>`).join('');
 }
 function bindResize() {
   const th = $('#th'); if (!th) return;
@@ -727,7 +740,7 @@ function jmpUpdate() { const b = $('#jmpbtn'), tw = $('#tw'); if (!b || !tw || !
 function setSort(key, dir) { UI.sort = dir ? { key, dir } : null; H.sortBy = H.sortBy || {}; H.sortBy[UI.tab || ''] = UI.sort ? { ...UI.sort } : null; saveHeader(); refreshList(); } // the chosen order is a setting of THIS device (not synced)
 function autoFit(c) {
   const cv = document.createElement('canvas').getContext('2d'); const fs = parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.9;
-  cv.font = `${fs}px Inter, system-ui, sans-serif`; let mx = cv.measureText(colName(c)).width + 24;
+  cv.font = `${fs}px ${getComputedStyle(document.body).fontFamily}`; let mx = cv.measureText(colName(c)).width + 24;
   const recs = UI.list || []; const step = Math.max(1, Math.floor(recs.length / 3000));
   for (let i = 0; i < recs.length; i += step) { const w = cv.measureText(cellVal(c, recs[i])).width; if (w > mx) mx = w; }
   setColW(c, Math.min(420, mx + 20)); applyLayout(tableCols()); saveHeader();
@@ -781,6 +794,7 @@ async function colFilterDlg(c) {
 }
 function refreshList() {
   if (UI.route !== 'books') return;
+  warmSearch();
   { // measure the list geometry BEFORE the DOM is rewritten: the layout is still clean, so no forced reflow of the whole table
     const v0 = UI.vr, rw = $('#rows'), tw0 = $('#tw');
     if (v0 && !v0.geo && rw && tw0) v0.geo = { rt: rw.getBoundingClientRect().top - tw0.getBoundingClientRect().top + tw0.scrollTop, h: tw0.clientHeight || 600 };
@@ -1175,6 +1189,9 @@ async function openCard(uuid, draftVals, silentRerender, presetType) {
   if ($('#cPin')) $('#cPin').onclick = () => togglePin();
   if ($('#cShare')) $('#cShare').onclick = () => shareRecords(rec ? [rec] : []);
   host.classList.toggle('pinned', !!(rec && rec.pin));
+  // edge glow of a pinned card: only after the slide-in has finished (see style.css)
+  host.classList.remove('glow'); clearTimeout(host._gt);
+  host._gt = setTimeout(() => { try { if (!host.classList.contains('on')) return; const hd = $('.cardhead', host), ac = $('.actions', host); if (hd) host.style.setProperty('--ghd', (hd.offsetTop + hd.offsetHeight) + 'px'); if (ac) host.style.setProperty('--gab', Math.max(0, host.clientHeight - ac.offsetTop) + 'px'); host.classList.add('glow'); } catch (_) { /* decoration only */ } }, animLevel() >= 2 ? 320 : 0);
   $('#cBack').onclick = () => history.back();
   $('#cX').onclick = () => closeCard(false);
   $('#cSave').onclick = () => saveCard(false);
@@ -1352,6 +1369,7 @@ async function doLock() {
   // the search text and the selection are not kept; the place in every kind, the filters and the screen are
   UI.lockState = { route: UI.route, tab: UI.tab, tabs, q: '', filter: UI.filter, colf: Object.assign({}, UI.colf || {}), rep: UI.rep ? Object.assign({}, UI.rep, { sel: null, selOff: null, pick: null, gq: '' }) : null, scroll: tw ? tw.scrollTop : 0 };
   await Auth.lockNow();
+  if (window.natClear) natClear();
   // everything that could show data goes away: drawer, dialogs
   document.querySelectorAll('.drawerwrap,.mb').forEach(e => e.remove());
   UI._fromList = false; UI._repRet = null; UI.card = null; UI.sel.clear(); UI.selMode = false; UI.route = 'books'; UI.q = ''; UI.filter = 'all'; UI.colf = {}; UI.listKey = ''; UI.layers = []; UI.routeLayer = null; UI.tabs = {}; UI.imp = null;
