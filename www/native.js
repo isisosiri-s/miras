@@ -39,7 +39,8 @@ const Native = {
   paintBars() {
     if (!this.cap || document.hidden) return;
     let t, b;
-    if (document.querySelector('.lockscr, #splash:not(.out)')) { t = '#4A2D17'; b = '#241208'; }
+    if (document.querySelector('.lockscr, #splash:not(.out)')) { t = '#4A2D17'; b = '#241208'; this._lockDue = 0; }
+    else if (this._lockDue > Date.now()) { t = b = '#4A2D17'; } // back after a long time, the PIN screen is not built yet: one lock colour, no page colours
     else {
       const cs = e => e ? getComputedStyle(e).backgroundColor : '';
       const hex = c => { const m = /(\d+)\D+(\d+)\D+(\d+)/.exec(c || ''); return m ? '#' + [1, 2, 3].map(i => (+m[i]).toString(16).padStart(2, '0')).join('') : null; };
@@ -57,12 +58,17 @@ const Native = {
         if (!this.cap) return;
         const P = this.plugin('GaznaBars') || this.cap.registerPlugin('GaznaBars');
         if (document.hidden) {
+          this._leftAt = Date.now(); this._leftOpen = typeof DB !== 'undefined' && DB.unlocked;
           if (window.natPicture && natPicture() && H.autolock !== 0) return; // a picture of the screen is shown on the way back: the bars stay as they are
           const pin = typeof Auth !== 'undefined' && Auth.hasPin && Auth.hasPin();
           const cs = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
           const c = pin ? '#36200F' : (/^#[0-9a-f]{6}$/i.test(cs) ? cs : '#1C1712');
           this._barKey = null; P.set({ top: c, bottom: c }).catch(() => {});
-        } else { this._barKey = null; setTimeout(() => this.paintBars(), 250); }
+        } else {
+          this._barKey = null;
+          if (this._leftOpen && Auth.hasPin() && H.autolock > 0 && Date.now() - this._leftAt >= H.autolock * 1000) { this._lockDue = Date.now() + 8000; this.paintBars(); }
+          setTimeout(() => this.paintBars(), 250);
+        }
       } catch (e) { /* decoration only */ }
     });
     let q = 0; const run = () => { q = 0; this.syncBar(); this.paintBars(); };

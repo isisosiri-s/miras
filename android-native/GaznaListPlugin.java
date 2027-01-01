@@ -350,6 +350,7 @@ public class GaznaListPlugin extends Plugin {
         if (back == null) return;
         // away for so long that the page will ask for the PIN: neither the picture nor the list may be seen
         if (stopped && lockMs >= 0 && SystemClock.elapsedRealtime() - leftAt >= Math.max(0, lockMs - 1000)) {
+            getActivity().getWindow().getDecorView().setBackgroundColor(0xFF4A2D17);   // one lock colour from the very first moment (the page paints the bars again itself)
             stopped = false; dropShots.run(); back.setVisibility(View.INVISIBLE); active = false; return;
         }
         stopped = false;
