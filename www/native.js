@@ -19,11 +19,11 @@ const Native = {
   },
   async bioSave(pw) {
     const p = this.plugin('NativeBiometric'); if (!p) return false;
-    try { await p.verifyIdentity({ reason: 'Gazna', title: 'Gazna' }); await p.setCredentials({ username: 'gazna', password: pw, server: 'gazna.local' }); return true; } catch { return false; }
+    try { await p.verifyIdentity({ reason: 'Gazna', title: 'Gazna', maxAttempts: 5 }); await p.setCredentials({ username: 'gazna', password: pw, server: 'gazna.local' }); return true; } catch { return false; }
   },
   async bioGet() {
     const p = this.plugin('NativeBiometric'); if (!p) return null;
-    try { await p.verifyIdentity({ reason: 'Gazna', title: 'Gazna' }); const c = await p.getCredentials({ server: 'gazna.local' }); return c.password; } catch { return null; }
+    try { await p.verifyIdentity({ reason: 'Gazna', title: 'Gazna', maxAttempts: 5 }); const c = await p.getCredentials({ server: 'gazna.local' }); return c.password; } catch { return null; }
   },
   async bioClear() { try { const p = this.plugin('NativeBiometric'); if (p) await p.deleteCredentials({ server: 'gazna.local' }); } catch { } },
   async hasBioCreds() { try { const p = this.plugin('NativeBiometric'); if (!p) return false; await p.getCredentials({ server: 'gazna.local' }); return true; } catch { return false; } },

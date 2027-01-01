@@ -21,7 +21,7 @@ const url = `http://127.0.0.1:${server.address().port}/`;
 
 const mock = worst => `
 const P = new Proxy({ addListener: () => Promise.resolve() }, { get: (t, k) => k === 'then' ? undefined : (t[k] || (() => Promise.resolve(
-  k === 'meterStop' ? { frames: 10, late: 1, worst: ${worst}, parts: [1, 2, 3, 4, 5], lateSum: [1, 2, 3, 4, 5, 60], phone: 'test', hz: 60 }
+  k === 'meterStop' ? { frames: 10, late: 1, worst: ${worst}, at: 12, parts: [1, 2, 3, 4, 5], lateSum: [1, 2, 3, 4, 5, 60], phone: 'test', hz: 60 }
   : k === 'snap' ? { ok: true } : k === 'auto' ? { frames: 5, layout: 1, draw: 2, text: 1 } : k === 'probe' ? { possible: true, running: true, moved: true, opened: false } : {}))) });
 window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android', Plugins: { GaznaList: P },
   registerPlugin: () => new Proxy({}, { get: (t, k) => k === 'then' ? undefined : (() => Promise.resolve({})) }) };`;

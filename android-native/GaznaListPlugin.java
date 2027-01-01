@@ -51,7 +51,8 @@ public class GaznaListPlugin extends Plugin {
     // the smoothness check
     private Window.OnFrameMetricsAvailableListener meter;
     private int frames, late;
-    private double sum, worst;
+    private double sum, worst, worstAt;   // worstAt: when the longest frame began, ms after the start
+    private long startedAt;
     private double[] parts;
     private double[] lateSum;   // the five parts and the whole time, added up over every late frame
 
@@ -362,7 +363,7 @@ public class GaznaListPlugin extends Plugin {
     @PluginMethod
     public void meterStart(final PluginCall call) {
         ui(call, new Runnable() { public void run() {
-            frames = late = 0; sum = worst = 0;
+            frames = late = 0; sum = worst = 0; worstAt = -1; startedAt = System.nanoTime();
             parts = new double[5];
             lateSum = new double[6];
             if (Build.VERSION.SDK_INT < 24 || meter != null) return;
@@ -381,7 +382,7 @@ public class GaznaListPlugin extends Plugin {
                             part(m, FrameMetrics.DRAW_DURATION) + part(m, FrameMetrics.SYNC_DURATION),
                             part(m, FrameMetrics.COMMAND_ISSUE_DURATION) + part(m, FrameMetrics.SWAP_BUFFERS_DURATION),
                             Build.VERSION.SDK_INT >= 31 ? part(m, FrameMetrics.GPU_DURATION) : 0 };
-                        if (ms > worst) { worst = ms; parts = p; }   // what the longest frame was made of
+                        if (ms > worst) { worst = ms; parts = p; worstAt = Build.VERSION.SDK_INT >= 26 ? Math.max(0, m.getMetric(FrameMetrics.VSYNC_TIMESTAMP) - startedAt) / 1e6 : -1; }   // what the longest frame was made of
                         if (ms > limit) { late++; for (int i = 0; i < 5; i++) lateSum[i] += p[i]; lateSum[5] += ms; }
                     }
                 }
@@ -398,7 +399,7 @@ public class GaznaListPlugin extends Plugin {
             if (meter != null) getActivity().getWindow().removeOnFrameMetricsAvailableListener(meter);
             meter = null;
             JSObject o = new JSObject();
-            o.put("frames", frames); o.put("late", late); o.put("avg", frames > 0 ? sum / frames : 0); o.put("worst", worst);
+            o.put("frames", frames); o.put("late", late); o.put("avg", frames > 0 ? sum / frames : 0); o.put("worst", worst); o.put("at", worstAt);
             JSArray split = new JSArray();
             if (parts != null) for (double v : parts) split.put(Math.round(v));
             o.put("parts", split);
