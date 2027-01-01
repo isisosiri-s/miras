@@ -211,22 +211,25 @@
 
   // the smoothness check (Settings): the app goes through its screens by itself and counts late frames; no record is changed
   const PERF = {
-    ru: ['Проверка плавности', 'Программа сама открывает и закрывает все свои экраны', 'Идёт проверка, не трогайте экран', 'Отправить', 'Закрыть', 'Прокрутка вниз', 'Прокрутка вбок', 'Вкладка', 'Карточка', 'Закреплённая карточка', 'Боковое меню', 'кадров', 'с опозданием', 'самый долгий', 'за', 'Не получилось проверить', 'открытие', 'закрытие', 'пропущено (нет записей)', 'Раздел', 'пропущено (нет закреплённых)', 'Поиск', 'Фильтр', 'Сортировка по колонке', 'Фильтр по колонке', 'Меню колонки', 'Режим выделения', 'Ползунок', 'Кнопка вверх/вниз', 'Новая запись (без сохранения)', 'Стрелки в карточке', 'Изменить вид', 'Прокрутка раздела', 'Окно новой папки', 'Окно экспорта', 'Смена темы', 'отбор', 'страница', 'подготовка списка', 'передача в Android', 'на кадр: строки', 'рисование', 'долгий кадр: ожидание', 'расчёт', 'вывод', 'видеочип', 'страница занята', 'Без анимации', 'Без Android-списка', 'из них тексты', 'Поисковый текст готов заранее', 'Меню колонки: как сейчас', 'Меню колонки: без затемнения', 'Меню колонки: без выезда панели', 'опоздавшие в среднем', 'по разам', 'Переключатели', 'Язык', 'Размер шрифта', 'Анимации', 'Тема как в системе', 'Вид записей', 'Раздел «Отчёты» вкл/выкл', 'Тема из бокового меню', 'Вкладка в «Импорт и Экспорт»', 'Вкладка в «Настройке колонок»', 'Папка отчётов', 'Месяц отчёта', 'Окно новой колонки', 'Список фильтров', 'Сброс фильтра', 'Массовая замена', 'Окно «В отчёт»', 'Окно вида для выбранных', 'Выбрать всё', 'Кнопка закреплённых', 'пропущено (нечего открывать)', 'прокрутка'],
-    tk: ['Ýumşaklyk barlagy', 'Programma ähli ekranlaryny özi açyp ýapýar', 'Barlanýar, ekrana degmäň', 'Ibermek', 'Ýapmak', 'Aşak aýlamak', 'Gapdala aýlamak', 'Bölüm goýmasy', 'Kartoçka', 'Berkidilen kartoçka', 'Gapdal menýu', 'kadr', 'gijä galan', 'iň uzyny', 'wagty', 'Barlap bolmady', 'açylyşy', 'ýapylyşy', 'geçildi (ýazgy ýok)', 'Bölüm', 'geçildi (berkidilen ýok)', 'Gözleg', 'Süzgüç', 'Sütün boýunça tertip', 'Sütün süzgüji', 'Sütün menýusy', 'Saýlama tertibi', 'Ýörite slaýder', 'Ýokary/aşak düwmesi', 'Täze ýazgy (saklanmaýar)', 'Kartoçkadaky oklar', 'Görnüşini üýtget', 'Bölümi aýlamak', 'Täze bukja penjiresi', 'Eksport penjiresi', 'Temany çalyşmak', 'saýlamak', 'sahypa', 'sanaw taýýarlygy', 'Android-e geçirmek', 'her kadrda setirler', 'çyzmak', 'uzyn kadr: garaşmak', 'hasaplamak', 'çykarmak', 'grafika çipi', 'sahypa meşgul', 'Animasiýasyz', 'Android sanawsyz', 'şondan tekstler', 'Gözleg teksti öňünden taýýar', 'Sütün menýusy: häzirki ýaly', 'Sütün menýusy: garaldylmasyz', 'Sütün menýusy: panel süýşmesiz', 'gijä galanlar ortaça', 'her gezekde', 'Üýtgedijiler', 'Dil', 'Harp ölçegi', 'Animasiýalar', 'Tema ulgamdaky ýaly', 'Ýazgy görnüşi', '«Hasabatlar» bölümi açyk/ýapyk', 'Gapdal menýudan tema', '«Import we Eksport» goýmasy', '«Sütün sazlamalary» goýmasy', 'Hasabat bukjasy', 'Hasabat aýy', 'Täze sütün penjiresi', 'Süzgüçleriň sanawy', 'Süzgüji aýyrmak', 'Köpçülikleýin çalyşmak', '«Hasabata» penjiresi', 'Saýlananlaryň görnüş penjiresi', 'Hemmesini saýlamak', 'Berkidilenler düwmesi', 'geçildi (açara zat ýok)', 'aýlamak'],
-    en: ['Smoothness check', 'The app opens and closes all of its screens by itself', 'Checking, do not touch the screen', 'Send', 'Close', 'Scrolling down', 'Scrolling sideways', 'Tab', 'Card', 'Pinned card', 'Side menu', 'frames', 'late', 'longest', 'in', 'The check failed', 'opening', 'closing', 'skipped (no records)', 'Screen', 'skipped (nothing pinned)', 'Search', 'Filter', 'Sort by column', 'Column filter', 'Column menu', 'Selection mode', 'Slider', 'Up/down button', 'New record (not saved)', 'Card arrows', 'Change kind', 'Scrolling a screen', 'New folder window', 'Export window', 'Theme switch', 'filtering', 'page', 'preparing the list', 'passing to Android', 'rows per frame', 'drawing', 'longest frame: waiting', 'layout', 'output', 'graphics chip', 'page away', 'Without animation', 'Without the Android list', 'of which texts', 'Search text prepared in advance', 'Column menu: as it is', 'Column menu: without dimming', 'Column menu: without the sliding panel', 'late frames on average', 'each time', 'Switches', 'Language', 'Text size', 'Animations', 'Theme as in the system', 'Record kind', 'Reports section on/off', 'Theme from the side menu', 'Tab in Import and Export', 'Tab in Column setup', 'Report folder', 'Report month', 'New column window', 'Filter list', 'Filter reset', 'Bulk change', 'To report window', 'Kind window for the selection', 'Select all', 'Pinned button', 'skipped (nothing to open)', 'scrolling'],
+    ru: ['Проверка плавности', 'Программа сама проверяет, всё ли работает и плавно ли', 'Идёт проверка, не трогайте экран', 'Отправить', 'Закрыть', 'Прокрутка вниз', 'Прокрутка вбок', 'Вкладка', 'Карточка', 'Закреплённая карточка', 'Боковое меню', 'кадров', 'с опозданием', 'самый долгий', 'за', 'Не получилось проверить', 'открытие', 'закрытие', 'пропущено (нет записей)', 'Раздел', 'пропущено (нет закреплённых)', 'Поиск', 'Фильтр', 'Сортировка по колонке', 'Фильтр по колонке', 'Меню колонки', 'Режим выделения', 'Ползунок', 'Кнопка вверх/вниз', 'Новая запись (без сохранения)', 'Стрелки в карточке', 'Изменить вид', 'Прокрутка раздела', 'Окно новой папки', 'Окно экспорта', 'Смена темы', 'отбор', 'страница', 'подготовка списка', 'передача в Android', 'на кадр: строки', 'рисование', 'долгий кадр: ожидание', 'расчёт', 'вывод', 'видеочип', 'страница занята', 'Без анимации', 'Без Android-списка', 'из них тексты', 'Поисковый текст готов заранее', 'Меню колонки: как сейчас', 'Меню колонки: без затемнения', 'Меню колонки: без выезда панели', 'опоздавшие в среднем', 'по разам', 'Переключатели', 'Язык', 'Размер шрифта', 'Анимации', 'Тема как в системе', 'Вид записей', 'Раздел «Отчёты» вкл/выкл', 'Тема из бокового меню', 'Вкладка в «Импорт и Экспорт»', 'Вкладка в «Настройке колонок»', 'Папка отчётов', 'Месяц отчёта', 'Окно новой колонки', 'Список фильтров', 'Сброс фильтра', 'Массовая замена', 'Окно «В отчёт»', 'Окно вида для выбранных', 'Выбрать всё', 'Кнопка закреплённых', 'пропущено (нечего открывать)', 'прокрутка', 'не открылось', 'не закрылось', 'Данные или настройки изменились за время проверки', 'Всё работает правильно', 'Есть проблемы', 'Проверки', 'пропущено', 'Ошибка', 'Задержки, которые повторяются', 'Повторяющихся задержек нет', 'Разовые замеры с задержкой', 'Подробно'],
+    tk: ['Ýumşaklyk barlagy', 'Programma özi dogry we ýumşak işleýändigini barlaýar', 'Barlanýar, ekrana degmäň', 'Ibermek', 'Ýapmak', 'Aşak aýlamak', 'Gapdala aýlamak', 'Bölüm goýmasy', 'Kartoçka', 'Berkidilen kartoçka', 'Gapdal menýu', 'kadr', 'gijä galan', 'iň uzyny', 'wagty', 'Barlap bolmady', 'açylyşy', 'ýapylyşy', 'geçildi (ýazgy ýok)', 'Bölüm', 'geçildi (berkidilen ýok)', 'Gözleg', 'Süzgüç', 'Sütün boýunça tertip', 'Sütün süzgüji', 'Sütün menýusy', 'Saýlama tertibi', 'Ýörite slaýder', 'Ýokary/aşak düwmesi', 'Täze ýazgy (saklanmaýar)', 'Kartoçkadaky oklar', 'Görnüşini üýtget', 'Bölümi aýlamak', 'Täze bukja penjiresi', 'Eksport penjiresi', 'Temany çalyşmak', 'saýlamak', 'sahypa', 'sanaw taýýarlygy', 'Android-e geçirmek', 'her kadrda setirler', 'çyzmak', 'uzyn kadr: garaşmak', 'hasaplamak', 'çykarmak', 'grafika çipi', 'sahypa meşgul', 'Animasiýasyz', 'Android sanawsyz', 'şondan tekstler', 'Gözleg teksti öňünden taýýar', 'Sütün menýusy: häzirki ýaly', 'Sütün menýusy: garaldylmasyz', 'Sütün menýusy: panel süýşmesiz', 'gijä galanlar ortaça', 'her gezekde', 'Üýtgedijiler', 'Dil', 'Harp ölçegi', 'Animasiýalar', 'Tema ulgamdaky ýaly', 'Ýazgy görnüşi', '«Hasabatlar» bölümi açyk/ýapyk', 'Gapdal menýudan tema', '«Import we Eksport» goýmasy', '«Sütün sazlamalary» goýmasy', 'Hasabat bukjasy', 'Hasabat aýy', 'Täze sütün penjiresi', 'Süzgüçleriň sanawy', 'Süzgüji aýyrmak', 'Köpçülikleýin çalyşmak', '«Hasabata» penjiresi', 'Saýlananlaryň görnüş penjiresi', 'Hemmesini saýlamak', 'Berkidilenler düwmesi', 'geçildi (açara zat ýok)', 'aýlamak', 'açylmady', 'ýapylmady', 'Barlag wagtynda maglumat ýa-da sazlama üýtgedi', 'Hemmesi dogry işleýär', 'Meseleler bar', 'Barlaglar', 'geçildi', 'Ýalňyşlyk', 'Gaýtalanýan säginmeler', 'Gaýtalanýan säginme ýok', 'Bir gezek ölçelen säginmeler', 'Giňişleýin'],
+    en: ['Smoothness check', 'The app checks by itself that it works and runs smoothly', 'Checking, do not touch the screen', 'Send', 'Close', 'Scrolling down', 'Scrolling sideways', 'Tab', 'Card', 'Pinned card', 'Side menu', 'frames', 'late', 'longest', 'in', 'The check failed', 'opening', 'closing', 'skipped (no records)', 'Screen', 'skipped (nothing pinned)', 'Search', 'Filter', 'Sort by column', 'Column filter', 'Column menu', 'Selection mode', 'Slider', 'Up/down button', 'New record (not saved)', 'Card arrows', 'Change kind', 'Scrolling a screen', 'New folder window', 'Export window', 'Theme switch', 'filtering', 'page', 'preparing the list', 'passing to Android', 'rows per frame', 'drawing', 'longest frame: waiting', 'layout', 'output', 'graphics chip', 'page away', 'Without animation', 'Without the Android list', 'of which texts', 'Search text prepared in advance', 'Column menu: as it is', 'Column menu: without dimming', 'Column menu: without the sliding panel', 'late frames on average', 'each time', 'Switches', 'Language', 'Text size', 'Animations', 'Theme as in the system', 'Record kind', 'Reports section on/off', 'Theme from the side menu', 'Tab in Import and Export', 'Tab in Column setup', 'Report folder', 'Report month', 'New column window', 'Filter list', 'Filter reset', 'Bulk change', 'To report window', 'Kind window for the selection', 'Select all', 'Pinned button', 'skipped (nothing to open)', 'scrolling', 'did not open', 'did not close', 'Data or settings changed during the check', 'Everything works correctly', 'There are problems', 'Checks', 'skipped', 'Error', 'Delays that repeat', 'No repeating delays', 'Delays seen once', 'Details'],
   };
+  const SLOW = 80; // ms: a frame this long is felt as a stutter
   let perfLang = null; // the report stays in one language while the check switches languages
   const P9 = i => (PERF[perfLang || LANG] || PERF.en)[i];
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const drawn = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
   // open a window of the page and close it again without choosing anything
-  async function windowPart(part, label, open, name = P9(label), times = 3) {
-    const n = UI.layers.length;
+  async function windowPart(part, label, open, name = P9(label)) {
+    const n = UI.layers.length; let opened = true;
     await part.series(`${name}, ${P9(16)}`, `${name}, ${P9(17)}`, async () => { open(); await wait(0); }, () => {
       if (document.activeElement) document.activeElement.blur();
-      if (UI.layers.length <= n) return false;
+      if (UI.layers.length <= n) { opened = false; return false; }
       history.back();
-    }, true, times);
+    });
+    if (!opened) part.problem(`${name}: ${P9(78)}`);
+    else if (UI.layers.length > n) part.problem(`${name}: ${P9(79)}`);
   }
   async function glide(el, ms) { // scroll an element to its end and back, frame by frame
     const max = el.scrollHeight - el.clientHeight, t0 = performance.now();
@@ -274,29 +277,8 @@
     if (UI.card) await closeCard(true);
     await wait(500);
   }
-  // closing the column menu and the side menu: the old way and through Android, at both animation levels that move windows
-  async function closeParts(part, lines) {
-    const W = { ru: ['Закрытие: по-старому и через Android', 'по-старому', 'через Android', 'Закрытий через Android', 'снимок'], tk: ['Ýapmak: öňki usul we Android arkaly', 'öňki usul', 'Android arkaly', 'Android arkaly ýapyldy', 'surat'], en: ['Closing: the old way and through Android', 'old way', 'through Android', 'Closed through Android', 'picture'] };
-    const w = W[LANG] || W.en, fly = NL.fly, anim = H.anim, col = tableCols().find(c => c.kind !== 'id' && c.kind !== 'check');
-    lines.push(`--- ${w[0]} ---`);
-    goRoute('books'); await wait(900);
-    const got = { asked: 0, used: 0, wait: 0 };
-    try {
-      for (const lv of [2, 3]) {
-        H.anim = lv; applyPrefs(); await wait(900);
-        for (const on of [false, true]) {
-          fly.on = on;
-          const at = `${P9(59)} ${lv}, ${w[on ? 2 : 1]}`, before = { asked: fly.asked, used: fly.used, wait: fly.wait };
-          if (col) await part.series(`${at}: ${P9(25)}, ${P9(16)}`, `${at}: ${P9(25)}, ${P9(17)}`, async () => { colMenu(col.key); await wait(0); }, () => { if (!UI.layers.length) return false; history.back(); }, true, 3, true);
-          await part.series(`${at}: ${P9(10)}, ${P9(16)}`, `${at}: ${P9(10)}, ${P9(17)}`, () => openMenu(), () => { const s = $('.dscrim'); if (!s) return false; s.click(); }, true, 3, true);
-          if (on) for (const k in got) got[k] += fly[k] - before[k];
-        }
-      }
-    } finally { fly.on = true; H.anim = anim; applyPrefs(); await saveHeader(); }
-    lines.push(`${w[3]}: ${got.used} / ${got.asked}, ${w[4]} ${got.used ? Math.round(got.wait / got.used) : 0} ms`);
-  }
   // the running list and a finger on it: it must go sideways when pulled sideways, and a mere touch must only stop it
-  async function touchParts(lines) {
+  async function touchParts(part, lines) {
     const W = { ru: ['Касания на ходу', 'потянуть вбок', 'поехал вбок', 'коснуться', 'карточка не открылась (так и надо)', 'да', 'нет', 'проверить нечем', 'список не разогнался'], tk: ['Hereketde degmek', 'gapdala çekmek', 'gapdala gitdi', 'degmek', 'kartoçka açylmady (dogrusy şeýle)', 'hawa', 'ýok', 'barlap bolmaýar', 'sanaw hereketlenmedi'], en: ['Touching a running list', 'pull sideways', 'went sideways', 'touch', 'card did not open (correct)', 'yes', 'no', 'cannot be checked', 'the list did not run'] };
     const w = W[LANG] || W.en, tw = $('#tw');
     if (!tw) return;
@@ -304,41 +286,22 @@
     lines.push(`--- ${w[0]} ---`);
     for (const sideways of [true, false]) {
       const got = [];
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 1; i++) {
         let r = null;
         try { r = await Promise.race([P.probe({ sideways }), wait(3000).then(() => null)]); } catch (e) { /* reported below */ }
         got.push(!r || !r.possible ? w[7] : !r.running ? w[8] : (sideways ? r.moved : !r.opened) ? w[5] : w[6]);
         await wait(500);
       }
       lines.push(`${w[sideways ? 1 : 3]}, ${w[sideways ? 2 : 4]}: ${got.join(' / ')}`);
+      if (got[0] === w[6]) part.problem(`${w[sideways ? 1 : 3]}, ${w[sideways ? 2 : 4]}: ${w[6]}`);
     }
     tw.scrollLeft = x; tw.scrollTop = y; await wait(700);
   }
-  // the column menu at the highest level stutters as it opens: as it is, without the deep shadow, without the springy motion; taken in turns
-  async function openParts(part, lines) {
-    const W = { ru: ['Открытие меню колонки, анимации 3', 'как есть', 'без тени окна', 'без пружины'], tk: ['Sütün menýusyny açmak, animasiýa 3', 'bolşy ýaly', 'penjiräniň kölegesiz', 'pružinsiz'], en: ['Opening the column menu, animations 3', 'as it is', 'no window shadow', 'no spring'] };
-    const w = W[LANG] || W.en, anim = H.anim, col = tableCols().find(c => c.kind !== 'id' && c.kind !== 'check');
-    if (!col) return;
-    const css = ['', '.modal,.modal *{box-shadow:none!important}', '.mb:not(.out) .modal{animation-timing-function:cubic-bezier(.2,.8,.2,1)!important}'];
-    const got = css.map(() => ({ sum: null, each: [] })), style = document.createElement('style');
-    lines.push(`--- ${w[0]} ---`);
-    goRoute('books'); await wait(900);
-    try {
-      H.anim = 3; applyPrefs(); document.head.appendChild(style); await wait(900);
-      for (let round = 0; round < 5; round++) for (let v = 0; v < css.length; v++) {
-        style.textContent = css[v]; await wait(400);
-        const r = await part.meter(async () => { colMenu(col.key); await wait(0); }, 700);
-        got[v].sum = part.add(got[v].sum, r); got[v].each.push(Math.round(r.worst));
-        if (UI.layers.length) history.back();
-        await wait(700);
-      }
-    } finally { style.remove(); H.anim = anim; applyPrefs(); await saveHeader(); }
-    got.forEach((g, v) => { part.report(`${w[v + 1]} (×5)`, g.sum, false); lines.push(`   ${P9(55)}: ${g.each.join(' / ')} ms`); });
-  }
-  // the tabs, three rounds: the frames are added up, the longest frame of every round is listed; where the page's time goes is taken from the first round
+  // the tabs: once each; a slow one is switched to twice more, to tell a real delay from a chance one. Where the page's time goes is taken from the first round
   async function tabSteps(part, order, lines) {
     const got = new Map();
     for (let round = 0; round < 3; round++) for (const ty of order) {
+      if (round && !order.some(x => got.get(x).worst[0] >= SLOW)) break; // the whole circle again, so that every switch is a real one
       const real = computeList, prof = { list: 0, page: 0, sync: 0, send: 0, times: 0 }; let r;
       computeList = function () { const t0 = performance.now(), l = real.apply(this, arguments); prof.list += performance.now() - t0; return l; }; // eslint-disable-line no-global-assign
       try {
@@ -349,8 +312,9 @@
     }
     for (const ty of order) {
       const { sum, worst, prof } = got.get(ty);
-      part.report(`${P9(7)} «${tabName(ty)}» (×3)`, sum, true);
-      lines.push(`   ${P9(55)}: ${worst.join(' / ')} ms`);
+      part.report(`${P9(7)} «${tabName(ty)}» (×${worst.length})`, sum, true);
+      if (worst.length > 1) lines.push(`   ${P9(55)}: ${worst.join(' / ')} ms`);
+      part.judge(`${P9(7)} «${tabName(ty)}»`, worst);
       lines.push(`   ${P9(36)} ${Math.round(prof.list)} ms, ${P9(37)} ${Math.max(0, Math.round(prof.page - prof.list))} ms, ${P9(38)} ${Math.round(prof.sync)} ms (×${prof.times}), ${P9(39)} ${Math.round(prof.send)} ms`);
     }
   }
@@ -378,8 +342,8 @@
         const other = tabList().find(x => x !== UI.tab), here = UI.tab;
         if (other !== undefined) { await part(`${at}: ${P9(7)}`, () => switchTab(other, { top: false })); switchTab(here, { top: false }); await wait(700); }
         if (plain) { await part(`${at}: ${P9(8)}, ${P9(16)}`, () => openCard(plain.uuid)); await part(`${at}: ${P9(8)}, ${P9(17)}`, () => closeCard(true)); }
-        await part.series(`${at}: ${P9(10)}, ${P9(16)}`, `${at}: ${P9(10)}, ${P9(17)}`, () => openMenu(), () => { const s = $('.dscrim'); if (!s) return false; s.click(); }, true, 1);
-        const c = col(); if (c) await windowPart(part, 25, () => { colMenu(c.key); }, `${at}: ${P9(25)}`, 3);
+        await part.series(`${at}: ${P9(10)}, ${P9(16)}`, `${at}: ${P9(10)}, ${P9(17)}`, () => openMenu(), () => { const s = $('.dscrim'); if (!s) return false; s.click(); });
+        const c = col(); if (c) await windowPart(part, 25, () => { colMenu(c.key); }, `${at}: ${P9(25)}`);
       }
       H.anim = keep.anim; applyPrefs(); await saveHeader();
       await go('settings');
@@ -446,6 +410,14 @@
       await wait(pause); watching = false; const m = await P.meterStop({}); info = m;
       return { frames: m.frames, late: m.late, worst: m.worst, parts: m.parts, lateSum: m.lateSum, gap, ms };
     };
+    const problems = new Set(), repeats = new Map(), once = new Map();
+    const problem = text => { problems.add(text); };
+    // measured three times: slow at least twice = it repeats; measured once: only listed as seen once
+    const judge = (name, worst) => {
+      const top = Math.round(Math.max(...worst)), slow = worst.filter(v => v >= SLOW).length;
+      if (worst.length > 1) { if (slow >= 2) repeats.set(name, Math.max(top, repeats.get(name) || 0)); }
+      else if (slow) once.set(name, Math.max(top, once.get(name) || 0));
+    };
     const report = (name, r, timed) => {
       lines.push(`${name}: ${r.frames} ${P9(11)}, ${P9(12)} ${r.frames ? Math.round(r.late / r.frames * 100) : 0}% (${r.late}), ${P9(13)} ${Math.round(r.worst)} ms${timed ? `, ${P9(14)} ${r.ms} ms` : ''}`);
       const p = r.parts;
@@ -453,38 +425,53 @@
       const q = r.lateSum, n = r.late; // only for the repeated steps: what the late frames were made of, on average
       if (r.repeated && n && q && q.length === 6) lines.push(`   ${P9(54)} ${Math.round(q[5] / n)} ms: ${[42, 43, 41, 44, 45].map((s, i) => `${P9(s).split(': ').pop()} ${Math.round(q[i] / n)}`).join(', ')}`);
     };
-    const part = async (name, run, pause = 700, timed = true) => report(name, await meter(run, pause), timed);
+    const part = async (name, run, pause = 700, timed = true) => { const r = await meter(run, pause); report(name, r, timed); judge(name, [r.worst]); };
     // short movements have only a few frames: do them three times and add the frames up; "in N ms" is the first time
     const add = (sum, r) => {
       if (!sum) return { ...r, repeated: true };
       const top = r.worst > sum.worst ? r : sum;
       return { repeated: true, frames: sum.frames + r.frames, late: sum.late + r.late, worst: top.worst, parts: top.parts, gap: top.gap, ms: sum.ms, lateSum: (sum.lateSum || []).map((v, i) => v + ((r.lateSum || [])[i] || 0)) };
     };
-    part.series = async (openName, closeName, open, close, timed = true, times = 3, runs = false) => {
-      let a = null, b = null; const each = [];
-      for (let i = 0; i < times; i++) {
-        a = add(a, await meter(open, 700));
+    // one open and close; when either was slow, twice more, to tell a real delay from a chance one
+    part.series = async (openName, closeName, open, close, timed = true) => {
+      let a = null, b = null; const oa = [], ob = [];
+      for (let i = 0; i < 3; i++) {
+        const o = await meter(open, 700); a = add(a, o); oa.push(Math.round(o.worst));
         let none = false;
         const r = await meter(() => { none = close() === false; }, 700);
         if (none) break;
-        b = add(b, r); each.push(Math.round(r.worst));
+        b = add(b, r); ob.push(Math.round(r.worst));
+        if (!i && o.worst < SLOW && r.worst < SLOW) break;
       }
-      report(`${openName} (×${times})`, a, timed); if (b) report(`${closeName} (×${times})`, b, timed);
-      if (runs && each.length) lines.push(`   ${P9(55)}: ${each.join(' / ')} ms`);
+      const times = n => n.length > 1 ? ` (×${n.length})` : '';
+      report(openName + times(oa), a, timed); if (oa.length > 1) lines.push(`   ${P9(55)}: ${oa.join(' / ')} ms`);
+      judge(openName, oa);
+      if (b) { report(closeName + times(ob), b, timed); if (ob.length > 1) lines.push(`   ${P9(55)}: ${ob.join(' / ')} ms`); judge(closeName, ob); }
     };
-    Object.assign(part, { meter, add, report });
+    Object.assign(part, { meter, add, report, judge, problem });
     const menu = () => part.series(`${P9(10)}, ${P9(16)}`, `${P9(10)}, ${P9(17)}`, () => openMenu(), () => { const s = $('.dscrim'); if (!s) return false; s.click(); });
     const card = async (label, r) => {
       await part(`${P9(label)}, ${P9(16)}`, () => openCard(r.uuid));
       await part(`${P9(label)}, ${P9(17)}`, () => closeCard(true));
     };
-    const screen = async (name, route, from) => { await part(`${P9(19)} «${name}»`, () => goRoute(route, from)); };
+    const screen = async (name, route, from) => {
+      await part(`${P9(19)} «${name}»`, () => goRoute(route, from));
+      const main = $('#main'); if (UI.route !== route || !main || !main.firstElementChild) problem(`${P9(19)} «${name}»: ${P9(78)}`);
+    };
+    // every error of the scripts and of the calls into Android while the check runs
+    const errors = [], note = v => { const text = String((v && (v.message || v.reason && (v.reason.message || v.reason))) || v).slice(0, 160); if (errors.length < 20 && !errors.includes(text)) errors.push(text); };
+    const onErr = e => note(e.message || e.error), onRej = e => note(e), real = { warn: console.warn, error: console.error };
+    window.addEventListener('error', onErr); window.addEventListener('unhandledrejection', onRej);
+    for (const k of ['warn', 'error']) console[k] = function (...a) { note(a.map(x => (x && x.message) || String(x)).join(' ')); return real[k].apply(console, a); };
+    // what must come out of the check as it went in
+    const state = () => JSON.stringify([persistObj(), [H.lang, H.font, H.anim, H.theme, H.themeAuto, H.types, H.repOn, H.autolock]], (k, v) => (k[0] === '_' || k === 'draft' ? undefined : v));
     try {
       toast(P9(2), 2500);
       goRoute('books'); await wait(1500);
+      const before = state(), checks = await window.selfCheck();
       await part(P9(5), () => P.auto({ vy: 2600, ms: 4000 }), 250, false);
       await part(P9(6), () => P.auto({ vx: 500, ms: 2500 }), 250, false);
-      await touchParts(lines);
+      await touchParts(part, lines);
       const tabs = tabList();
       if (tabs.length > 1) await tabSteps(part, [...tabs.filter(x => x !== UI.tab), UI.tab], lines);
       const list = UI.list || [], plain = list.find(r => !r.pin) || list[0];
@@ -512,36 +499,30 @@
       await screen(t('nav_books'), 'books');
       await wait(700);
       await switchParts(part, plain, lines);
-      await closeParts(part, lines);
-      await openParts(part, lines);
-      { const real = animLevel, root = document.documentElement, was = root.dataset.anim;
-        animLevel = () => 1; root.dataset.anim = '1'; // eslint-disable-line no-global-assign
-        try {
-          lines.push(`--- ${P9(47)} ---`);
-          if (tabs.length > 1) for (const ty of [tabs.find(x => x !== UI.tab), UI.tab]) await part(`${P9(7)} «${tabName(ty)}»`, () => switchTab(ty, { top: false }));
-          if (plain) await card(8, plain);
-          await menu();
-          const col = tableCols().find(c => c.kind !== 'id' && c.kind !== 'check');
-          if (col) await windowPart(part, 25, () => { colMenu(col.key); });
-          if ($('.ftile[data-f="scanned"]')) for (const f of ['scanned', UI.filter]) await part(`${P9(22)} «${$(`.ftile[data-f="${f}"] .tl`).textContent}»`, () => { $(`.ftile[data-f="${f}"]`).click(); });
-        } finally { animLevel = real; root.dataset.anim = was; } // eslint-disable-line no-global-assign
+      goRoute('books'); await wait(900);
+      if (state() !== before) problem(P9(80));
+      const head = `Gazna ${APP_VERSION} · ${info.phone} · ${Math.round(info.hz)} Hz`;
+      const failed = checks.filter(c => c.state === 'fail'), passed = checks.filter(c => c.state === 'ok').length, skipped = checks.filter(c => c.state === 'skip').length;
+      const slowest = m => [...m].sort((x, y) => y[1] - x[1]).slice(0, 6).map(([n, ms]) => `• ${n}: ${ms} ms`).concat(m.size > 6 ? [`… +${m.size - 6}`] : []);
+      const sum = [head, '', failed.length || problems.size || errors.length ? `❌ ${P9(82)}` : `✅ ${P9(81)}`,
+        `${P9(83)}: ${passed} / ${checks.length - skipped}${skipped ? ` (${P9(84)}: ${skipped})` : ''}`,
+        ...failed.map(c => `• ${c.name}: ${c.why}`), ...[...problems].map(x => `• ${x}`), ...errors.map(x => `• ${P9(85)}: ${x}`), '',
+        repeats.size ? `${P9(86)}:` : P9(87), ...slowest(repeats),
+        ...(once.size ? ['', `${P9(88)}:`, ...slowest(once)] : [])].join('\n');
+      const full = [sum, '', ...checks.map(c => `${c.state === 'ok' ? '✓' : c.state === 'skip' ? '–' : '✗'} ${c.name}${c.why ? ': ' + c.why : ''}`), '', ...lines].join('\n');
+      const box = text => `<div class="hint" style="padding:4px 0;white-space:pre-line;max-height:55vh;overflow:auto">${esc(text)}</div>`;
+      console.warn = real.warn; console.error = real.error;
+      for (let detail = false; ;) {
+        const pick = await ask({ title: P9(0), html: box(detail ? full : sum), buttons: [{ label: P9(4), v: null }, ...(detail ? [] : [{ label: P9(89), v: 'more' }]), { label: P9(3), v: 'send', cls: 'b1' }] });
+        if (pick === 'more') { detail = true; continue; }
+        if (pick === 'send') { extBegin(); try { await Native.plugin('Share').share({ text: full }); } catch (e) { /* the share sheet was closed: not a failed check */ } finally { extEnd(); } }
+        break;
       }
-      // the same windows with the page's own list, to see whether the Android list under them costs anything
-      if (!NL.failed) {
-        try {
-          pageList(true); await wait(900);
-          lines.push(`--- ${P9(48)} ---`);
-          if (plain) await card(8, plain);
-          await menu();
-          const col = tableCols().find(c => c.kind !== 'id' && c.kind !== 'check');
-          if (col) await windowPart(part, 25, () => { colMenu(col.key); });
-        } finally { androidList(); await wait(700); }
-      }
-      const text = [`Gazna ${APP_VERSION} · ${info.phone} · ${Math.round(info.hz)} Hz`, ...lines].join('\n');
-      const send = await ask({ title: P9(0), html: `<div class="hint" style="padding:4px 0;white-space:pre-line;max-height:55vh;overflow:auto">${esc(text)}</div>`, buttons: [{ label: P9(4), v: null }, { label: P9(3), v: 1, cls: 'b1' }] });
-      if (send) { extBegin(); try { await Native.plugin('Share').share({ text }); } catch (e) { /* the share sheet was closed: not a failed check */ } finally { extEnd(); } }
     } catch (e) { console.warn('perf', e); toast(P9(15)); }
-    finally { NL.busy = false; HTMLElement.prototype.focus = focus; try { await P.meterStop({}); } catch (e) { /* not running */ } }
+    finally {
+      console.warn = real.warn; console.error = real.error; window.removeEventListener('error', onErr); window.removeEventListener('unhandledrejection', onRej);
+      NL.busy = false; HTMLElement.prototype.focus = focus; try { await P.meterStop({}); } catch (e) { /* not running */ }
+    }
   };
 
   renderWindow = function (force) { // eslint-disable-line no-global-assign
