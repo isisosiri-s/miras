@@ -63,6 +63,7 @@ import android.graphics.drawable.LayerDrawable;
 import android.content.res.Resources;
 import android.os.Build;
 import android.view.Gravity;
+import android.view.View;
 import android.view.WindowInsets;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -81,7 +82,11 @@ public class GaznaBarsPlugin extends Plugin {
                 LayerDrawable ld = new LayerDrawable(new Drawable[] { new ColorDrawable(b), new ColorDrawable(t) });
                 ld.setLayerGravity(1, Gravity.TOP);
                 ld.setLayerHeight(1, statusHeight());   // only the strip with the clock: never a two-colour screen
-                getActivity().getWindow().getDecorView().setBackground(ld);
+                View decor = getActivity().getWindow().getDecorView();
+                // the room left for the keyboard is this view's padding: a new background must not take it away
+                int pl = decor.getPaddingLeft(), pt = decor.getPaddingTop(), pr = decor.getPaddingRight(), pb = decor.getPaddingBottom();
+                decor.setBackground(ld);
+                decor.setPadding(pl, pt, pr, pb);
                 call.resolve();
             } catch (Exception e) { call.reject(String.valueOf(e)); }
         } });
