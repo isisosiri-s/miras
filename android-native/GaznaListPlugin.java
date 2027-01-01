@@ -315,6 +315,7 @@ public class GaznaListPlugin extends Plugin {
     // the app is left: keep a picture of the whole screen (in memory only) to show until the page has drawn itself again
     @Override protected void handleOnPause() {
         paused = true; stopped = false; leftAt = SystemClock.elapsedRealtime();
+        unveil.run();
         flyCut();
         if (back == null || lockMs == 0 || Build.VERSION.SDK_INT < 26) return;
         try {
@@ -325,6 +326,38 @@ public class GaznaListPlugin extends Plugin {
     }
 
     @Override protected void handleOnStop() { stopped = true; }
+
+    // one lock colour over the whole screen while the PIN screen is being built; it never stays longer than 1.5 s
+    private View veilView;
+    private final Runnable unveil = new Runnable() { public void run() {
+        main.removeCallbacks(this);
+        if (veilView == null) return;
+        ViewGroup p = (ViewGroup) veilView.getParent();
+        if (p != null) p.removeView(veilView);
+        veilView = null;
+    } };
+
+    private void veil() {
+        unveil.run();
+        ViewGroup p = (ViewGroup) getBridge().getWebView().getParent();
+        if (p == null) return;
+        veilView = new View(getContext());
+        veilView.setBackgroundColor(0xFF4A2D17);
+        veilView.setClickable(true);   // no touch reaches the page underneath
+        p.addView(veilView, new ViewGroup.LayoutParams(-1, -1));
+        main.postDelayed(unveil, 1500);
+    }
+
+    // the page says what it shows now is safe to see
+    @PluginMethod
+    public void unveil(final PluginCall call) {
+        getActivity().runOnUiThread(new Runnable() { public void run() {
+            if (veilView != null) getBridge().getWebView().postVisualStateCallback(0, new WebView.VisualStateCallback() {
+                @Override public void onComplete(long id) { main.post(unveil); }
+            });
+            call.resolve();
+        } });
+    }
 
     private void shoot(View web, final int w, final int h) {
         if (w <= 0 || h <= 0) return;
@@ -351,6 +384,7 @@ public class GaznaListPlugin extends Plugin {
         // away for so long that the page will ask for the PIN: neither the picture nor the list may be seen
         if (stopped && lockMs >= 0 && SystemClock.elapsedRealtime() - leftAt >= Math.max(0, lockMs - 1000)) {
             getActivity().getWindow().getDecorView().setBackgroundColor(0xFF4A2D17);   // one lock colour from the very first moment (the page paints the bars again itself)
+            veil();   // the page may still show its last picture from before leaving: nothing of it is seen until the PIN screen is drawn
             stopped = false; dropShots.run(); back.setVisibility(View.INVISIBLE); active = false; return;
         }
         stopped = false;

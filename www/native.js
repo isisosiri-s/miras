@@ -50,6 +50,11 @@ const Native = {
     const k = t + b; if (k === this._barKey) return; this._barKey = k;
     try { const P = this.plugin('GaznaBars') || this.cap.registerPlugin('GaznaBars'); P.set({ top: t, bottom: b }).catch(e => { this._barKey = null; console.warn('pb', e); }); } catch (e) { this._barKey = null; console.warn('pb', e); }
   },
+  // Android covers the screen when the PIN is about to be asked: taken away once the PIN screen is there (at once when it is not needed)
+  liftVeil(due, t0 = performance.now()) {
+    if (due && !document.querySelector('.lockscr:not(.natghost)') && performance.now() - t0 < 1200) return void setTimeout(() => this.liftVeil(due, t0), 30);
+    const p = this.plugin('GaznaList'); if (p && p.unveil) p.unveil().catch(() => {});
+  },
   initBars() {
     this._barLight = null; this.syncBar(); this.paintBars();
     // while the app is in the background the window shows one flat colour (a PIN lock: lock brown; no PIN: page colour), so the blank frame after unlocking the phone is not split in a brown top half and a pale bottom half
@@ -66,7 +71,9 @@ const Native = {
           this._barKey = null; P.set({ top: c, bottom: c }).catch(() => {});
         } else {
           this._barKey = null;
-          if (this._leftOpen && Auth.hasPin() && H.autolock > 0 && Date.now() - this._leftAt >= H.autolock * 1000) { this._lockDue = Date.now() + 8000; this.paintBars(); }
+          const due = this._leftOpen && Auth.hasPin() && H.autolock > 0 && Date.now() - this._leftAt >= H.autolock * 1000;
+          if (due) { this._lockDue = Date.now() + 8000; this.paintBars(); }
+          this.liftVeil(due);
           setTimeout(() => this.paintBars(), 250);
         }
       } catch (e) { /* decoration only */ }
