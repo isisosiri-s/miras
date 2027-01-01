@@ -215,7 +215,7 @@ const enabledTypes = () => typeOrder().filter(typeOn);
 function syncTypes() {
   if (!H.types) H.types = mkCols(k => k === 'manuscript');
   let ch = false;
-  for (const r of DB.records) { const ty = r.type; if (ty && TYPES.includes(ty) && !H.types[ty]) { H.types[ty] = true; ch = true; } }
+  for (const r of DB.records) { if (r.purged) continue; /* deleted for good: only a service mark is left, it must not switch the kind back on */ const ty = r.type; if (ty && TYPES.includes(ty) && !H.types[ty]) { H.types[ty] = true; ch = true; } }
   if (!TYPES.some(k => H.types[k])) { H.types.manuscript = true; ch = true; }
   if (ch) saveHeader();
 }

@@ -69,8 +69,31 @@ async function runCheck(worst) {
   return { summary, full };
 }
 
+// a kind the person switched off stays off after a restart, also when records of it were once deleted for good
+async function typesStayOff() {
+  const { page, errors } = await open(50);
+  const bad = await page.evaluate(async () => {
+    const out = [];
+    for (const ty of TYPES.filter(k => k !== 'manuscript')) {
+      const keep = DB.records.slice(), on = { ...H.types };
+      DB.records = keep.filter(r => r.type !== ty);
+      const r = { uuid: 'gone-' + ty, id: 9000, type: ty, title: 'x', created: 1, ts: 1 }; DB.records.push(r);
+      const state = () => { H.types[ty] = false; syncTypes(); return H.types[ty]; };
+      if (!state()) out.push(ty + ': a live record must switch the kind on');
+      r.del = Date.now(); if (!state()) out.push(ty + ': a record in the bin must switch the kind on');
+      purgeRecords([r]); if (state()) out.push(ty + ': a record deleted for good switched the kind on');
+      DB.records = keep; H.types = on;
+    }
+    return out;
+  });
+  assert.deepEqual(bad, [], 'record kinds');
+  assert.deepEqual(errors, [], 'script errors');
+  await page.context().close();
+}
+
 let failed = false;
 try {
+  await typesStayOff();
   const [quick, slow] = await Promise.all([runCheck(50), runCheck(100)]); // nothing slow / everything slow
   assert.ok(quick.summary.includes('Повторяющихся задержек нет'), quick.summary);
   assert.deepEqual(quick.full.split('\n').filter(l => /\(×3\):/.test(l)), [], 'nothing slow: nothing is measured three times');
