@@ -183,10 +183,10 @@
       if (changed) { NL.list = list; NL.cid = cid; NL.cl = cols; NL.rev = DB.rev; NL.job = { list, cols, cid, i: 0 }; clearTimeout(NL.pt); NL.pt = setTimeout(pump, 480); } // after the tab animation, not in the middle of it
     } else {
       if (put.length) call('rows', { cid, put });
-      if (moved) call('scrollTo', { x: NL.x, y: NL.y });
+      if (moved) call('scrollTo', { x: NL.x, y: NL.y, sync: sync1 });
     }
     const st = { sel: [...UI.sel].map(handle), cur: UI.card && UI.card.uuid ? handle(UI.card.uuid) : -1, hl: UI.hlU ? handle(UI.hlU) : -1 };
-    const sts = JSON.stringify(st); if (sts !== NL.state) { NL.state = sts; call('state', { ...st, sync: sync1 }); }
+    const sts = JSON.stringify(st); if (sts !== NL.state) { NL.state = sts; call('state', { ...st, sync: sync1, join: sync1 }); }
 
     // touches go to the native list only when nothing of the page (drawer, dialog, card ...) covers it
     const top = b.top + hh, ah = b.bottom - top;
@@ -197,7 +197,7 @@
     const active = ah > 0 && [[.04, .03], [.5, .03], [.04, .5], [.5, .5], [.04, .9]].every(p => hit(p[0], p[1]));
     const frame = { shown: true, active, x: b.left, y: b.top, w: b.width, h: Math.max(0, b.height), head: hh, rail: railSpec(b), holes: out, bg: v('--bg'), surface: v('--surface') };
     const fs = JSON.stringify(frame);
-    if (fs !== NL.frame) { NL.frame = fs; call('frame', { ...frame, sync: sync1 || !NL.shown || undefined }); }
+    if (fs !== NL.frame) { NL.frame = fs; call('frame', { ...frame, sync: sync1 || !NL.shown || undefined, join: sync1 }); }
 
     NL.shown = true;
     if (NL.ghost && NL.drawn) release(true);

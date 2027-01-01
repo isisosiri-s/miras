@@ -249,7 +249,10 @@ public class GaznaListPlugin extends Plugin {
             final boolean[] done = { false };
             final Runnable once = new Runnable() { public void run() {
                 if (done[0]) return;
-                done[0] = true; holding = false; now.run(); drain();
+                done[0] = true; now.run();
+                // what belongs to the same change of the page is applied with it, in the same frame
+                while (!waiting.isEmpty() && (Boolean) waiting.peek()[2]) ((Runnable) waiting.poll()[0]).run();
+                holding = false; drain();
             } };
             // together with the page: applied when the page's own change is ready to be drawn, so both appear in one frame
             getBridge().getWebView().postVisualStateCallback(0, new WebView.VisualStateCallback() {
@@ -267,7 +270,7 @@ public class GaznaListPlugin extends Plugin {
         };
         getActivity().runOnUiThread(new Runnable() {
             public void run() {
-                waiting.add(new Object[] { now, Boolean.TRUE.equals(call.getBoolean("sync", false)) });
+                waiting.add(new Object[] { now, Boolean.TRUE.equals(call.getBoolean("sync", false)), Boolean.TRUE.equals(call.getBoolean("join", false)) });
                 drain();
             }
         });
