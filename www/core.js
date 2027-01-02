@@ -223,12 +223,8 @@ function syncTypes() {
 function detectLang() {
   return 'tk'; // the first start is always Turkmen; the language is changed in Settings
 }
-// animation level: 1 minimal, 2 medium (default), 3 maximum. Not set by the person: 1 when the system asks for reduced motion or the device is weak
-function animLevel() {
-  if (H.anim === 1 || H.anim === 2 || H.anim === 3) return H.anim;
-  try { if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('lite')) return 1; } catch (_) { /* ignore */ }
-  return 2;
-}
+// one animation level for everybody: the medium one (2). There is no choice in Settings; a level saved earlier is ignored
+function animLevel() { return 2; }
 function applyPrefs() {
   LANG = H.lang;
   document.documentElement.dataset.anim = String(animLevel());

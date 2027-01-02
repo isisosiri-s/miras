@@ -274,8 +274,7 @@ async function viewSettings(main) {
   const G = (h, body) => `<div class="grt">${h}</div><div class="group">${body}</div>`;
   pageShell(main, t('set_title'), `
   ${G(t('set_g_look'), `<div class="setrow col"><div class="tt">${t('set_lang')}</div>${segHtml('sLang', [['tk', 'Türkmençe'], ['ru', 'Русский'], ['en', 'English']], H.lang).replace('margin:8px 14px', '')}</div>
-  <div class="setrow col"><div class="tt">${t('set_font')}</div>${segHtml('sFont', [['s', t('font_s')], ['m', t('font_m')], ['l', t('font_l')]], H.font)}</div>
-  <div class="setrow col"><div class="tt">${t('anim_title')}</div>${segHtml('sAnim', [['1', t('anim_1')], ['2', t('anim_2')], ['3', t('anim_3')]], animLevel())}</div>`)}
+  <div class="setrow col"><div class="tt">${t('set_font')}</div>${segHtml('sFont', [['s', t('font_s')], ['m', t('font_m')], ['l', t('font_l')]], H.font)}</div>`)}
   ${document.documentElement.classList.contains('pc') ? '' : G(t('set_g_theme'), rowSwitch('sThemeAuto', t('set_theme_auto'), t('set_theme_auto_sub'), !!H.themeAuto))}
   ${document.documentElement.classList.contains('pc') ? G(t('set_g_types'), typeOrder().map(k => { const lock = typeLocked(k); return rowSwitch('sTy_' + k, t('type_' + k + '_pl'), lock ? t('set_type_locked') : '', !!H.types[k], lock); }).join('')) : `<div class="grt">${t('set_g_types')}</div><div class="group" id="tyGrp">${typeOrder().map(k => { const lock = typeLocked(k); return `<div class="colrow tyrow" data-k="${k}"><button class="ib dgh" aria-label="${esc(t('set_types_hint'))}">${IC.drag}</button><span class="nm">${esc(t('type_' + k + '_pl'))}</span>${lock ? `<span class="cnote">${esc(t('set_type_locked'))}</span>` : ''}<button class="sw${H.types[k] ? ' on' : ''}${lock ? ' dis' : ''}" id="sTy_${k}" role="switch" aria-checked="${H.types[k] ? 'true' : 'false'}"></button></div>`; }).join('')}</div>`}
   ${G(t('set_g_sections'), rowSwitch('sRep', t('nav_reports'), t('set_rep_sub'), H.repOn !== false))}
@@ -290,7 +289,6 @@ async function viewSettings(main) {
   const again = () => viewSettings(main);
   { const pf = $('#sPerf', main); if (pf) pf.onclick = () => perfCheck(); }
   $$('#sLang button', main).forEach(b => b.onclick = async () => { await setLang(b.dataset.v); });
-  $$('#sAnim button', main).forEach(b => b.onclick = async () => { H.anim = +b.dataset.v; applyPrefs(); await saveHeader(); again(); });
   $$('#sFont button', main).forEach(b => b.onclick = async () => { H.font = b.dataset.v; applyPrefs(); await saveHeader(); again(); });
   bindTypeDrag(main, again);
   TYPES.forEach(k => { const el = $('#sTy_' + k, main); if (el) el.onclick = async () => {

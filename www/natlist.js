@@ -338,17 +338,6 @@
         await go('books'); await part(`${P9(58)} ${n}, ${P9(77)}`, () => P.auto({ vy: 2600, ms: 2000 }), 250, false, () => { const w = $('#tw'); if (w) w.scrollTop = 0; });
       }
       await go('settings'); await press(`${P9(58)} (${keep.font})`, `#sFont [data-v="${keep.font}"]`, `#sFont [data-v="${H.font}"]`);
-      for (const lv of [1, 2, 3]) {
-        const at = `${P9(59)} ${lv}`;
-        await go('settings'); await press(at, `#sAnim [data-v="${lv}"]`, `#sAnim [data-v="${animLevel()}"]`);
-        await go('books');
-        const other = tabList().find(x => x !== UI.tab), here = UI.tab;
-        if (other !== undefined) { await part(`${at}: ${P9(7)}`, () => switchTab(other, { top: false }), 700, true, () => switchTab(here, { top: false })); switchTab(here, { top: false }); await wait(700); }
-        if (plain) await part.series(`${at}: ${P9(8)}, ${P9(16)}`, `${at}: ${P9(8)}, ${P9(17)}`, () => openCard(plain.uuid), () => closeCard(true));
-        await part.series(`${at}: ${P9(10)}, ${P9(16)}`, `${at}: ${P9(10)}, ${P9(17)}`, () => openMenu(), () => { const s = $('.dscrim'); if (!s) return false; s.click(); });
-        const c = col(); if (c) await windowPart(part, 25, () => { colMenu(c.key); }, `${at}: ${P9(25)}`);
-      }
-      H.anim = keep.anim; applyPrefs(); await saveHeader();
       await go('settings');
       if ($('#sThemeAuto')) for (let i = 0; i < 2; i++) await press(P9(60), '#sThemeAuto');
       for (const k of TYPES) {
