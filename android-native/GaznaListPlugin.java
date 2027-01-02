@@ -533,4 +533,26 @@ public class GaznaListPlugin extends Plugin {
     public void slide(final PluginCall call) {
         ui(call, new Runnable() { public void run() { rows.slide(call.getInt("dir", 1)); } });
     }
+
+    // the smoothness check: opens and closes the real keyboard and tells whether Android shows it (-1: this Android cannot say)
+    @PluginMethod
+    public void keyboard(final PluginCall call) {
+        getActivity().runOnUiThread(new Runnable() { public void run() {
+            try {
+                WebView web = getBridge().getWebView();
+                android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getActivity().getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+                String act = call.getString("act", "state");
+                if ("show".equals(act)) { web.requestFocus(); imm.showSoftInput(web, 0); }
+                else if ("hide".equals(act)) imm.hideSoftInputFromWindow(web.getWindowToken(), 0);
+                int visible = -1;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    android.view.WindowInsets in = getActivity().getWindow().getDecorView().getRootWindowInsets();
+                    if (in != null) visible = in.isVisible(android.view.WindowInsets.Type.ime()) ? 1 : 0;
+                }
+                JSObject o = new JSObject();
+                o.put("visible", visible);
+                call.resolve(o);
+            } catch (Exception e) { call.reject(String.valueOf(e)); }
+        } });
+    }
 }

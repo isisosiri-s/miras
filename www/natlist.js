@@ -215,6 +215,74 @@
     tk: ['Ýumşaklyk barlagy', 'Programma özi dogry we ýumşak işleýändigini barlaýar', 'Barlanýar, ekrana degmäň', 'Ibermek', 'Ýapmak', 'Aşak aýlamak', 'Gapdala aýlamak', 'Bölüm goýmasy', 'Kartoçka', 'Berkidilen kartoçka', 'Gapdal menýu', 'kadr', 'gijä galan', 'iň uzyny', 'wagty', 'Barlap bolmady', 'açylyşy', 'ýapylyşy', 'geçildi (ýazgy ýok)', 'Bölüm', 'geçildi (berkidilen ýok)', 'Gözleg', 'Süzgüç', 'Sütün boýunça tertip', 'Sütün süzgüji', 'Sütün menýusy', 'Saýlama tertibi', 'Ýörite slaýder', 'Ýokary/aşak düwmesi', 'Täze ýazgy (saklanmaýar)', 'Kartoçkadaky oklar', 'Görnüşini üýtget', 'Bölümi aýlamak', 'Täze bukja penjiresi', 'Eksport penjiresi', 'Temany çalyşmak', 'saýlamak', 'sahypa', 'sanaw taýýarlygy', 'Android-e geçirmek', 'her kadrda setirler', 'çyzmak', 'uzyn kadr: garaşmak', 'hasaplamak', 'çykarmak', 'grafika çipi', 'sahypa meşgul', 'Animasiýasyz', 'Android sanawsyz', 'şondan tekstler', 'Gözleg teksti öňünden taýýar', 'Sütün menýusy: häzirki ýaly', 'Sütün menýusy: garaldylmasyz', 'Sütün menýusy: panel süýşmesiz', 'gijä galanlar ortaça', 'her gezekde', 'Üýtgedijiler', 'Dil', 'Harp ölçegi', 'Animasiýalar', 'Tema ulgamdaky ýaly', 'Ýazgy görnüşi', '«Hasabatlar» bölümi açyk/ýapyk', 'Gapdal menýudan tema', '«Import we Eksport» goýmasy', '«Sütün sazlamalary» goýmasy', 'Hasabat bukjasy', 'Hasabat aýy', 'Täze sütün penjiresi', 'Süzgüçleriň sanawy', 'Süzgüji aýyrmak', 'Köpçülikleýin çalyşmak', '«Hasabata» penjiresi', 'Saýlananlaryň görnüş penjiresi', 'Hemmesini saýlamak', 'Berkidilenler düwmesi', 'geçildi (açara zat ýok)', 'aýlamak', 'açylmady', 'ýapylmady', 'Barlag wagtynda maglumat ýa-da sazlama üýtgedi', 'Hemmesi dogry işleýär', 'Meseleler bar', 'Barlaglar', 'geçildi', 'Ýalňyşlyk', 'Gaýtalanýan säginmeler', 'Gaýtalanýan säginme ýok', 'Bir gezek ölçelen säginmeler', 'Giňişleýin', 'iň uzyn kadr hereket başlanandan soň'],
     en: ['Smoothness check', 'The app checks by itself that it works and runs smoothly', 'Checking, do not touch the screen', 'Send', 'Close', 'Scrolling down', 'Scrolling sideways', 'Tab', 'Card', 'Pinned card', 'Side menu', 'frames', 'late', 'longest', 'in', 'The check failed', 'opening', 'closing', 'skipped (no records)', 'Screen', 'skipped (nothing pinned)', 'Search', 'Filter', 'Sort by column', 'Column filter', 'Column menu', 'Selection mode', 'Slider', 'Up/down button', 'New record (not saved)', 'Card arrows', 'Change kind', 'Scrolling a screen', 'New folder window', 'Export window', 'Theme switch', 'filtering', 'page', 'preparing the list', 'passing to Android', 'rows per frame', 'drawing', 'longest frame: waiting', 'layout', 'output', 'graphics chip', 'page away', 'Without animation', 'Without the Android list', 'of which texts', 'Search text prepared in advance', 'Column menu: as it is', 'Column menu: without dimming', 'Column menu: without the sliding panel', 'late frames on average', 'each time', 'Switches', 'Language', 'Text size', 'Animations', 'Theme as in the system', 'Record kind', 'Reports section on/off', 'Theme from the side menu', 'Tab in Import and Export', 'Tab in Column setup', 'Report folder', 'Report month', 'New column window', 'Filter list', 'Filter reset', 'Bulk change', 'To report window', 'Kind window for the selection', 'Select all', 'Pinned button', 'skipped (nothing to open)', 'scrolling', 'did not open', 'did not close', 'Data or settings changed during the check', 'Everything works correctly', 'There are problems', 'Checks', 'skipped', 'Error', 'Delays that repeat', 'No repeating delays', 'Delays seen once', 'Details', 'longest frame, from the start of the action:'],
   };
+  // the keyboard check and the comparison with the previous run
+  const KB = {
+    ru: { head: 'Клавиатура', search: 'Поиск в записях', folder: 'Новая папка', record: 'Новая запись', ok: 'в порядке', noKb: 'клавиатура не открылась, не проверено', jump: 'высота экрана скачет', cover: 'клавиатура закрывает окно', under: 'поле уходит за край экрана', cmp: 'Сравнение с прошлым разом', total: 'Опоздавших кадров', was: 'было', worse: 'Стало хуже', better: 'Стало лучше', same: 'Заметных изменений нет', first: 'Сравнивать пока не с чем: это первая проверка' },
+    tk: { head: 'Klawiatura', search: 'Ýazgylarda gözleg', folder: 'Täze bukja', record: 'Täze ýazgy', ok: 'dogry', noKb: 'klawiatura açylmady, barlanmady', jump: 'ekranyň beýikligi böküp durýar', cover: 'klawiatura penjiräni ýapýar', under: 'meýdan ekranyň gyrasyndan çykýar', cmp: 'Geçen gezek bilen deňeşdirme', total: 'Gijä galan kadrlar', was: 'öň', worse: 'Erbetleşdi', better: 'Gowulaşdy', same: 'Duýarlykly üýtgeme ýok', first: 'Deňeşdirmäge zat ýok: bu ilkinji barlag' },
+    en: { head: 'Keyboard', search: 'Search in records', folder: 'New folder', record: 'New record', ok: 'fine', noKb: 'the keyboard did not open, not checked', jump: 'the screen height jumps', cover: 'the keyboard covers the window', under: 'the field leaves the screen', cmp: 'Compared with the previous run', total: 'Late frames', was: 'was', worse: 'Got worse', better: 'Got better', same: 'No noticeable changes', first: 'Nothing to compare with yet: this is the first run' },
+  };
+  const kbText = () => KB[perfLang || LANG] || KB.en;
+  // open a window with a field, call up the real keyboard, and watch the screen: its height must change once and stay, the field must stay in view
+  async function keyboardPart(part, lines, name, focus, open, field, close) {
+    const K = kbText(), full = window.innerHeight, heights = [full];
+    const onSize = () => heights.push(window.innerHeight);
+    let verdict = null;
+    await open(); await wait(700);
+    const el = field();
+    if (!el) { part.problem(`${name}: ${P9(78)}`); await close(); return; }
+    window.addEventListener('resize', onSize);
+    try {
+      focus.call(el); await P.keyboard({ act: 'show' }); await wait(1200);
+      let moved = 0, under = 0, last = window.innerHeight; const t0 = performance.now();
+      while (performance.now() - t0 < 1500) {
+        await new Promise(r => requestAnimationFrame(r));
+        if (window.innerHeight !== last) { moved++; last = window.innerHeight; }
+        const b = el.getBoundingClientRect(); if (b.bottom > window.innerHeight + 2 || b.top < -2) under++;
+      }
+      const seen = await P.keyboard({ act: 'state' }), shown = seen && typeof seen.visible === 'number' ? seen.visible : -1, small = window.innerHeight < full - 80;
+      // down and up again while the keyboard was coming: the same fight for the height
+      let turns = 0, dir = 0; for (let i = 1; i < heights.length; i++) { const d = Math.sign(heights[i] - heights[i - 1]); if (d && dir && d !== dir) turns++; if (d) dir = d; }
+      if (shown === 0 || (shown < 0 && !small)) verdict = K.noKb;
+      else verdict = moved || turns ? K.jump : !small ? K.cover : under ? K.under : K.ok;
+    } catch (e) { verdict = K.noKb; }
+    finally {
+      window.removeEventListener('resize', onSize);
+      el.blur(); try { await P.keyboard({ act: 'hide' }); } catch (e) { /* already hidden */ }
+      await wait(900); await close(); await wait(600);
+    }
+    lines.push(`${name}: ${verdict}`);
+    if (verdict !== K.ok && verdict !== K.noKb) part.problem(`${K.head}, ${name}: ${verdict}`);
+  }
+  async function keyboardParts(part, lines, focus) {
+    const K = kbText(), n0 = () => UI.layers.length;
+    lines.push(`--- ${K.head} ---`);
+    goRoute('books'); await wait(900);
+    await keyboardPart(part, lines, K.search, focus, async () => {}, () => $('#q'), async () => {});
+    if (H.repOn !== false) {
+      goRoute('reports'); await wait(900);
+      if ($('#rpFab')) { const n = n0(); await keyboardPart(part, lines, K.folder, focus, async () => $('#rpFab').click(), () => $('#rpName'), async () => { if (UI.layers.length > n) history.back(); }); }
+      goRoute('books'); await wait(900);
+    }
+    if (TYPES.includes(UI.tab)) await keyboardPart(part, lines, K.record, focus, async () => { addRecord(); },
+      () => [...document.querySelectorAll('#cardhost input, #cardhost textarea')].find(x => !x.readOnly && !x.disabled && x.type !== 'hidden' && x.type !== 'checkbox' && x.offsetParent),
+      async () => { if (UI.card) await closeCard(true); });
+  }
+  // what got worse or better since the previous run: only steps with enough frames, and only a difference that is more than chance
+  function compare(stats) {
+    const K = kbText(), key = 'gazna_perf_last_' + (perfLang || LANG);
+    let old = null; try { old = JSON.parse(localStorage.getItem(key)); } catch (e) { /* nothing kept */ }
+    try { localStorage.setItem(key, JSON.stringify({ v: APP_VERSION, items: Object.fromEntries(stats) })); } catch (e) { /* no room: no comparison next time */ }
+    if (!old || !old.items) return [K.first];
+    const pct = x => x.f ? x.l / x.f * 100 : 0, now = { f: 0, l: 0 }, then = { f: 0, l: 0 }, worse = [], better = [];
+    for (const [name, a] of stats) {
+      const b = old.items[name]; if (!b || a.f < 10 || b.f < 10) continue;
+      now.f += a.f; now.l += a.l; then.f += b.f; then.l += b.l;
+      const d = pct(a) - pct(b); if (Math.abs(d) >= 10 && Math.abs(a.l - b.l) >= 2) (d > 0 ? worse : better).push([Math.abs(d), `• ${name}: ${Math.round(pct(a))}% (${K.was} ${Math.round(pct(b))}%)`]);
+    }
+    const top = l => l.sort((x, y) => y[0] - x[0]).slice(0, 5).map(x => x[1]);
+    return [`${K.cmp} (${old.v}):`, `${K.total}: ${Math.round(pct(now))}% (${K.was} ${Math.round(pct(then))}%)`,
+      ...(worse.length ? [`${K.worse}:`, ...top(worse)] : []), ...(better.length ? [`${K.better}:`, ...top(better)] : []), ...(worse.length || better.length ? [] : [K.same])];
+  }
   const SLOW = 80; // ms: a frame this long is felt as a stutter
   let perfLang = null; // the report stays in one language while the check switches languages
   const P9 = i => (PERF[perfLang || LANG] || PERF.en)[i];
@@ -391,7 +459,7 @@
   window.perfRow = () => NL.failed ? null : [P9(0), P9(1)];
   window.perfCheck = async function () {
     if (NL.busy) return; NL.busy = true;
-    const lines = [], tab = UI.tab; let info = null;
+    const lines = [], tab = UI.tab, stats = new Map(); let info = null;
     const focus = HTMLElement.prototype.focus; HTMLElement.prototype.focus = function () {}; // no keyboard while the check opens its windows
     const unlocked = () => { if (document.hidden || document.querySelector('.lockscr')) throw new Error('interrupted'); };
     // one measured step: `run` starts the action; "in N ms" = until the first frame after it
@@ -412,7 +480,9 @@
       if (slow >= 2) repeats.set(name, Math.max(top, repeats.get(name) || 0));
     };
     const report = (name, r, timed) => {
-      lines.push(`${name}: ${r.frames} ${P9(11)}, ${P9(12)} ${r.frames ? Math.round(r.late / r.frames * 100) : 0}% (${r.late}), ${P9(13)} ${Math.round(r.worst)} ms${timed ? `, ${P9(14)} ${r.ms} ms` : ''}`);
+      const s = stats.get(name.replace(/ \(×\d+\)$/, '')) || { f: 0, l: 0 }; s.f += r.frames; s.l += r.late; stats.set(name.replace(/ \(×\d+\)$/, ''), s);
+      // a step of a few frames: a percentage of them would only mislead
+      lines.push(`${name}: ${r.frames} ${P9(11)}, ${r.frames < 5 ? '' : `${P9(12)} ${Math.round(r.late / r.frames * 100)}% (${r.late}), `}${P9(13)} ${Math.round(r.worst)} ms${timed ? `, ${P9(14)} ${r.ms} ms` : ''}`);
       const p = r.parts;
       if (r.worst > 45 && p && p.length === 5) lines.push(`   ${P9(42)} ${p[0]}, ${P9(43)} ${p[1]}, ${P9(41)} ${p[2]}, ${P9(44)} ${p[3]}, ${P9(45)} ${p[4]}; ${P9(46)} ${Math.round(r.gap)} ms${r.at >= 0 ? `; ${P9(90)} ${Math.round(r.at)} ms` : ''}`);
       const q = r.lateSum, n = r.late; // only for the repeated steps: what the late frames were made of, on average
@@ -502,6 +572,7 @@
       await screen(t('nav_books'), 'books');
       await wait(700);
       await switchParts(part, plain, lines);
+      await keyboardParts(part, lines, focus);
       goRoute('books'); await wait(900);
       if (state() !== before) problem(P9(80));
       const head = `Gazna ${APP_VERSION} · ${info.phone} · ${Math.round(info.hz)} Hz`;
@@ -510,7 +581,7 @@
       const sum = [head, '', failed.length || problems.size || errors.length ? `❌ ${P9(82)}` : `✅ ${P9(81)}`,
         `${P9(83)}: ${passed} / ${checks.length - skipped}${skipped ? ` (${P9(84)}: ${skipped})` : ''}`,
         ...failed.map(c => `• ${c.name}: ${c.why}`), ...[...problems].map(x => `• ${x}`), ...errors.map(x => `• ${P9(85)}: ${x}`), '',
-        repeats.size ? `${P9(86)}:` : P9(87), ...slowest(repeats)].join('\n');
+        repeats.size ? `${P9(86)}:` : P9(87), ...slowest(repeats), '', ...compare(stats)].join('\n');
       const full = [sum, '', ...checks.map(c => `${c.state === 'ok' ? '✓' : c.state === 'skip' ? '–' : '✗'} ${c.name}${c.why ? ': ' + c.why : ''}`), '', ...lines].join('\n');
       const box = text => `<div class="hint" style="padding:4px 0;white-space:pre-line;max-height:55vh;overflow:auto">${esc(text)}</div>`;
       console.warn = real.warn; console.error = real.error;
